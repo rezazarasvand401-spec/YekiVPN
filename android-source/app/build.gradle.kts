@@ -12,8 +12,8 @@ android {
         applicationId = "com.yekivpn.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 901
-        versionName = "0.9.1"
+        versionCode = 902
+        versionName = "0.9.2"
     }
 
     // YekiVPN targets the user's ARM64 Android device; exclude unused ABIs.
