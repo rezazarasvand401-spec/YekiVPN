@@ -1640,14 +1640,6 @@ private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) 
     }
 }
 
-@Composable
-private fun CosmicFlagChip(flag:String,modifier:Modifier=Modifier) {
-    Surface(modifier.size(38.dp).shadow(10.dp,CircleShape),color=Color(0xE8172B43),shape=CircleShape,
-        border=androidx.compose.foundation.BorderStroke(1.dp,Color.White.copy(alpha=.42f))) {
-        Box(contentAlignment=Alignment.Center){Text(flag,fontSize=19.sp)}
-    }
-}
-
 private class YekiEarthGlRenderer(context: android.content.Context) : android.opengl.GLSurfaceView.Renderer {
     @Volatile var rotationDegrees: Float = 0f
     private val appContext = context.applicationContext
