@@ -86,7 +86,13 @@ private data class ServerEntry(
     val online: Boolean? = null
 )
 
-private suspend fun readSubscriptionText(rawUrl: String): String = withContext(Dispatchers.IO) {
+private data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
+    val used: Long get() = upload + download
+    val remaining: Long get() = (total - used).coerceAtLeast(0L)
+}
+private data class SubscriptionPayload(val text: String, val usage: SubscriptionUsage?)
+
+private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
     val c = (parsed.openConnection() as HttpURLConnection).apply {
@@ -105,7 +111,15 @@ private suspend fun readSubscriptionText(rawUrl: String): String = withContext(D
                 out.write(buf, 0, n)
             }; out.toByteArray()
         }
-        String(bytes, Charsets.UTF_8).trim().also { require(it.isNotBlank()) { "اشتراک خالی است." } }
+        val text = String(bytes, Charsets.UTF_8).trim().also { require(it.isNotBlank()) { "اشتراک خالی است." } }
+        val header = (c.getHeaderField("subscription-userinfo") ?: c.getHeaderField("x-subscription-userinfo")).orEmpty()
+        val values = header.split(';', ',', ' ').mapNotNull { part ->
+            val pair = part.trim().split('=', limit = 2)
+            if (pair.size == 2) pair[0].lowercase() to pair[1].trim().toLongOrNull() else null
+        }.toMap()
+        val total = values["total"] ?: 0L
+        val usage = if (total > 0L) SubscriptionUsage(values["upload"] ?: 0L, values["download"] ?: 0L, total) else null
+        SubscriptionPayload(text, usage)
     } finally { c.disconnect() }
 }
 
@@ -288,6 +302,7 @@ private fun YekiApp() {
     var english by remember { mutableStateOf(prefs.getBoolean("app_language_english", false)) }
     activeTheme = prefs.getString("app_theme", "yeki") ?: "yeki"
     var selectedTheme by remember { mutableStateOf(activeTheme) }
+    var subscriptionUsage by remember { mutableStateOf<SubscriptionUsage?>(null) }
     var tab by remember { mutableStateOf(Tab.HOME) }
     var key by remember { mutableStateOf("") }
     var selectedServer by remember { mutableStateOf("smart") }
@@ -353,7 +368,9 @@ private fun YekiApp() {
         while (true) {
             refreshingServers = true
             try {
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
+                val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
+                subscriptionUsage = payload.usage
+                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
                 val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
                 val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
                     fresh.copy(latencyMs = it.latencyMs, online = it.online)
@@ -439,7 +456,9 @@ private fun YekiApp() {
                                         refreshingServers = true
                                         try {
                                             val selected = activation ?: throw IllegalStateException("ابتدا اشتراک را فعال کن.")
-                                            val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
+                                            val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
+                subscriptionUsage = payload.usage
+                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
                                             val initial = parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
                                                 fresh.copy(latencyMs = it.latencyMs, online = it.online)
                                             } ?: fresh }
@@ -475,6 +494,7 @@ private fun YekiApp() {
                                 activation = activation,
                                 subscriptions = subscriptions,
                                 selectedSubscriptionId = selectedSubscriptionId,
+                                usage = subscriptionUsage,
                                 onSelectSubscription = { id ->
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
@@ -586,6 +606,12 @@ private fun YekiApp() {
     }
 }
 
+private fun formatBytes(value: Long): String {
+    if (value <= 0L) return "0 MB"
+    val gb = value / (1024.0 * 1024.0 * 1024.0)
+    return if (gb >= 1.0) String.format(java.util.Locale.US, "%.2f GB", gb)
+    else String.format(java.util.Locale.US, "%.0f MB", value / (1024.0 * 1024.0))
+}
 private fun tx(en: Boolean, fa: String, us: String) = if (en) us else fa
 
 @Composable
@@ -1235,6 +1261,7 @@ private fun RedesignedServersScreen(
 private fun RedesignedSubscriptionScreen(
     english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
     selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit,
+    usage: SubscriptionUsage?,
     activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -1268,6 +1295,18 @@ private fun RedesignedSubscriptionScreen(
                         NeonLabel(if (english) "SAVED SERVICES" else "اشتراک‌های ذخیره‌شده", RMuted)
                         Text(subscriptions.size.toString(), color = RBlue, fontSize = 17.sp, fontWeight = FontWeight.Black)
                     }
+                }
+                if (usage != null) {
+                    HorizontalDivider(color = RLine)
+                    Text(tx(english, "DATA USAGE", "وضعیت حجم مصرفی"), color = RMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column { Text(tx(english, "Used", "مصرف‌شده"), color = RMuted, fontSize = 9.sp); Text(formatBytes(usage.used), color = RInk, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(tx(english, "Remaining", "باقی‌مانده"), color = RMuted, fontSize = 9.sp); Text(formatBytes(usage.remaining), color = RGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        Column(horizontalAlignment = Alignment.End) { Text(tx(english, "Total", "کل حجم"), color = RMuted, fontSize = 9.sp); Text(formatBytes(usage.total), color = RBlue, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    LinearProgressIndicator(progress = { (usage.used.toDouble() / usage.total.toDouble()).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = RGreen, trackColor = RPanel2)
+                } else {
+                    Text(tx(english, "Usage data is not provided by the subscription server.", "سرور اشتراک هنوز اطلاعات حجم مصرفی را ارسال نمی‌کند."), color = RMuted, fontSize = 9.sp)
                 }
                 Text(tx(english, "Each subscription keeps its own server list and selection.", "هر اشتراک فهرست سرورها و انتخاب مستقل خودش را دارد."), color = RMuted, fontSize = 9.sp)
             }
