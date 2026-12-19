@@ -1,0 +1,106 @@
+name: Build YekiVPN premium UI preview
+
+on:
+  push:
+    branches:
+      - recovery/ui-work-20261219
+    paths:
+      - "android-source/**"
+      - ".github/workflows/build-ui-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout isolated UI branch
+        uses: actions/checkout@v4
+        with:
+          ref: recovery/ui-work-20261219
+
+      - name: Download matching libXray AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: libxray-android-v26.11.9
+          path: /tmp/libxray-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 50494748349
+
+      - name: Install libXray into source project
+        run: |
+          set -euo pipefail
+          test -s /tmp/libxray-artifact/libXray.aar
+          mkdir -p android-source/app/libs
+          cp /tmp/libxray-artifact/libXray.aar android-source/app/libs/libXray.aar
+
+      - name: Configure SDK and Compose compatibility
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android-source/app/build.gradle.kts")
+          s = p.read_text()
+          s, n = re.subn(r'(\\bcompileSdk\\s*=\\s*)37\\b', r'\\g<1>36', s)
+          if n == 0 and not re.search(r'\\bcompileSdk\\s*=\\s*36\\b', s):
+              raise SystemExit("Unsupported compileSdk")
+          p.write_text(s)
+          Path("/tmp/compose-compat.init.gradle").write_text("""
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group != null &&
+                          details.requested.group.startsWith("androidx.compose") &&
+                          details.requested.version == "1.12.1") {
+                          details.useVersion("1.9.4")
+                      }
+                  }
+              }
+          }
+          """)
+          PY
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build debug APK
+        run: gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleDebug
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK="android-source/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+
+      - name: Upload redesigned YekiVPN APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YekiVPN-Premium-UI-Preview
+          path: android-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
