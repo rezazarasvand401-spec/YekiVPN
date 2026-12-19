@@ -1,0 +1,85 @@
+name: Build YekiVPN 0.9.5 preview
+
+on:
+  push:
+    branches:
+      - redesign/0.9.5-polish-usage-themes
+    paths:
+      - "android-source/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: redesign/0.9.5-polish-usage-themes
+      - name: Download matching libXray AAR
+        uses: actions/download-artifact@v4
+        with:
+          name: libxray-android-v26.11.9
+          path: /tmp/libxray-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 50494748349
+      - name: Install libXray
+        run: |
+          set -euo pipefail
+          test -s /tmp/libxray-artifact/libXray.aar
+          mkdir -p android-source/app/libs
+          cp /tmp/libxray-artifact/libXray.aar android-source/app/libs/libXray.aar
+      - name: Configure SDK and Compose compatibility
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android-source/app/build.gradle.kts")
+          p.write_text(p.read_text().replace("compileSdk = 37", "compileSdk = 36", 1))
+          Path("/tmp/compose-compat.init.gradle").write_text("""
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group != null &&
+                          details.requested.group.startsWith("androidx.compose") &&
+                          details.requested.version == "1.12.1") details.useVersion("1.9.4")
+                  }
+              }
+          }
+          """)
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Verify isolated preview configuration
+        run: |
+          grep -q 'versionName = "0.9.5"' android-source/app/build.gradle.kts
+          grep -q 'applicationIdSuffix = ".preview"' android-source/app/build.gradle.kts
+      - name: Build preview APK
+        run: |
+          set -euo pipefail
+          gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleDebug
+          test -s android-source/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YekiVPN-0.9.5-polish-preview
+          path: android-source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
