@@ -1611,6 +1611,7 @@ private fun MotionHomeScreen(
         }
     }
 }
+}
 
 
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
