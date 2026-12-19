@@ -19,13 +19,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Extract Android project
+      - name: Extract fixed Android project
         run: |
           set -euo pipefail
-          unzip -o YekiVPN-Android-v0.3.1-Xray.zip -d .
+          unzip -o YekiVPN-v0.3.1-fixed-source.zip -d .
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/java/com/yekivpn/app/YekiVpnService.kt
+          grep -n 'xray.tun.fd' app/src/main/java/com/yekivpn/app/YekiVpnService.kt
 
       - name: Download libXray AAR
         uses: actions/download-artifact@v8
@@ -106,6 +107,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: YekiVPN-APK-v0.3.1
+          name: YekiVPN-APK-v0.3.1-fixed
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
