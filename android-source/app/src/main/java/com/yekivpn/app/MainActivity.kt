@@ -133,9 +133,12 @@ private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
     return unique
 }
 
-private suspend fun pingServerCatalog(servers: List<ServerEntry>): List<ServerEntry> = withContext(Dispatchers.IO) {
+private suspend fun pingServerCatalog(
+    servers: List<ServerEntry>,
+    onProgress: suspend (List<ServerEntry>) -> Unit = {}
+): List<ServerEntry> = withContext(Dispatchers.IO) {
     val output = servers.toMutableList()
-    // libXray pingBatch accepts at most five outbounds per request.
+    // libXray pingBatch accepts at most five outbounds and probes each batch concurrently.
     for (start in servers.indices step 5) {
         val batch = servers.drop(start).take(5)
         val configs = JSONArray()
@@ -143,14 +146,23 @@ private suspend fun pingServerCatalog(servers: List<ServerEntry>): List<ServerEn
         val req = JSONObject().put("apiVersion", 3).put("method", "pingBatch")
             .put("payload", JSONObject().put("configs", configs).put("timeout", 5).put("url", "https://cp.cloudflare.com/"))
         val response = JSONObject(LibXray.invoke(req.toString()))
+        if (!response.optBoolean("success", false)) {
+            throw IllegalStateException(response.optString("error", "آزمون پینگ ناموفق بود."))
+        }
         val results = response.optJSONObject("data")?.optJSONArray("results")
         for (i in batch.indices) {
             val r = results?.optJSONObject(i)
             val delay = r?.optLong("delay", 10000L) ?: 10000L
-            val ok = r?.optBoolean("success", false) == true && delay in 1..9999
+            // libXray documents 0 ms as a valid result; 10000 means error, 11000 timeout.
+            val ok = r?.optBoolean("success", false) == true && delay in 0..9999
             val index = start + i
-            output[index] = output[index].copy(latencyMs = if (ok) delay else null, online = if (ok) true else null)
+            output[index] = output[index].copy(
+                latencyMs = if (ok) delay else null,
+                online = if (r == null) null else ok
+            )
         }
+        // Publish each completed batch immediately instead of waiting for every server.
+        withContext(Dispatchers.Main) { onProgress(output.toList()) }
     }
     output
 }
@@ -338,13 +350,19 @@ private fun YekiApp() {
             refreshingServers = true
             try {
                 val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
+                val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
+                val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
+                    fresh.copy(latencyMs = it.latencyMs, online = it.online)
+                } ?: fresh }
+                // Show the refreshed server list immediately; latency results stream in batch by batch.
+                servers = initial
+                prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
                 val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
-                    pingServerCatalog(parsed)
-                } else {
-                    parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
-                        fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                    } ?: fresh }
-                }
+                    pingServerCatalog(initial) { progress ->
+                        servers = progress
+                        prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                    }
+                } else initial
                 servers = measured
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                 if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
@@ -412,16 +430,25 @@ private fun YekiApp() {
                                     else if (!refreshingServers) scope.launch {
                                         refreshingServers = true
                                         try {
+                                            val selected = activation ?: throw IllegalStateException("ابتدا اشتراک را فعال کن.")
                                             val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
+                                            val initial = parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
+                                                fresh.copy(latencyMs = it.latencyMs, online = it.online)
+                                            } ?: fresh }
+                                            // Display the new server list before latency probes finish.
+                                            servers = initial
+                                            prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
                                             val measured = if (vpnState.status != "connected" && vpnState.status != "connecting") {
-                                                pingServerCatalog(parsed)
+                                                pingServerCatalog(initial) { progress ->
+                                                    servers = progress
+                                                    prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                                                }
                                             } else {
-                                                parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
-                                                    fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                                                } ?: fresh }
+                                                message = "فهرست سرورها به‌روز شد؛ برای پینگ تازه، اتصال VPN را موقتاً قطع کن."
+                                                initial
                                             }
                                             servers = measured
-                                            prefs.edit().putString("server_catalog_${activation?.id}", encodeServerCache(measured)).apply()
+                                            prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                                             prefs.edit().putString("last_server_sync_${activation?.id}", lastServerSync).apply()
