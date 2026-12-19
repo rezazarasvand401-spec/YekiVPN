@@ -72,3 +72,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// Preview CI trigger for YekiVPN 0.9.5.
