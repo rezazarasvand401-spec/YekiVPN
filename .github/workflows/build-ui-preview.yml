@@ -49,8 +49,9 @@ jobs:
           import re
           p = Path("android-source/app/build.gradle.kts")
           s = p.read_text()
-          s, n = re.subn(r'(\\bcompileSdk\\s*=\\s*)37\\b', r'\\g<1>36', s)
-          if n == 0 and not re.search(r'\\bcompileSdk\\s*=\\s*36\\b', s):
+          if "compileSdk = 37" in s:
+              s = s.replace("compileSdk = 37", "compileSdk = 36", 1)
+          elif "compileSdk = 36" not in s:
               raise SystemExit("Unsupported compileSdk")
           p.write_text(s)
           Path("/tmp/compose-compat.init.gradle").write_text("""
