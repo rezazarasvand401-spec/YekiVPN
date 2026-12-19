@@ -48,7 +48,6 @@ jobs:
           from pathlib import Path
           p = Path("android-source/app/build.gradle.kts")
           s = p.read_text().replace("compileSdk = 37", "compileSdk = 36", 1)
-          s = s.replace('debug {', 'debug {\\n            applicationIdSuffix = ".preview"', 1) if 'debug {' in s else s.replace('buildTypes {', 'buildTypes {\\n        getByName("debug") { applicationIdSuffix = ".preview" }', 1)
           p.write_text(s)
           Path("/tmp/compose-compat.init.gradle").write_text("""
           allprojects {
