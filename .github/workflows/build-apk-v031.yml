@@ -1,0 +1,73 @@
+
+name: Build YekiVPN APK v0.3.1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Extract Android project
+        run: |
+          set -euo pipefail
+          unzip -o YekiVPN-Android-v0.3.1-Xray.zip -d .
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/java/com/yekivpn/app/YekiVpnService.kt
+
+      - name: Download libXray AAR
+        uses: actions/download-artifact@v8
+        with:
+          name: libxray-android-v26.11.9
+          path: /tmp/libxray-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 50494748349
+
+      - name: Install libXray AAR
+        run: |
+          set -euo pipefail
+          test -s /tmp/libxray-artifact/libXray.aar
+          mkdir -p app/libs
+          cp /tmp/libxray-artifact/libXray.aar app/libs/libXray.aar
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: YekiVPN-APK-v0.3.1
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
