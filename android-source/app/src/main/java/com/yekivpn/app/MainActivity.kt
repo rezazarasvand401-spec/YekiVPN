@@ -1001,7 +1001,8 @@ private fun RedesignedServersScreen(english: Boolean, selected: String, servers:
             }
         }
         if (visible.isEmpty()) item { Text(tx(english, "No servers found", "سروری پیدا نشد"), color = RMuted, modifier = Modifier.fillMaxWidth().padding(20.dp), textAlign = TextAlign.Center) }
-        items(visible, key = { it.tag }) { item ->
+        items(visible.size) { index ->
+            val item = visible[index]
             val ping = item.latencyMs?.let { it.toString() + " ms" } ?: if (item.online == false) tx(english, "Offline", "آفلاین") else tx(english, "Checking", "در انتظار پینگ")
             Surface(onClick = { onSelect(item.tag) }, color = if (selected == item.tag) Color(0xFFE8EDFF) else Color.White, shape = RoundedCornerShape(16.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == item.tag) RBlue else RLine)) {
