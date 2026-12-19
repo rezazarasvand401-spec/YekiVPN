@@ -1649,6 +1649,191 @@ private fun CosmicFlagChip(flag:String,modifier:Modifier=Modifier) {
     }
 }
 
+private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
+    @Volatile var rotationDegrees: Float = 0f
+    private var program = 0
+    private var textureId = 0
+    private var vertexBuffer: java.nio.FloatBuffer? = null
+    private var indexBuffer: java.nio.ShortBuffer? = null
+    private var indexCount = 0
+    private val projection = FloatArray(16)
+    private val view = FloatArray(16)
+    private val model = FloatArray(16)
+    private val mvp = FloatArray(16)
+    private var textureLoading = false
+
+    override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
+        android.opengl.GLES20.glClearColor(0.005f, 0.018f, 0.04f, 0f)
+        android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_DEPTH_TEST)
+        android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_CULL_FACE)
+        android.opengl.GLES20.glCullFace(android.opengl.GLES20.GL_BACK)
+        val vertexShader = """
+            attribute vec3 aPosition;
+            attribute vec2 aUv;
+            uniform mat4 uMvp;
+            varying vec2 vUv;
+            varying float vLight;
+            void main() {
+              gl_Position = uMvp * vec4(aPosition, 1.0);
+              vUv = aUv;
+              vec3 n = normalize(aPosition);
+              vec3 lightDir = normalize(vec3(-0.55, 0.32, 0.78));
+              vLight = 0.24 + 0.76 * max(dot(n, lightDir), 0.0);
+            }
+        """.trimIndent()
+        val fragmentShader = """
+            precision mediump float;
+            uniform sampler2D uTexture;
+            varying vec2 vUv;
+            varying float vLight;
+            void main() {
+              vec4 earth = texture2D(uTexture, vUv);
+              gl_FragColor = vec4(earth.rgb * vLight, earth.a);
+            }
+        """.trimIndent()
+        program = linkProgram(compileShader(android.opengl.GLES20.GL_VERTEX_SHADER, vertexShader), compileShader(android.opengl.GLES20.GL_FRAGMENT_SHADER, fragmentShader))
+        buildSphere()
+        loadEarthTexture()
+    }
+
+    private fun compileShader(type: Int, source: String): Int {
+        val shader = android.opengl.GLES20.glCreateShader(type)
+        android.opengl.GLES20.glShaderSource(shader, source)
+        android.opengl.GLES20.glCompileShader(shader)
+        val status = IntArray(1)
+        android.opengl.GLES20.glGetShaderiv(shader, android.opengl.GLES20.GL_COMPILE_STATUS, status, 0)
+        if (status[0] == 0) { android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetShaderInfoLog(shader)); android.opengl.GLES20.glDeleteShader(shader); return 0 }
+        return shader
+    }
+
+    private fun linkProgram(vs: Int, fs: Int): Int {
+        val p = android.opengl.GLES20.glCreateProgram()
+        android.opengl.GLES20.glAttachShader(p, vs); android.opengl.GLES20.glAttachShader(p, fs)
+        android.opengl.GLES20.glLinkProgram(p)
+        val status = IntArray(1); android.opengl.GLES20.glGetProgramiv(p, android.opengl.GLES20.GL_LINK_STATUS, status, 0)
+        if (status[0] == 0) android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetProgramInfoLog(p))
+        return p
+    }
+
+    private fun buildSphere() {
+        val latitudes = 48
+        val longitudes = 72
+        val vertices = java.util.ArrayList<Float>()
+        val indices = java.util.ArrayList<Short>()
+        for (lat in 0..latitudes) {
+            val theta = Math.PI * lat / latitudes
+            val sinT = kotlin.math.sin(theta).toFloat()
+            val cosT = kotlin.math.cos(theta).toFloat()
+            for (lon in 0..longitudes) {
+                val phi = 2.0 * Math.PI * lon / longitudes
+                val x = -kotlin.math.cos(phi).toFloat() * sinT
+                val y = cosT
+                val z = kotlin.math.sin(phi).toFloat() * sinT
+                vertices.add(x); vertices.add(y); vertices.add(z)
+                vertices.add(lon.toFloat() / longitudes); vertices.add(1f - lat.toFloat() / latitudes)
+            }
+        }
+        for (lat in 0 until latitudes) for (lon in 0 until longitudes) {
+            val first = (lat * (longitudes + 1) + lon).toShort()
+            val second = (first.toInt() + longitudes + 1).toShort()
+            indices.add(first); indices.add(second); indices.add((first + 1).toShort())
+            indices.add(second); indices.add((second + 1).toShort()); indices.add((first + 1).toShort())
+        }
+        val vb = java.nio.ByteBuffer.allocateDirect(vertices.size * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        vertices.forEach { vb.put(it) }; vb.position(0); vertexBuffer = vb
+        val ib = java.nio.ByteBuffer.allocateDirect(indices.size * 2).order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+        indices.forEach { ib.put(it) }; ib.position(0); indexBuffer = ib; indexCount = indices.size
+    }
+
+    private fun loadEarthTexture() {
+        if (textureLoading) return
+        textureLoading = true
+        Thread({
+            try {
+                val url = java.net.URL("https://upload.wikimedia.org/wikipedia/commons/5/56/Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg")
+                val connection = url.openConnection()
+                connection.connectTimeout = 7000
+                connection.readTimeout = 10000
+                connection.setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+                val bitmap = connection.getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+                if (bitmap != null) {
+                    // Texture upload is performed on the GL thread.
+                    pendingBitmap = bitmap
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("YekiEarth", "Earth texture unavailable; procedural fallback remains visible", e)
+            }
+        }, "yeki-earth-texture").start()
+    }
+
+    @Volatile private var pendingBitmap: android.graphics.Bitmap? = null
+
+    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {
+        android.opengl.GLES20.glViewport(0, 0, width, height)
+        val ratio = width.toFloat() / height.coerceAtLeast(1)
+        android.opengl.Matrix.perspectiveM(projection, 0, 38f, ratio, 0.1f, 20f)
+        android.opengl.Matrix.setLookAtM(view, 0, 0f, 0f, 3.25f, 0f, 0f, 0f, 0f, 1f, 0f)
+    }
+
+    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
+        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT or android.opengl.GLES20.GL_DEPTH_BUFFER_BIT)
+        pendingBitmap?.let { bitmap ->
+            pendingBitmap = null
+            val ids = IntArray(1); android.opengl.GLES20.glGenTextures(1, ids, 0); textureId = ids[0]
+            android.opengl.GLES20.glBindTexture(android.opengl.GLES20.GL_TEXTURE_2D, textureId)
+            android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_MIN_FILTER, android.opengl.GLES20.GL_LINEAR)
+            android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_MAG_FILTER, android.opengl.GLES20.GL_LINEAR)
+            android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_WRAP_S, android.opengl.GLES20.GL_REPEAT)
+            android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_WRAP_T, android.opengl.GLES20.GL_CLAMP_TO_EDGE)
+            android.opengl.GLUtils.texImage2D(android.opengl.GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+            bitmap.recycle()
+        }
+        if (program == 0 || vertexBuffer == null || indexBuffer == null) return
+        android.opengl.Matrix.setRotateM(model, 0, rotationDegrees, 0f, 1f, 0f)
+        val mv = FloatArray(16)
+        android.opengl.Matrix.multiplyMM(mv, 0, view, 0, model, 0)
+        android.opengl.Matrix.multiplyMM(mvp, 0, projection, 0, mv, 0)
+        android.opengl.GLES20.glUseProgram(program)
+        val pos = android.opengl.GLES20.glGetAttribLocation(program, "aPosition")
+        val uv = android.opengl.GLES20.glGetAttribLocation(program, "aUv")
+        val matrix = android.opengl.GLES20.glGetUniformLocation(program, "uMvp")
+        android.opengl.GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
+        vertexBuffer?.position(0)
+        android.opengl.GLES20.glEnableVertexAttribArray(pos)
+        android.opengl.GLES20.glVertexAttribPointer(pos, 3, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
+        vertexBuffer?.position(3)
+        android.opengl.GLES20.glEnableVertexAttribArray(uv)
+        android.opengl.GLES20.glVertexAttribPointer(uv, 2, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
+        if (textureId != 0) {
+            android.opengl.GLES20.glActiveTexture(android.opengl.GLES20.GL_TEXTURE0)
+            android.opengl.GLES20.glBindTexture(android.opengl.GLES20.GL_TEXTURE_2D, textureId)
+            android.opengl.GLES20.glUniform1i(android.opengl.GLES20.glGetUniformLocation(program, "uTexture"), 0)
+        }
+        indexBuffer?.position(0)
+        android.opengl.GLES20.glDrawElements(android.opengl.GLES20.GL_TRIANGLES, indexCount, android.opengl.GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        android.opengl.GLES20.glDisableVertexAttribArray(pos); android.opengl.GLES20.glDisableVertexAttribArray(uv)
+    }
+}
+
+@Composable
+private fun CosmicEarthGlobe(modifier: Modifier, rotation: Float) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val renderer = remember { YekiEarthGlRenderer() }
+    renderer.rotationDegrees = rotation
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            android.opengl.GLSurfaceView(ctx).apply {
+                setEGLContextClientVersion(2)
+                setRenderer(renderer)
+                renderMode = android.opengl.GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                setZOrderOnTop(false)
+            }
+        },
+        update = { renderer.rotationDegrees = rotation }
+    )
+}
+
 @Composable
 private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
     val motion = rememberInfiniteTransition(label = "real-earth-orbits")
@@ -1680,26 +1865,9 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
                     drawCircle(if (i % 3 == 0) Color(0xFFB7F36B).copy(alpha = .8f) else Color(0xFF75DFFF).copy(alpha = .62f), (if (i % 4 == 0) 2.dp else 1.dp).toPx(), Offset(c.x + kotlin.math.cos(a).toFloat() * rr, c.y + kotlin.math.sin(a).toFloat() * rr))
                 }
             }
-            // NASA Blue Marble imagery: real satellite-observed clouds, oceans and continents.
-            // A shaded procedural globe remains underneath as an offline fallback.
-            Canvas(Modifier.size(globe * .72f)) {
-                val c = Offset(size.width / 2f, size.height / 2f)
-                val r = size.minDimension * .49f
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF174E79), Color(0xFF09233D), Color(0xFF020A14)), c, r * 1.18f), r, c)
-                drawCircle(Color(0xFF72DFFF).copy(alpha = .46f), r, c, style = Stroke(1.4.dp.toPx()))
-                drawOval(Color.White.copy(alpha = .10f), Offset(c.x-r*.92f,c.y-r*.20f), androidx.compose.ui.geometry.Size(r*1.84f,r*.40f), style = Stroke(.8.dp.toPx()))
-            }
-            coil.compose.AsyncImage(
-                model = earthImage,
-                contentDescription = if (english) "Photorealistic rotating Earth" else "تصویر واقعی کره زمین",
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                modifier = Modifier.size(globe * .76f).graphicsLayer {
-                    rotationY = kotlin.math.sin(Math.toRadians(rotation.toDouble())).toFloat() * 5.5f
-                    rotationZ = kotlin.math.sin(Math.toRadians(rotation.toDouble() * .22)).toFloat() * 1.2f
-                    cameraDistance = 18f * density
-                    scaleX = pulse
-                    scaleY = pulse
-                }
+            CosmicEarthGlobe(
+                modifier = Modifier.size(globe * .76f),
+                rotation = rotation
             )
             // Two counter-rotating inclined orbital planes. Depth changes chip size and glow.
             listOf("🇺🇸", "🇩🇪", "🇹🇷", "🇬🇧").forEachIndexed { index, flag ->
