@@ -86,7 +86,8 @@ jobs:
           test -s classes.jar
 
           jar tf classes.jar > classes-list.txt
-          jar tf ../../libXray-sources.jar > sources-list.txt
+
+          jar tf ../libXray-sources.jar > sources-list.txt
 
           {
             echo "===== LIBXRAY AAR CONTENTS ====="
