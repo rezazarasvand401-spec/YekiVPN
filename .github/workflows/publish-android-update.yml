@@ -1,6 +1,11 @@
 name: Publish YekiVPN Android update
 
 on:
+  push:
+    branches:
+      - recovery/premium-update-v080-20261219
+    paths:
+      - ".github/release-trigger"
   workflow_dispatch:
     inputs:
       version:
@@ -77,7 +82,7 @@ jobs:
 
       - name: Set requested release version
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || '0.8.0' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -151,8 +156,8 @@ jobs:
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}
-          name: YekiVPN v${{ inputs.version }}
-          body: ${{ inputs.release_notes }}
+          tag_name: v${{ inputs.version || '0.8.0' }}
+          name: YekiVPN v${{ inputs.version || '0.8.0' }}
+          body: ${{ inputs.release_notes || 'YekiVPN 0.8.0: redesigned interface, automatic update notice, in-app APK download and installation.' }}
           files: android-source/app/build/outputs/apk/release/app-release.apk
           make_latest: true
