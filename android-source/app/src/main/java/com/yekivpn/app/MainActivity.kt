@@ -181,10 +181,38 @@ private fun decodeServerCache(raw: String?): List<ServerEntry> {
 }
 
 private data class ActivationResult(
+    val id: String,
     val serviceName: String,
     val trafficGb: String,
     val subscriptionUrl: String
 )
+
+private fun subscriptionId(url: String): String = Integer.toHexString(url.hashCode())
+
+private fun encodeSubscriptions(items: List<ActivationResult>): String {
+    val array = JSONArray()
+    items.forEach { item ->
+        array.put(JSONObject().put("id", item.id).put("serviceName", item.serviceName)
+            .put("trafficGb", item.trafficGb).put("subscriptionUrl", item.subscriptionUrl))
+    }
+    return array.toString()
+}
+
+private fun decodeSubscriptions(raw: String?): List<ActivationResult> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.optJSONObject(i) ?: return@mapNotNull null
+            val url = o.optString("subscriptionUrl")
+            if (!url.startsWith("https://")) null else ActivationResult(
+                o.optString("id").ifBlank { subscriptionId(url) },
+                o.optString("serviceName", "Yeki VPN"),
+                o.optString("trafficGb", "—"), url
+            )
+        }.distinctBy { it.id }
+    } catch (_: Exception) { emptyList() }
+}
 
 private class ActivationException(val httpCode: Int, val serverDetail: String) : Exception(serverDetail)
 
@@ -215,6 +243,7 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
             throw ActivationException(code, "لینک اشتراک معتبر از سرور دریافت نشد")
         }
         ActivationResult(
+            id = subscriptionId(subscriptionUrl),
             serviceName = json.optString("service_name", "Yeki VPN"),
             trafficGb = json.opt("traffic_gb")?.toString()?.takeIf { it != "null" } ?: "—",
             subscriptionUrl = subscriptionUrl
@@ -247,16 +276,33 @@ private fun YekiApp() {
     var key by remember { mutableStateOf("") }
     var selectedServer by remember { mutableStateOf("smart") }
     var favoriteServers by remember { mutableStateOf(prefs.getStringSet("favorite_servers", emptySet())?.toSet() ?: emptySet()) }
-    var servers by remember { mutableStateOf(decodeServerCache(prefs.getString("server_catalog", null))) }
+    var subscriptions by remember {
+        mutableStateOf(
+            decodeSubscriptions(prefs.getString("subscriptions_v2", null)).ifEmpty {
+                prefs.getString("subscription_url", null)?.takeIf { it.startsWith("https://") }?.let { url ->
+                    listOf(ActivationResult(subscriptionId(url),
+                        prefs.getString("service_name", "Yeki VPN") ?: "Yeki VPN",
+                        prefs.getString("traffic_gb", "—") ?: "—", url))
+                } ?: emptyList()
+            }
+        )
+    }
+    var selectedSubscriptionId by remember {
+        mutableStateOf(prefs.getString("selected_subscription_id", null)
+            ?.takeIf { id -> subscriptions.any { it.id == id } } ?: subscriptions.firstOrNull()?.id)
+    }
+    val activation = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
+    var servers by remember { mutableStateOf(activation?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()) }
     var refreshingServers by remember { mutableStateOf(false) }
-    var lastServerSync by remember { mutableStateOf(prefs.getString("last_server_sync", null)) }
+    var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
     var message by remember { mutableStateOf<String?>(null) }
     var appUpdateAvailable by remember { mutableStateOf(false) }
-    var activation by remember { mutableStateOf(
-        prefs.getString("subscription_url", null)?.let { url ->
-            ActivationResult(prefs.getString("service_name", "Yeki VPN") ?: "Yeki VPN", prefs.getString("traffic_gb", "—") ?: "—", url)
+    LaunchedEffect(Unit) {
+        if (subscriptions.isNotEmpty()) {
+            prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+                .putString("selected_subscription_id", selectedSubscriptionId).apply()
         }
-    ) }
+    }
     val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val subscriptionUrl = activation?.subscriptionUrl
@@ -284,8 +330,9 @@ private fun YekiApp() {
     }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
-    LaunchedEffect(activation?.subscriptionUrl) {
-        val url = activation?.subscriptionUrl ?: return@LaunchedEffect
+    LaunchedEffect(activation?.id, activation?.subscriptionUrl) {
+        val selected = activation ?: return@LaunchedEffect
+        val url = selected.subscriptionUrl
         // Refresh on activation/app entry and periodically while the app is in use.
         while (true) {
             refreshingServers = true
@@ -299,10 +346,10 @@ private fun YekiApp() {
                     } ?: fresh }
                 }
                 servers = measured
-                prefs.edit().putString("server_catalog", encodeServerCache(measured)).apply()
+                prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                 if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
                 lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                prefs.edit().putString("last_server_sync", lastServerSync).apply()
+                prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
             } catch (e: Exception) {
                 if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${e.message ?: "خطای نامشخص"}"
             } finally { refreshingServers = false }
@@ -374,10 +421,10 @@ private fun YekiApp() {
                                                 } ?: fresh }
                                             }
                                             servers = measured
-                                            prefs.edit().putString("server_catalog", encodeServerCache(measured)).apply()
+                                            prefs.edit().putString("server_catalog_${activation?.id}", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                            prefs.edit().putString("last_server_sync", lastServerSync).apply()
+                                            prefs.edit().putString("last_server_sync_${activation?.id}", lastServerSync).apply()
                                             message = "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد."
                                         } catch (e: Exception) { message = "به‌روزرسانی ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
                                         finally { refreshingServers = false }
@@ -389,23 +436,52 @@ private fun YekiApp() {
                                 english = english,
                                 key = key,
                                 activation = activation,
+                                subscriptions = subscriptions,
+                                selectedSubscriptionId = selectedSubscriptionId,
+                                onSelectSubscription = { id ->
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                    }
+                                    selectedSubscriptionId = id
+                                    selectedServer = "smart"
+                                    val chosen = subscriptions.firstOrNull { it.id == id }
+                                    servers = chosen?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()
+                                    lastServerSync = chosen?.let { prefs.getString("last_server_sync_${it.id}", null) }
+                                    prefs.edit().putString("selected_subscription_id", id).apply()
+                                },
+                                onRemoveSubscription = { id ->
+                                    if (selectedSubscriptionId == id && (vpnState.status == "connected" || vpnState.status == "connecting")) {
+                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                    }
+                                    subscriptions = subscriptions.filterNot { it.id == id }
+                                    prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+                                        .remove("server_catalog_${id}").remove("last_server_sync_${id}").apply()
+                                    if (selectedSubscriptionId == id) {
+                                        selectedSubscriptionId = subscriptions.firstOrNull()?.id
+                                        val chosen = subscriptions.firstOrNull()
+                                        servers = chosen?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()
+                                        lastServerSync = chosen?.let { prefs.getString("last_server_sync_${it.id}", null) }
+                                        selectedServer = "smart"
+                                        prefs.edit().putString("selected_subscription_id", selectedSubscriptionId).apply()
+                                    }
+                                },
                                 activating = activating,
                                 activationError = activationError,
                                 onKey = { key = it; activationError = null },
                                 onClear = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
-                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                    activation?.let { selected ->
+                                        subscriptions = subscriptions.filterNot { it.id == selected.id }
+                                        prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+                                            .remove("server_catalog_${selected.id}").remove("last_server_sync_${selected.id}").apply()
+                                        selectedSubscriptionId = subscriptions.firstOrNull()?.id
+                                        prefs.edit().putString("selected_subscription_id", selectedSubscriptionId).apply()
+                                        val next = subscriptions.firstOrNull()
+                                        servers = next?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()
+                                        lastServerSync = next?.let { prefs.getString("last_server_sync_${it.id}", null) }
                                     }
-                                    activation = null
                                     key = ""
                                     activationError = null
-                                    servers = emptyList()
-                                    refreshingServers = false
-                                    lastServerSync = null
                                     selectedServer = "smart"
-                                    prefs.edit()
-                                        .remove("subscription_url").remove("service_name").remove("traffic_gb")
-                                        .remove("server_catalog").remove("last_server_sync").apply()
                                 },
                                 onActivate = {
                                     if (key.isBlank()) {
@@ -419,14 +495,15 @@ private fun YekiApp() {
                                                 if (vpnState.status == "connected" || vpnState.status == "connecting") {
                                                     context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                                 }
-                                                servers = emptyList()
+                                                val existingIndex = subscriptions.indexOfFirst { it.id == activated.id }
+                                                subscriptions = if (existingIndex >= 0) subscriptions.map { if (it.id == activated.id) activated else it }
+                                                    else subscriptions + activated
+                                                selectedSubscriptionId = activated.id
+                                                servers = decodeServerCache(prefs.getString("server_catalog_${activated.id}", null))
                                                 selectedServer = "smart"
-                                                lastServerSync = null
-                                                prefs.edit().remove("server_catalog").remove("last_server_sync")
-                                                    .putString("subscription_url", activated.subscriptionUrl)
-                                                    .putString("service_name", activated.serviceName)
-                                                    .putString("traffic_gb", activated.trafficGb).apply()
-                                                activation = activated
+                                                lastServerSync = prefs.getString("last_server_sync_${activated.id}", null)
+                                                prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+                                                    .putString("selected_subscription_id", activated.id).apply()
                                                 key = ""
                                             } catch (e: ActivationException) {
                                                 activationError = when (e.httpCode) {
@@ -1067,9 +1144,9 @@ private fun RedesignedServersScreen(english: Boolean, selected: String, servers:
 }
 
 @Composable
-private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit) {
+private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>, selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    var showClearConfirm by remember { mutableStateOf(false) }
+    var pendingRemoveId by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().background(RBg), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
             NeonLabel(if (english) "IDENTITY & ACCESS" else "هویت و دسترسی")
@@ -1090,6 +1167,30 @@ private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activati
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column { NeonLabel(if (english) "TRAFFIC" else "حجم", RMuted); Text(activation?.let { it.trafficGb + " GB" } ?: "—", color = RInk, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
                         Column(horizontalAlignment = Alignment.End) { NeonLabel(if (english) "NETWORK" else "شبکه", RMuted); Text("YEKI / XRAY", color = RInk, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+        }
+        if (subscriptions.isNotEmpty()) item {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                NeonLabel(if (english) "YOUR SUBSCRIPTIONS" else "اشتراک‌های ذخیره‌شده", RBlue)
+                subscriptions.forEach { sub ->
+                    val chosen = sub.id == selectedSubscriptionId
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                            .background(if (chosen) Color(0xFF142A31) else RPanel)
+                            .border(1.dp, if (chosen) RGreen else RLine, RoundedCornerShape(13.dp))
+                            .clickable { onSelectSubscription(sub.id) }.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(sub.serviceName, color = RInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("${sub.trafficGb} GB · ${if (chosen) "انتخاب‌شده" else "برای انتخاب بزن"}", color = RMuted, fontSize = 10.sp)
+                        }
+                        if (chosen) Icon(Icons.Default.CheckCircle, null, tint = RGreen, modifier = Modifier.size(18.dp))
+                        IconButton(onClick = { pendingRemoveId = sub.id }) {
+                            Icon(Icons.Default.DeleteOutline, null, tint = Color(0xFFFF7B83))
+                        }
                     }
                 }
             }
@@ -1136,22 +1237,24 @@ private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activati
             }
         }
     }
-    if (showClearConfirm) AlertDialog(
-        onDismissRequest = { showClearConfirm = false },
-        title = { Text(tx(english, "Remove saved subscription?", "اشتراک ذخیره‌شده پاک شود؟"), color = RInk) },
-        text = { Text(tx(english, "This only removes the saved subscription from this device and disconnects the VPN. It does not cancel the service in Telegram or on the server.", "این کار فقط اطلاعات اشتراک را از این گوشی پاک می‌کند و VPN را قطع می‌کند؛ اشتراک تلگرام یا سرویس روی سرور لغو نمی‌شود."), color = RMuted) },
-        confirmButton = {
-            TextButton(onClick = { showClearConfirm = false; onClear() }) {
-                Text(tx(english, "REMOVE", "پاک‌کردن"), color = Color(0xFFFF7B83), fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { showClearConfirm = false }) {
-                Text(tx(english, "CANCEL", "انصراف"), color = RBlue)
-            }
-        },
-        containerColor = RPanel
-    )
+    pendingRemoveId?.let { removeId ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoveId = null },
+            title = { Text(tx(english, "Remove this subscription?", "این اشتراک حذف شود؟"), color = RInk) },
+            text = { Text(tx(english, "Only this saved subscription and its local server cache will be removed. Other subscriptions and the server-side service remain unchanged.", "فقط همین اشتراک و اطلاعات سرور ذخیره‌شده‌اش از گوشی پاک می‌شود؛ بقیه اشتراک‌ها و سرویس سمت سرور باقی می‌مانند."), color = RMuted) },
+            confirmButton = {
+                TextButton(onClick = { pendingRemoveId = null; onRemoveSubscription(removeId) }) {
+                    Text(tx(english, "REMOVE", "حذف"), color = Color(0xFFFF7B83), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoveId = null }) {
+                    Text(tx(english, "CANCEL", "انصراف"), color = RBlue)
+                }
+            },
+            containerColor = RPanel
+        )
+    }
 }
 
 @Composable
