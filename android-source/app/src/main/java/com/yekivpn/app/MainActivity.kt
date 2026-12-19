@@ -1652,6 +1652,7 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
     private val view = FloatArray(16)
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
+    private var cameraDistance = 4.4f
 
     override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
         android.opengl.GLES20.glClearColor(0.004f, 0.012f, 0.026f, 1f)
@@ -1663,6 +1664,7 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
             attribute vec2 aUv;
             uniform mat4 uMvp;
             uniform mat4 uModel;
+            uniform float uCameraZ;
             varying vec2 vUv;
             varying float vLight;
             varying float vRim;
@@ -1673,7 +1675,7 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
               vec3 n = normalize(mat3(uModel) * aPosition);
               vec3 lightDir = normalize(vec3(-0.58, 0.30, 0.76));
               vLight = 0.18 + 0.82 * max(dot(n, lightDir), 0.0);
-              vec3 viewDir = normalize(vec3(0.0, 0.0, 2.45) - world.xyz);
+              vec3 viewDir = normalize(vec3(0.0, 0.0, uCameraZ) - world.xyz);
               vRim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.7);
             }
         """.trimIndent()
@@ -1782,8 +1784,12 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
     override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {
         android.opengl.GLES20.glViewport(0, 0, width, height)
         val ratio = width.toFloat() / height.coerceAtLeast(1)
-        android.opengl.Matrix.perspectiveM(projection, 0, 42f, ratio, 0.1f, 20f)
-        android.opengl.Matrix.setLookAtM(view, 0, 0f, 0f, 2.45f, 0f, 0f, 0f, 0f, 1f, 0f)
+        val fieldOfView = 58f
+        android.opengl.Matrix.perspectiveM(projection, 0, fieldOfView, ratio, 0.1f, 30f)
+        // Fit the complete globe to the device width instead of clipping it with an extreme close-up.
+        val halfHorizontalFov = kotlin.math.atan(kotlin.math.tan(Math.toRadians((fieldOfView / 2f).toDouble())) * ratio)
+        cameraDistance = (1.08 / kotlin.math.sin(halfHorizontalFov)).toFloat().coerceAtLeast(2.7f)
+        android.opengl.Matrix.setLookAtM(view, 0, 0f, 0f, cameraDistance, 0f, 0f, 0f, 0f, 1f, 0f)
     }
 
     override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
@@ -1798,6 +1804,7 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
         val uv = android.opengl.GLES20.glGetAttribLocation(program, "aUv")
         android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
         android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uModel"), 1, false, model, 0)
+        android.opengl.GLES20.glUniform1f(android.opengl.GLES20.glGetUniformLocation(program, "uCameraZ"), cameraDistance)
         vertexBuffer?.position(0)
         android.opengl.GLES20.glEnableVertexAttribArray(pos)
         android.opengl.GLES20.glVertexAttribPointer(pos, 3, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
