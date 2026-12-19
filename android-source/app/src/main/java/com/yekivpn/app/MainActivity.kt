@@ -1653,6 +1653,7 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
     private var cameraDistance = 4.4f
+    private val startNanos = System.nanoTime()
 
     override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
         android.opengl.GLES20.glClearColor(0.004f, 0.012f, 0.026f, 1f)
@@ -1668,28 +1669,54 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
             varying vec2 vUv;
             varying float vLight;
             varying float vRim;
+            varying vec3 vSpherePos;
             void main() {
               vec4 world = uModel * vec4(aPosition, 1.0);
               gl_Position = uMvp * vec4(aPosition, 1.0);
               vUv = aUv;
+              vSpherePos = aPosition;
               vec3 n = normalize(mat3(uModel) * aPosition);
               vec3 lightDir = normalize(vec3(-0.58, 0.30, 0.76));
-              vLight = 0.18 + 0.82 * max(dot(n, lightDir), 0.0);
+              vLight = dot(n, lightDir);
               vec3 viewDir = normalize(vec3(0.0, 0.0, uCameraZ) - world.xyz);
-              vRim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.7);
+              vRim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.2);
             }
         """.trimIndent()
         val fragmentShader = """
             precision mediump float;
             uniform sampler2D uTexture;
+            uniform float uTime;
             varying vec2 vUv;
             varying float vLight;
             varying float vRim;
+            varying vec3 vSpherePos;
+            float hash31(vec3 p) {
+              p = fract(p * 0.1031);
+              p += dot(p, p.yzx + 33.33);
+              return fract((p.x + p.y) * p.z);
+            }
+            float noise3(vec3 p) {
+              vec3 i = floor(p);
+              vec3 f = fract(p);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(mix(hash31(i), hash31(i + vec3(1.0,0.0,0.0)), f.x),
+                             mix(hash31(i + vec3(0.0,1.0,0.0)), hash31(i + vec3(1.0,1.0,0.0)), f.x), f.y),
+                         mix(mix(hash31(i + vec3(0.0,0.0,1.0)), hash31(i + vec3(1.0,0.0,1.0)), f.x),
+                             mix(hash31(i + vec3(0.0,1.0,1.0)), hash31(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z);
+            }
             void main() {
               vec3 earth = texture2D(uTexture, vUv).rgb;
-              vec3 litEarth = earth * vLight;
-              vec3 atmosphere = vec3(0.10, 0.48, 0.92) * vRim * 0.72;
-              gl_FragColor = vec4(litEarth + atmosphere, 1.0);
+              float daylight = smoothstep(-0.24, 0.22, vLight);
+              float cloudField = noise3(vSpherePos * 8.5 + vec3(uTime * 0.035, 0.0, uTime * 0.012));
+              cloudField = cloudField * 0.68 + noise3(vSpherePos * 17.0 + vec3(uTime * 0.052, 1.7, 0.0)) * 0.32;
+              float clouds = smoothstep(0.53, 0.69, cloudField) * smoothstep(-0.34, 0.10, vLight);
+              vec3 litEarth = earth * (0.12 + 0.88 * daylight);
+              vec3 twilight = vec3(0.95, 0.34, 0.12) * (1.0 - smoothstep(-0.18, 0.02, vLight)) * 0.10;
+              vec3 cloudColor = vec3(0.82, 0.91, 1.0) * clouds * (0.48 + 0.52 * daylight);
+              vec3 atmosphere = vec3(0.08, 0.42, 0.95) * vRim * 0.92;
+              float oceanSheen = smoothstep(0.28, 0.82, earth.b - earth.r) * daylight * 0.10;
+              vec3 color = litEarth + cloudColor + twilight + atmosphere + vec3(0.10,0.30,0.52) * oceanSheen;
+              gl_FragColor = vec4(color, 1.0);
             }
         """.trimIndent()
         val vs = compileShader(android.opengl.GLES20.GL_VERTEX_SHADER, vertexShader)
@@ -1805,6 +1832,8 @@ private class YekiEarthGlRenderer(context: android.content.Context) : android.op
         android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
         android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uModel"), 1, false, model, 0)
         android.opengl.GLES20.glUniform1f(android.opengl.GLES20.glGetUniformLocation(program, "uCameraZ"), cameraDistance)
+        val elapsed = (System.nanoTime() - startNanos) / 1_000_000_000f
+        android.opengl.GLES20.glUniform1f(android.opengl.GLES20.glGetUniformLocation(program, "uTime"), elapsed)
         vertexBuffer?.position(0)
         android.opengl.GLES20.glEnableVertexAttribArray(pos)
         android.opengl.GLES20.glVertexAttribPointer(pos, 3, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
@@ -1928,27 +1957,7 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
                     Offset(c.x-rx*.92f,c.y-ry*1.34f), androidx.compose.ui.geometry.Size(rx*1.84f,ry*2.68f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val centerX = maxWidth / 2
-            val centerY = maxHeight * .49f
-            val ringX = maxWidth * .47f
-            val ringY = maxHeight * .285f
-            val flags = listOf("🇺🇸", "🇩🇪", "🇹🇷", "🇬🇧", "🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱")
-            flags.forEachIndexed { index, flag ->
-                val angle = Math.toRadians((orbitA + index * 45f).toDouble())
-                val depth = kotlin.math.sin(angle).toFloat()
-                val x = kotlin.math.cos(angle).toFloat()
-                CosmicFlagChip(flag, Modifier.offset(
-                    x = centerX - 12.5.dp + ringX * x,
-                    y = centerY - 12.5.dp + ringY * depth
-                ).graphicsLayer {
-                    val scale = .70f + (depth + 1f) * .17f
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = .40f + (depth + 1f) * .29f
-                })
-            }
-        }
+        // The globe is the hero: remove floating emoji flags and keep orbital accents subtle.
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 25.dp, vertical = 17.dp),
