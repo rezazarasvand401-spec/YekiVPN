@@ -12,8 +12,8 @@ android {
         applicationId = "com.yekivpn.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 905
-        versionName = "0.9.5"
+        versionCode = 1000
+        versionName = "1.0.0"
     }
 
     // YekiVPN targets the user's ARM64 Android device; exclude unused ABIs.
@@ -73,4 +73,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// Preview CI trigger for YekiVPN 0.9.5.
+// Preview CI trigger for YekiVPN 1.0.0 Cosmic Orbit.
