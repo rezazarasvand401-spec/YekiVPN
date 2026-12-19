@@ -367,11 +367,20 @@ private fun YekiApp() {
             }
         } catch (_: Exception) { /* Update checks must never interrupt VPN startup. */ }
     }
+    var startupMinimumElapsed by remember { mutableStateOf(false) }
+    var startupInitializationFinished by remember { mutableStateOf(false) }
+    fun completeStartupInitialization() {
+        startupInitializationFinished = true
+        if (startupMinimumElapsed) startupReady = true
+    }
+    LaunchedEffect(Unit) {
+        // Keep the cinematic boot sequence visible for a deliberate minimum duration.
+        delay(6800)
+        startupMinimumElapsed = true
+        if (startupInitializationFinished) startupReady = true
+    }
     LaunchedEffect(activation?.id) {
-        if (activation == null && !startupReady) {
-            delay(650)
-            startupReady = true
-        }
+        if (activation == null) completeStartupInitialization()
     }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
@@ -392,7 +401,7 @@ private fun YekiApp() {
                 // Show the refreshed server list immediately; latency results stream in batch by batch.
                 servers = initial
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
-                if (!startupReady) startupReady = true
+                if (!startupReady) completeStartupInitialization()
                 val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
                     pingServerCatalog(initial) { progress ->
                         servers = progress
@@ -406,7 +415,7 @@ private fun YekiApp() {
                 prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
             } catch (e: Exception) {
                 if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${e.message ?: "خطای نامشخص"}"
-                if (!startupReady) startupReady = true
+                if (!startupReady) completeStartupInitialization()
             } finally { refreshingServers = false }
             delay(15 * 60 * 1000L)
         }
@@ -1913,22 +1922,132 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
 
 @Composable
 private fun YekiStartupScreen(english:Boolean) {
-    val motion=rememberInfiniteTransition(label="cosmic-startup")
-    val sweep by motion.animateFloat(0f,1f,infiniteRepeatable(tween(1450),RepeatMode.Restart),label="startup-sweep")
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF030712),Color(0xFF0A1B2C),Color(0xFF050914)))).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Canvas(Modifier.fillMaxSize()){listOf(Offset(.08f*size.width,.15f*size.height),Offset(.88f*size.width,.19f*size.height),Offset(.15f*size.width,.78f*size.height),Offset(.82f*size.width,.83f*size.height)).forEach{drawCircle(Color(0xFF8BE8FF).copy(alpha=.4f),1.5.dp.toPx(),it)}}
-        Column(Modifier.fillMaxSize().padding(horizontal=22.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF68DFFF),Color(0xFF4779FF),Color(0xFF7AF0C2)))),contentAlignment=Alignment.Center){YekiGlyph(Modifier.size(29.dp),Color(0xFF04101A))}
-                Spacer(Modifier.width(11.dp));Column{Text("YEKI VPN",color=AetherPaper,fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=2.8.sp);Text(if(english)"GLOBAL PRIVATE NETWORK" else "شبکه خصوصی جهانی",color=AetherMuted,fontSize=8.sp,letterSpacing=1.4.sp)}
+    val motion = rememberInfiniteTransition(label = "yeki-boot-sequence")
+    val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(11800, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-orbit-a")
+    val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(16400, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-orbit-b")
+    val pulse by motion.animateFloat(.94f, 1.055f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "boot-pulse")
+    val scan by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(1850, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-scan")
+    val shimmer by motion.animateFloat(.22f, .9f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "boot-shimmer")
+    var phase by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        phase = 0
+        delay(1250); phase = 1
+        delay(1450); phase = 2
+        delay(1500); phase = 3
+        delay(1450); phase = 4
+    }
+    val steps = if (english) listOf("WAKING UP THE CORE", "ESTABLISHING SECURE IDENTITY", "SCANNING GLOBAL ROUTES", "SYNCHRONIZING NETWORK", "SYSTEM READY") else listOf("بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی", "هماهنگ‌سازی شبکه", "آماده‌سازی نهایی سیستم")
+    val progress = ((phase + scan * .72f) / 5f).coerceIn(.08f, .96f)
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF07182A), Color(0xFF0A1020), Color(0xFF02050D))))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val stars = listOf(
+                Offset(.07f*w,.12f*h), Offset(.18f*w,.24f*h), Offset(.88f*w,.13f*h),
+                Offset(.79f*w,.28f*h), Offset(.10f*w,.73f*h), Offset(.91f*w,.78f*h),
+                Offset(.22f*w,.91f*h), Offset(.72f*w,.91f*h), Offset(.50f*w,.08f*h),
+                Offset(.94f*w,.48f*h), Offset(.04f*w,.49f*h), Offset(.35f*w,.17f*h)
+            )
+            stars.forEachIndexed { index, point ->
+                val alpha = (.2f + ((index % 4) * .13f) + shimmer * .22f).coerceAtMost(.8f)
+                drawCircle(Color(0xFF9BEAFF).copy(alpha = alpha), (if(index % 3 == 0) 2f else 1.1f).dp.toPx(), point)
             }
-            Spacer(Modifier.height(20.dp));CosmicLoginHero(english)
-            Spacer(Modifier.height(19.dp));Text(if(english)"INITIALIZING SECURE CORE" else "در حال راه‌اندازی هسته امن",color=AetherAcid,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth(.7f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha=.09f))){
-                Box(Modifier.fillMaxWidth(.2f+.8f*sweep).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(AetherAcid,Color(0xFF7AF0C2)))))
+            val c = Offset(w * .5f, h * .49f)
+            val r = size.minDimension * .265f
+            drawCircle(Color(0xFF42BFFF).copy(alpha = .045f), r * 2.25f * pulse, c)
+            drawCircle(Color(0xFF4BCBFF).copy(alpha = .11f), r * 1.78f, c, style = Stroke(1.dp.toPx()))
+            rotate(orbitA, c) {
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF63E7FF), Color(0xFFB7F36B), Color.Transparent)), 8f, 105f, false,
+                    Offset(c.x-r*1.35f,c.y-r*1.35f), androidx.compose.ui.geometry.Size(r*2.7f,r*2.7f),
+                    style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                drawCircle(Color(0xFFB7F36B), 3.dp.toPx(), Offset(c.x,c.y-r*1.35f))
             }
-            Spacer(Modifier.height(10.dp));Text(if(english)"Restoring profile · Verifying access · Mapping routes" else "بازیابی حساب · بررسی دسترسی · آماده‌سازی مسیرها",color=AetherMuted,fontSize=8.sp,textAlign=TextAlign.Center)
+            rotate(orbitB, c) {
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF668BFF), Color.Transparent)), 190f, 78f, false,
+                    Offset(c.x-r*1.58f,c.y-r*1.58f), androidx.compose.ui.geometry.Size(r*3.16f,r*3.16f),
+                    style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
+                drawCircle(Color(0xFF67DFFF).copy(alpha = .8f), 2.2.dp.toPx(), Offset(c.x,c.y+r*1.58f))
+            }
+            rotate(scan * 360f, c) {
+                drawLine(Color(0xFF7DEBFF).copy(alpha = .16f), c, Offset(c.x,c.y-r*1.72f), 1.dp.toPx())
+            }
+            for (i in 0..7) {
+                val angle = (orbitA + i * 45f) * Math.PI.toFloat() / 180f
+                val radius = r * 1.48f
+                drawCircle(if (i % 2 == 0) Color(0xFFB7F36B).copy(alpha = .85f) else Color(0xFF67DFFF).copy(alpha = .75f),
+                    (if (i % 2 == 0) 2.5f else 1.7f).dp.toPx(),
+                    Offset(c.x + kotlin.math.cos(angle)*radius, c.y + kotlin.math.sin(angle)*radius))
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(46.dp).shadow(18.dp, RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFB7F36B), Color(0xFF68DFFF), Color(0xFF4779FF)))),
+                    contentAlignment = Alignment.Center
+                ) { YekiGlyph(Modifier.size(30.dp), Color(0xFF04101A)) }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("YEKI VPN", color = AetherPaper, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
+                    Text(if (english) "COSMIC NETWORK INITIALIZATION" else "راه‌اندازی شبکه جهانی یِکی", color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.35.sp)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = pulse; scaleY = pulse }) {
+                    CosmicLoginHero(english, compact = true)
+                }
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = Offset(size.width/2f, size.height/2f)
+                    val radius = size.minDimension * .43f
+                    rotate(orbitA, c) {
+                        drawArc(Color(0xFFB7F36B).copy(alpha = .7f), 205f, 54f, false,
+                            Offset(c.x-radius,c.y-radius), androidx.compose.ui.geometry.Size(radius*2,radius*2),
+                            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                    }
+                    rotate(orbitB, c) {
+                        drawArc(Color(0xFF68DFFF).copy(alpha = .62f), 25f, 38f, false,
+                            Offset(c.x-radius*1.08f,c.y-radius*1.08f), androidx.compose.ui.geometry.Size(radius*2.16f,radius*2.16f),
+                            style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
+                    }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(if (english) "YEKI / QUANTUM BOOT" else "YEKI / راه‌اندازی کوانتومی", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.1.sp)
+            Spacer(Modifier.height(9.dp))
+            Text(if (english) "INITIALIZING SECURE CORE" else "در حال راه‌اندازی هسته امن", color = AetherPaper, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .4.sp)
+            Spacer(Modifier.height(7.dp))
+            Text(steps[phase], color = AetherAcid.copy(alpha = .75f + shimmer*.25f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(17.dp))
+            Box(Modifier.fillMaxWidth(.82f).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = .09f))) {
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF4779FF), Color(0xFF68DFFF), Color(0xFFB7F36B)))))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(.82f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (english) "BOOT SEQUENCE" else "مراحل راه‌اندازی", color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.1.sp)
+                Text("%02d".format((progress * 100).toInt()) + "%", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(5) { index ->
+                    val active = index <= phase
+                    Box(Modifier.size(if (index == phase) 8.dp else 5.dp).clip(CircleShape)
+                        .background(if (active) Color(0xFFB7F36B) else Color.White.copy(alpha = .2f)))
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(if (english) "SECURE IDENTITY  •  GLOBAL ROUTING  •  PRIVATE ACCESS" else "هویت امن  •  مسیریابی جهانی  •  دسترسی خصوصی",
+                color = AetherMuted.copy(alpha = .8f), fontSize = 7.sp, letterSpacing = .75.sp, textAlign = TextAlign.Center)
         }
     }
 }
