@@ -86,7 +86,6 @@ jobs:
           test -s classes.jar
 
           jar tf classes.jar > classes-list.txt
-
           jar tf ../libXray-sources.jar > sources-list.txt
 
           {
@@ -126,9 +125,15 @@ jobs:
 
           } > libxray-api-report.txt
 
-          echo "===== API REPORT SUMMARY ====="
-          wc -l libxray-api-report.txt
           echo "Inspection completed."
+          wc -l libxray-api-report.txt
+
+      - name: Print libXray API report
+        run: |
+          set -euo pipefail
+
+          echo "===== LIBXRAY API REPORT ====="
+          cat dist/libxray-android/inspect/libxray-api-report.txt
 
       - name: Upload libXray artifact
         uses: actions/upload-artifact@v7
