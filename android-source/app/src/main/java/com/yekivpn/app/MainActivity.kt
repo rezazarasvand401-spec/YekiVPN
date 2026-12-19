@@ -804,20 +804,3 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         Text(label, color = if (selected) Violet else TextMuted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium)
     }
 }
-
-@Composable
-private fun BottomNavigation(current: Tab, english: Boolean, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) {
-    Row(modifier.fillMaxWidth().background(Color(0xFFFFFFFF)).border(1.dp, StrokeDark).padding(horizontal = 5.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceAround) {
-        BottomItem(Icons.Default.Home, tx(english, "خانه", "Home"), current == Tab.HOME) { onSelect(Tab.HOME) }
-        BottomItem(Icons.Default.Public, tx(english, "سرورها", "Servers"), current == Tab.SERVERS) { onSelect(Tab.SERVERS) }
-        BottomItem(Icons.Default.CreditCard, tx(english, "اشتراک", "Plan"), current == Tab.SUBSCRIPTION) { onSelect(Tab.SUBSCRIPTION) }
-        BottomItem(Icons.Default.Settings, tx(english, "تنظیمات", "Settings"), current == Tab.SETTINGS) { onSelect(Tab.SETTINGS) }
-    }
-}
-
-@Composable
-private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(13.dp)).clickable { onClick() }.background(if (selected) Color(0xFFFFE9D7) else Color.Transparent).padding(horizontal = 13.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = if (selected) VioletBright else TextMuted, modifier = Modifier.size(19.dp)); Spacer(Modifier.height(3.dp)); Text(label, color = if (selected) VioletBright else TextMuted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-    }
-}
