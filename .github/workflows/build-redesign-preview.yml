@@ -19,43 +19,11 @@ jobs:
     timeout-minutes: 60
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_KEYSTORE_PATH: /tmp/yeki-release.jks
     steps:
       - name: Checkout redesign branch
         uses: actions/checkout@v4
         with:
           ref: redesign/0.9.0-from-scratch
-
-      - name: Validate existing release signing key
-        env:
-          YEKI_SIGNING_BUNDLE: ${{ secrets.YEKI_SIGNING_BUNDLE }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import base64, json, os
-          from pathlib import Path
-          raw = os.environ.get("YEKI_SIGNING_BUNDLE", "")
-          if not raw:
-              raise SystemExit("Missing YEKI_SIGNING_BUNDLE repository secret")
-          raw = raw.strip()
-          bundle_bytes = base64.b64decode(raw + '=' * (-len(raw) % 4))
-          bundle = json.loads(bundle_bytes)
-          key = base64.b64decode(bundle["keystore_base64"])
-          if len(key) < 1000:
-              raise SystemExit("Invalid signing keystore")
-          Path(os.environ["ANDROID_KEYSTORE_PATH"]).write_bytes(key)
-          with open(os.environ["GITHUB_ENV"], "a") as env_file:
-              for name, value in {
-                  "ANDROID_KEYSTORE_PASSWORD": bundle["store_password"],
-                  "ANDROID_KEY_ALIAS": bundle["key_alias"],
-                  "ANDROID_KEY_PASSWORD": bundle["key_password"],
-              }.items():
-                  if not value or "\n" in value:
-                      raise SystemExit("Invalid signing credential")
-                  print("::add-mask::" + value)
-                  env_file.write(f"{name}={value}\n")
-          PY
-          test -s "$ANDROID_KEYSTORE_PATH"
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
@@ -80,6 +48,7 @@ jobs:
           from pathlib import Path
           p = Path("android-source/app/build.gradle.kts")
           s = p.read_text().replace("compileSdk = 37", "compileSdk = 36", 1)
+          s = s.replace('debug {', 'debug {\\n            applicationIdSuffix = ".preview"', 1) if 'debug {' in s else s.replace('buildTypes {', 'buildTypes {\\n        getByName("debug") { applicationIdSuffix = ".preview" }', 1)
           p.write_text(s)
           Path("/tmp/compose-compat.init.gradle").write_text("""
           allprojects {
@@ -115,18 +84,18 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
-      - name: Build signed preview APK
+      - name: Build side-by-side preview APK
         run: |
           set -euo pipefail
-          gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleRelease
-          APK="android-source/app/build/outputs/apk/release/app-release.apk"
+          gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleDebug
+          APK="android-source/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload installable preview
+      - name: Upload side-by-side preview
         uses: actions/upload-artifact@v4
         with:
           name: YekiVPN-0.9.0-redesign-preview
-          path: android-source/app/build/outputs/apk/release/app-release.apk
+          path: android-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
