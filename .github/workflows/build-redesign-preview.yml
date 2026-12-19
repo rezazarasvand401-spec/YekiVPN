@@ -86,6 +86,9 @@ jobs:
       - name: Verify Aether Forge version
         run: grep -q 'versionName = "0.9.3"' android-source/app/build.gradle.kts
 
+      - name: Verify isolated preview package
+        run: grep -q 'applicationIdSuffix = ".preview"' android-source/app/build.gradle.kts
+
       - name: Build side-by-side preview APK
         run: |
           set -euo pipefail
