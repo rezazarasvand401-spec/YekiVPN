@@ -1483,36 +1483,25 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeonLabel(if (english) "PREFERENCES" else "تنظیمات برنامه", RBlue)
                 RSettingRow(Icons.Default.Language, txEnFirst(english, "Language", "زبان برنامه"), if (english) "English" else "فارسی", onLanguage)
-                var themeMenuOpen by remember { mutableStateOf(false) }
-                Box {
-                    OutlinedButton(onClick = { themeMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Palette, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(txEnFirst(english, "Choose theme", "انتخاب پوسته"))
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            when (selectedTheme) {
-                                "midnight" -> txEnFirst(english, "Midnight", "نیمه‌شب")
-                                "forest" -> txEnFirst(english, "Forest", "جنگلی")
-                                "light" -> txEnFirst(english, "Light", "روشن")
-                                else -> txEnFirst(english, "Yeki", "یکی")
-                            },
-                            color = RBlue, fontWeight = FontWeight.Bold
-                        )
-                        Icon(Icons.Default.ExpandMore, null)
+                val themeMotion = rememberInfiniteTransition(label = "theme-selector-motion")
+                val themePulse by themeMotion.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "theme-pulse")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Color(0xFF0D1724)).border(1.dp, RLine, RoundedCornerShape(15.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Palette, null, tint = RBlue, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(txEnFirst(english, "Visual atmosphere", "فضای ظاهری"), color = RInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(txEnFirst(english, "Choose your Yeki color identity", "هویت رنگی دلخواهت را انتخاب کن"), color = RMuted, fontSize = 8.sp)
+                        }
                     }
-                    DropdownMenu(expanded = themeMenuOpen, onDismissRequest = { themeMenuOpen = false }) {
-                        listOf(
-                            "yeki" to txEnFirst(english, "Yeki", "یکی"),
-                            "midnight" to txEnFirst(english, "Midnight", "نیمه‌شب"),
-                            "forest" to txEnFirst(english, "Forest", "جنگلی"),
-                            "light" to txEnFirst(english, "Light", "روشن")
-                        ).forEach { (id, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { if (selectedTheme == id) Icon(Icons.Default.Check, null, tint = RBlue) },
-                                onClick = { onTheme(id); themeMenuOpen = false }
-                            )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        listOf("yeki" to Color(0xFF68DFFF), "midnight" to Color(0xFFB69CFF), "forest" to Color(0xFF7BE8B7), "light" to Color(0xFFE7F0F6)).forEach { (id, tint) ->
+                            val chosen = selectedTheme == id
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (chosen) Color(0xFF173344) else Color(0xFF111E2B)).border(if (chosen) 1.5.dp else 1.dp, if (chosen) tint else RLine, RoundedCornerShape(11.dp)).clickable { onTheme(id) }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(18.dp).graphicsLayer { scaleX = if (chosen) themePulse else 1f; scaleY = if (chosen) themePulse else 1f }.clip(CircleShape).background(tint))
+                                Text(when (id) { "yeki" -> txEnFirst(english, "Yeki", "یکی"); "midnight" -> txEnFirst(english, "Night", "شب"); "forest" -> txEnFirst(english, "Forest", "جنگل"); else -> txEnFirst(english, "Light", "روشن") }, color = if (chosen) RInk else RMuted, fontSize = 8.sp, fontWeight = if (chosen) FontWeight.Black else FontWeight.Medium)
+                                if (chosen) Icon(Icons.Default.CheckCircle, null, tint = tint, modifier = Modifier.size(13.dp))
+                            }
                         }
                     }
                 }
