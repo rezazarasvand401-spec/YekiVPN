@@ -1,3 +1,4 @@
+
 name: Build libXray Android AAR
 
 on:
@@ -54,18 +55,79 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           set -euo pipefail
+
           python3 build/main.py android
+
           test -s libXray.aar
           test -s libXray-sources.jar
+
           mkdir -p ../dist/libxray-android
+
           cp libXray.aar ../dist/libxray-android/
           cp libXray-sources.jar ../dist/libxray-android/
 
       - name: Inspect generated AAR
         run: |
           set -euo pipefail
-          unzip -l dist/libxray-android/libXray.aar | tee dist/libxray-android/aar-contents.txt
+
+          unzip -l dist/libxray-android/libXray.aar \
+            | tee dist/libxray-android/aar-contents.txt
+
           grep -q "classes.jar" dist/libxray-android/aar-contents.txt
+
+      - name: Inspect libXray public API
+        run: |
+          set -euo pipefail
+
+          mkdir -p dist/libxray-android/inspect
+          cd dist/libxray-android/inspect
+
+          unzip -p ../libXray.aar classes.jar > classes.jar
+          test -s classes.jar
+
+          jar tf classes.jar > classes-list.txt
+          jar tf ../../libXray-sources.jar > sources-list.txt
+
+          {
+            echo "===== LIBXRAY AAR CONTENTS ====="
+            unzip -l ../libXray.aar
+
+            echo
+            echo "===== JAVA/KOTLIN CLASS LIST ====="
+            cat classes-list.txt
+
+            echo
+            echo "===== PUBLIC API SIGNATURES ====="
+
+            while IFS= read -r entry; do
+              case "$entry" in
+                *.class)
+                  class="${entry%.class}"
+                  class="${class//\//.}"
+
+                  case "$class" in
+                    module-info|*/module-info|META-INF.*)
+                      continue
+                      ;;
+                  esac
+
+                  echo
+                  echo "===== $class ====="
+
+                  javap -classpath classes.jar -public "$class" 2>&1 || true
+                  ;;
+              esac
+            done < classes-list.txt
+
+            echo
+            echo "===== SOURCE FILE LIST ====="
+            cat sources-list.txt
+
+          } > libxray-api-report.txt
+
+          echo "===== API REPORT SUMMARY ====="
+          wc -l libxray-api-report.txt
+          echo "Inspection completed."
 
       - name: Upload libXray artifact
         uses: actions/upload-artifact@v7
