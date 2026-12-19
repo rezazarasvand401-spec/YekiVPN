@@ -1874,7 +1874,7 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
         "بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی",
         "هماهنگ‌سازی شبکه", "بررسی نهایی سامانه", "همه‌چیز آماده است"
     )
-    val progressTarget = if (ready) 1f else (0.12f + phase * 0.16f).coerceIn(.12f, .94f)
+    val progressTarget = if (ready) 1f else (0.12f + phase * 0.205f).coerceIn(.12f, .94f)
     val progress by androidx.compose.animation.core.animateFloatAsState(
         targetValue = progressTarget,
         animationSpec = tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing),
