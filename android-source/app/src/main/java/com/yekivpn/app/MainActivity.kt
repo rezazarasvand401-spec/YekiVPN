@@ -58,16 +58,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
-private val Ink = Color(0xFF0B1020)
-private val Panel = Color(0xFF151D30)
-private val Panel2 = Color(0xFF1B2940)
-private val Violet = Color(0xFF7C5CFF)
-private val VioletBright = Color(0xFF9A86FF)
-private val Cyan = Color(0xFF36C6D3)
-private val TextMain = Color(0xFFF2F5FF)
-private val TextMuted = Color(0xFF9AA8C3)
-private val StrokeDark = Color(0xFF293750)
-private val Green = Color(0xFF42D99A)
+private val Ink = Color(0xFF090C0B)
+private val Panel = Color(0xFF141A17)
+private val Panel2 = Color(0xFF202A24)
+private val Violet = Color(0xFFB7F36B)
+private val VioletBright = Color(0xFFD5FF91)
+private val Cyan = Color(0xFF69DDBD)
+private val TextMain = Color(0xFFF3F5EF)
+private val TextMuted = Color(0xFFA3ADA5)
+private val StrokeDark = Color(0xFF2B3830)
+private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 
 private data class ServerEntry(
@@ -224,7 +224,7 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(11, 16, 32)
+        window.statusBarColor = android.graphics.Color.rgb(9, 12, 11)
         window.navigationBarColor = android.graphics.Color.rgb(11, 16, 32)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = 0
@@ -737,7 +737,8 @@ private fun SettingsScreen(english: Boolean, onLanguage: () -> Unit) {
             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/AJIBMASTM")))
         }) }
         item { SettingRow(Icons.Default.HelpOutline, tx(english, "راهنمای اتصال", "Connection guide"), tx(english, "مراحل فعال‌سازی و اتصال", "Activation and connection steps"), { showGuide = true }) }
-        item { SettingRow(Icons.Default.Info, tx(english, "درباره Yeki VPN", "About Yeki VPN"), "Version 0.7.0", { showAbout = true }) }
+        item { AppUpdateCard(english) }
+        item { SettingRow(Icons.Default.Info, tx(english, "درباره Yeki VPN", "About Yeki VPN"), "Version 0.8.0", { showAbout = true }) }
         item { Text("YEKI VPN  •  YOUR PRIVATE WORLD", color = TextMuted, fontSize = 9.sp, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) }
     }
     if (showGuide) AlertDialog(onDismissRequest = { showGuide = false }, title = { Text(tx(english, "راهنمای استفاده", "Quick guide"), color = TextMain) },
