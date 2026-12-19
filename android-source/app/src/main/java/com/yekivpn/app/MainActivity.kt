@@ -435,7 +435,7 @@ private fun YekiApp() {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (!startupReady) {
-                    YekiStartupScreen(english)
+                    YekiStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     AetherTopHeader(english)
@@ -1648,8 +1648,9 @@ private fun CosmicFlagChip(flag:String,modifier:Modifier=Modifier) {
     }
 }
 
-private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
+private class YekiEarthGlRenderer(context: android.content.Context) : android.opengl.GLSurfaceView.Renderer {
     @Volatile var rotationDegrees: Float = 0f
+    private val appContext = context.applicationContext
     private var program = 0
     private var textureId = 0
     private var vertexBuffer: java.nio.FloatBuffer? = null
@@ -1659,10 +1660,9 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
     private val view = FloatArray(16)
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
-    private var textureLoading = false
 
     override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
-        android.opengl.GLES20.glClearColor(0.005f, 0.018f, 0.04f, 0f)
+        android.opengl.GLES20.glClearColor(0.004f, 0.012f, 0.026f, 1f)
         android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_DEPTH_TEST)
         android.opengl.GLES20.glEnable(android.opengl.GLES20.GL_CULL_FACE)
         android.opengl.GLES20.glCullFace(android.opengl.GLES20.GL_BACK)
@@ -1670,14 +1670,19 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
             attribute vec3 aPosition;
             attribute vec2 aUv;
             uniform mat4 uMvp;
+            uniform mat4 uModel;
             varying vec2 vUv;
             varying float vLight;
+            varying float vRim;
             void main() {
+              vec4 world = uModel * vec4(aPosition, 1.0);
               gl_Position = uMvp * vec4(aPosition, 1.0);
               vUv = aUv;
-              vec3 n = normalize(aPosition);
-              vec3 lightDir = normalize(vec3(-0.55, 0.32, 0.78));
-              vLight = 0.24 + 0.76 * max(dot(n, lightDir), 0.0);
+              vec3 n = normalize(mat3(uModel) * aPosition);
+              vec3 lightDir = normalize(vec3(-0.58, 0.30, 0.76));
+              vLight = 0.18 + 0.82 * max(dot(n, lightDir), 0.0);
+              vec3 viewDir = normalize(vec3(0.0, 0.0, 2.45) - world.xyz);
+              vRim = pow(1.0 - max(dot(n, viewDir), 0.0), 2.7);
             }
         """.trimIndent()
         val fragmentShader = """
@@ -1685,14 +1690,21 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
             uniform sampler2D uTexture;
             varying vec2 vUv;
             varying float vLight;
+            varying float vRim;
             void main() {
-              vec4 earth = texture2D(uTexture, vUv);
-              gl_FragColor = vec4(earth.rgb * vLight, earth.a);
+              vec3 earth = texture2D(uTexture, vUv).rgb;
+              vec3 litEarth = earth * vLight;
+              vec3 atmosphere = vec3(0.10, 0.48, 0.92) * vRim * 0.72;
+              gl_FragColor = vec4(litEarth + atmosphere, 1.0);
             }
         """.trimIndent()
-        program = linkProgram(compileShader(android.opengl.GLES20.GL_VERTEX_SHADER, vertexShader), compileShader(android.opengl.GLES20.GL_FRAGMENT_SHADER, fragmentShader))
+        val vs = compileShader(android.opengl.GLES20.GL_VERTEX_SHADER, vertexShader)
+        val fs = compileShader(android.opengl.GLES20.GL_FRAGMENT_SHADER, fragmentShader)
+        program = if (vs != 0 && fs != 0) linkProgram(vs, fs) else 0
+        if (vs != 0) android.opengl.GLES20.glDeleteShader(vs)
+        if (fs != 0) android.opengl.GLES20.glDeleteShader(fs)
         buildSphere()
-        loadEarthTexture()
+        loadBundledEarthTexture()
     }
 
     private fun compileShader(type: Int, source: String): Int {
@@ -1701,22 +1713,32 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
         android.opengl.GLES20.glCompileShader(shader)
         val status = IntArray(1)
         android.opengl.GLES20.glGetShaderiv(shader, android.opengl.GLES20.GL_COMPILE_STATUS, status, 0)
-        if (status[0] == 0) { android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetShaderInfoLog(shader)); android.opengl.GLES20.glDeleteShader(shader); return 0 }
+        if (status[0] == 0) {
+            android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetShaderInfoLog(shader))
+            android.opengl.GLES20.glDeleteShader(shader)
+            return 0
+        }
         return shader
     }
 
     private fun linkProgram(vs: Int, fs: Int): Int {
         val p = android.opengl.GLES20.glCreateProgram()
-        android.opengl.GLES20.glAttachShader(p, vs); android.opengl.GLES20.glAttachShader(p, fs)
+        android.opengl.GLES20.glAttachShader(p, vs)
+        android.opengl.GLES20.glAttachShader(p, fs)
         android.opengl.GLES20.glLinkProgram(p)
-        val status = IntArray(1); android.opengl.GLES20.glGetProgramiv(p, android.opengl.GLES20.GL_LINK_STATUS, status, 0)
-        if (status[0] == 0) android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetProgramInfoLog(p))
+        val status = IntArray(1)
+        android.opengl.GLES20.glGetProgramiv(p, android.opengl.GLES20.GL_LINK_STATUS, status, 0)
+        if (status[0] == 0) {
+            android.util.Log.e("YekiEarth", android.opengl.GLES20.glGetProgramInfoLog(p))
+            android.opengl.GLES20.glDeleteProgram(p)
+            return 0
+        }
         return p
     }
 
     private fun buildSphere() {
-        val latitudes = 48
-        val longitudes = 72
+        val latitudes = 64
+        val longitudes = 96
         val vertices = java.util.ArrayList<Float>()
         val indices = java.util.ArrayList<Short>()
         for (lat in 0..latitudes) {
@@ -1744,41 +1766,15 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
         indices.forEach { ib.put(it) }; ib.position(0); indexBuffer = ib; indexCount = indices.size
     }
 
-    private fun loadEarthTexture() {
-        if (textureLoading) return
-        textureLoading = true
-        Thread({
-            try {
-                val url = java.net.URL("https://upload.wikimedia.org/wikipedia/commons/5/56/Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg")
-                val connection = url.openConnection()
-                connection.connectTimeout = 7000
-                connection.readTimeout = 10000
-                connection.setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
-                val bitmap = connection.getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }
-                if (bitmap != null) {
-                    // Texture upload is performed on the GL thread.
-                    pendingBitmap = bitmap
-                }
-            } catch (e: Exception) {
-                android.util.Log.w("YekiEarth", "Earth texture unavailable; procedural fallback remains visible", e)
-            }
-        }, "yeki-earth-texture").start()
-    }
-
-    @Volatile private var pendingBitmap: android.graphics.Bitmap? = null
-
-    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {
-        android.opengl.GLES20.glViewport(0, 0, width, height)
-        val ratio = width.toFloat() / height.coerceAtLeast(1)
-        android.opengl.Matrix.perspectiveM(projection, 0, 38f, ratio, 0.1f, 20f)
-        android.opengl.Matrix.setLookAtM(view, 0, 0f, 0f, 3.25f, 0f, 0f, 0f, 0f, 1f, 0f)
-    }
-
-    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
-        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT or android.opengl.GLES20.GL_DEPTH_BUFFER_BIT)
-        pendingBitmap?.let { bitmap ->
-            pendingBitmap = null
-            val ids = IntArray(1); android.opengl.GLES20.glGenTextures(1, ids, 0); textureId = ids[0]
+    private fun loadBundledEarthTexture() {
+        try {
+            val options = android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }
+            val bitmap = appContext.assets.open("earth/blue-marble.jpg").use {
+                android.graphics.BitmapFactory.decodeStream(it, null, options)
+            } ?: throw IllegalStateException("Bundled Earth texture could not be decoded")
+            val ids = IntArray(1)
+            android.opengl.GLES20.glGenTextures(1, ids, 0)
+            textureId = ids[0]
             android.opengl.GLES20.glBindTexture(android.opengl.GLES20.GL_TEXTURE_2D, textureId)
             android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_MIN_FILTER, android.opengl.GLES20.GL_LINEAR)
             android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_MAG_FILTER, android.opengl.GLES20.GL_LINEAR)
@@ -1786,8 +1782,21 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
             android.opengl.GLES20.glTexParameteri(android.opengl.GLES20.GL_TEXTURE_2D, android.opengl.GLES20.GL_TEXTURE_WRAP_T, android.opengl.GLES20.GL_CLAMP_TO_EDGE)
             android.opengl.GLUtils.texImage2D(android.opengl.GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
             bitmap.recycle()
+        } catch (e: Exception) {
+            android.util.Log.e("YekiEarth", "Bundled Earth texture unavailable", e)
         }
-        if (program == 0 || vertexBuffer == null || indexBuffer == null) return
+    }
+
+    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {
+        android.opengl.GLES20.glViewport(0, 0, width, height)
+        val ratio = width.toFloat() / height.coerceAtLeast(1)
+        android.opengl.Matrix.perspectiveM(projection, 0, 42f, ratio, 0.1f, 20f)
+        android.opengl.Matrix.setLookAtM(view, 0, 0f, 0f, 2.45f, 0f, 0f, 0f, 0f, 1f, 0f)
+    }
+
+    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
+        android.opengl.GLES20.glClear(android.opengl.GLES20.GL_COLOR_BUFFER_BIT or android.opengl.GLES20.GL_DEPTH_BUFFER_BIT)
+        if (program == 0 || textureId == 0 || vertexBuffer == null || indexBuffer == null) return
         android.opengl.Matrix.setRotateM(model, 0, rotationDegrees, 0f, 1f, 0f)
         val mv = FloatArray(16)
         android.opengl.Matrix.multiplyMM(mv, 0, view, 0, model, 0)
@@ -1795,35 +1804,36 @@ private class YekiEarthGlRenderer : android.opengl.GLSurfaceView.Renderer {
         android.opengl.GLES20.glUseProgram(program)
         val pos = android.opengl.GLES20.glGetAttribLocation(program, "aPosition")
         val uv = android.opengl.GLES20.glGetAttribLocation(program, "aUv")
-        val matrix = android.opengl.GLES20.glGetUniformLocation(program, "uMvp")
-        android.opengl.GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
+        android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
+        android.opengl.GLES20.glUniformMatrix4fv(android.opengl.GLES20.glGetUniformLocation(program, "uModel"), 1, false, model, 0)
         vertexBuffer?.position(0)
         android.opengl.GLES20.glEnableVertexAttribArray(pos)
         android.opengl.GLES20.glVertexAttribPointer(pos, 3, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
         vertexBuffer?.position(3)
         android.opengl.GLES20.glEnableVertexAttribArray(uv)
         android.opengl.GLES20.glVertexAttribPointer(uv, 2, android.opengl.GLES20.GL_FLOAT, false, 20, vertexBuffer)
-        if (textureId != 0) {
-            android.opengl.GLES20.glActiveTexture(android.opengl.GLES20.GL_TEXTURE0)
-            android.opengl.GLES20.glBindTexture(android.opengl.GLES20.GL_TEXTURE_2D, textureId)
-            android.opengl.GLES20.glUniform1i(android.opengl.GLES20.glGetUniformLocation(program, "uTexture"), 0)
-        }
+        android.opengl.GLES20.glActiveTexture(android.opengl.GLES20.GL_TEXTURE0)
+        android.opengl.GLES20.glBindTexture(android.opengl.GLES20.GL_TEXTURE_2D, textureId)
+        android.opengl.GLES20.glUniform1i(android.opengl.GLES20.glGetUniformLocation(program, "uTexture"), 0)
         indexBuffer?.position(0)
         android.opengl.GLES20.glDrawElements(android.opengl.GLES20.GL_TRIANGLES, indexCount, android.opengl.GLES20.GL_UNSIGNED_SHORT, indexBuffer)
-        android.opengl.GLES20.glDisableVertexAttribArray(pos); android.opengl.GLES20.glDisableVertexAttribArray(uv)
+        android.opengl.GLES20.glDisableVertexAttribArray(pos)
+        android.opengl.GLES20.glDisableVertexAttribArray(uv)
     }
 }
 
 @Composable
 private fun CosmicEarthGlobe(modifier: Modifier, rotation: Float) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val renderer = remember { YekiEarthGlRenderer() }
+    val renderer = remember { YekiEarthGlRenderer(context) }
     renderer.rotationDegrees = rotation
     androidx.compose.ui.viewinterop.AndroidView(
         modifier = modifier,
         factory = { ctx ->
             android.opengl.GLSurfaceView(ctx).apply {
                 setEGLContextClientVersion(2)
+                setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+                holder.setFormat(android.graphics.PixelFormat.OPAQUE)
                 setRenderer(renderer)
                 renderMode = android.opengl.GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 setZOrderOnTop(false)
@@ -1834,226 +1844,163 @@ private fun CosmicEarthGlobe(modifier: Modifier, rotation: Float) {
 }
 
 @Composable
-private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
-    val motion = rememberInfiniteTransition(label = "real-earth-orbits")
-    val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(21000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-orbit-a")
-    val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(28500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-orbit-b")
-    val rotation by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(52000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-rotation")
-    val pulse by motion.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2300), RepeatMode.Reverse), label = "earth-atmosphere")
-    val globe = if (compact) 190.dp else 270.dp
-    val earthImage = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Earth_Western_Hemisphere_transparent_background.png/1200px-Earth_Western_Hemisphere_transparent_background.png"
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.size(globe), contentAlignment = Alignment.Center) {
-            val chip = 36.dp
-            Canvas(Modifier.fillMaxSize()) {
-                val c = Offset(size.width / 2f, size.height / 2f)
-                val r = size.minDimension * .34f * pulse
-                drawCircle(Color(0xFF168FD0).copy(alpha = .10f), r * 1.9f, c)
-                drawCircle(Color(0xFF39BFFF).copy(alpha = .10f), r * 1.58f, c)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF3CA9E8).copy(alpha = .22f), Color(0xFF06192C).copy(alpha = .02f), Color.Transparent), c, r * 1.55f), r * 1.55f, c)
-                drawOval(Color(0xFF70DFFF).copy(alpha = .32f), Offset(c.x - r * 1.38f, c.y - r * .42f), androidx.compose.ui.geometry.Size(r * 2.76f, r * .84f), style = Stroke(1.1.dp.toPx()))
-                rotate(orbitA, c) {
-                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB7F36B).copy(alpha = .9f), Color.Transparent)), 205f, 75f, false, Offset(c.x - r * 1.46f, c.y - r * 1.46f), androidx.compose.ui.geometry.Size(r * 2.92f, r * 2.92f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
-                }
-                rotate(orbitB, c) {
-                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF67DFFF).copy(alpha = .9f), Color.Transparent)), 18f, 65f, false, Offset(c.x - r * 1.62f, c.y - r * 1.62f), androidx.compose.ui.geometry.Size(r * 3.24f, r * 3.24f), style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round))
-                }
-                for (i in 0..15) {
-                    val a = Math.toRadians((rotation + i * 22.5f).toDouble())
-                    val rr = r * (1.72f + (i % 3) * .10f)
-                    drawCircle(if (i % 3 == 0) Color(0xFFB7F36B).copy(alpha = .8f) else Color(0xFF75DFFF).copy(alpha = .62f), (if (i % 4 == 0) 2.dp else 1.dp).toPx(), Offset(c.x + kotlin.math.cos(a).toFloat() * rr, c.y + kotlin.math.sin(a).toFloat() * rr))
-                }
-            }
-            CosmicEarthGlobe(
-                modifier = Modifier.size(globe * .76f),
-                rotation = rotation
-            )
-            // Two counter-rotating inclined orbital planes. Depth changes chip size and glow.
-            listOf("🇺🇸", "🇩🇪", "🇹🇷", "🇬🇧").forEachIndexed { index, flag ->
-                val angle = Math.toRadians((orbitA + index * 90f).toDouble())
-                val depth = kotlin.math.sin(angle).toFloat()
-                val x = kotlin.math.cos(angle).toFloat()
-                CosmicFlagChip(flag, Modifier.offset(
-                    x = maxWidth / 2 - chip / 2 + maxWidth * .42f * x,
-                    y = maxHeight / 2 - chip / 2 + maxHeight * .29f * depth
-                ).graphicsLayer {
-                    val scale = .78f + (depth + 1f) * .13f
-                    scaleX = scale; scaleY = scale
-                    alpha = .66f + (depth + 1f) * .16f
-
-                })
-            }
-            listOf("🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱").forEachIndexed { index, flag ->
-                val angle = Math.toRadians((orbitB + 45f + index * 90f).toDouble())
-                val depth = kotlin.math.sin(angle).toFloat()
-                val x = kotlin.math.cos(angle).toFloat()
-                CosmicFlagChip(flag, Modifier.offset(
-                    x = maxWidth / 2 - chip / 2 + maxWidth * .48f * x,
-                    y = maxHeight / 2 - chip / 2 + maxHeight * .37f * depth
-                ).graphicsLayer {
-                    val scale = .72f + (depth + 1f) * .15f
-                    scaleX = scale; scaleY = scale
-                    alpha = .58f + (depth + 1f) * .19f
-
-                })
-            }
-        }
-        Text(if (english) "YOUR WORLD. ONE CONNECTION." else "تمام دنیا، با یک اتصال", color = AetherPaper, fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-        Spacer(Modifier.height(5.dp))
-        Text(if (english) "Secure routes across the globe" else "مسیرهای امن در سراسر جهان", color = AetherMuted, fontSize = 9.sp)
+private fun CosmicFlagChip(flag: String, modifier: Modifier = Modifier) {
+    Box(modifier.size(25.dp), contentAlignment = Alignment.Center) {
+        Text(flag, fontSize = 19.sp, modifier = Modifier.shadow(5.dp, CircleShape))
     }
 }
 
 @Composable
-private fun YekiStartupScreen(english:Boolean) {
-    val motion = rememberInfiniteTransition(label = "yeki-boot-sequence")
-    val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(11800, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-orbit-a")
-    val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(16400, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-orbit-b")
-    val pulse by motion.animateFloat(.94f, 1.055f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "boot-pulse")
-    val scan by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(1850, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-scan")
-    val shimmer by motion.animateFloat(.22f, .9f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "boot-shimmer")
+private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
+    val motion = rememberInfiniteTransition(label = "full-screen-earth-motion")
+    val rotation by motion.animateFloat(0f, 360f, infiniteRepeatable(
+        tween(76000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
+    ), label = "earth-axial-rotation")
+    val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(
+        tween(24500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
+    ), label = "flag-orbit-one")
+    val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(
+        tween(31500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
+    ), label = "flag-orbit-two")
+    val shimmer by motion.animateFloat(.25f, .9f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "boot-shimmer")
     var phase by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        phase = 0
-        delay(1250); phase = 1
-        delay(1450); phase = 2
-        delay(1500); phase = 3
-        delay(1450); phase = 4
+    LaunchedEffect(ready) {
+        if (ready) {
+            phase = 5
+        } else {
+            phase = 0
+            delay(1250); phase = 1
+            delay(1350); phase = 2
+            delay(1450); phase = 3
+            delay(1500); phase = 4
+        }
     }
-    val steps = if (english) listOf("WAKING UP THE CORE", "ESTABLISHING SECURE IDENTITY", "SCANNING GLOBAL ROUTES", "SYNCHRONIZING NETWORK", "SYSTEM READY") else listOf("بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی", "هماهنگ‌سازی شبکه", "آماده‌سازی نهایی سیستم")
-    val progressTarget = if (phase >= 5) 1f else ((phase + scan * .72f) / 5f).coerceIn(.08f, .96f)
-     val progress by androidx.compose.animation.core.animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "boot-progress-fill")
-     val progressGlow by motion.animateFloat(.35f, .95f, infiniteRepeatable(tween(720), RepeatMode.Reverse), label = "boot-progress-glow")
-    Box(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF07182A), Color(0xFF0A1020), Color(0xFF02050D))))
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
+    val steps = if (english) listOf(
+        "WAKING UP THE CORE", "VERIFYING SECURE IDENTITY", "SCANNING GLOBAL ROUTES",
+        "SYNCHRONIZING NETWORK", "FINAL SYSTEM CHECK", "SYSTEM READY"
+    ) else listOf(
+        "بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی",
+        "هماهنگ‌سازی شبکه", "بررسی نهایی سامانه", "همه‌چیز آماده است"
+    )
+    val progressTarget = if (ready) 1f else (0.12f + phase * 0.16f).coerceIn(.12f, .94f)
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = progressTarget,
+        animationSpec = tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "full-screen-boot-progress"
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF020711))) {
+        CosmicEarthGlobe(Modifier.fillMaxSize(), rotation)
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xD9000712),
+                    .20f to Color(0x38000816),
+                    .56f to Color(0x18000712),
+                    .78f to Color(0x65000816),
+                    1f to Color(0xF0000712)
+                )
+            )
+        ))
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val stars = listOf(
-                Offset(.07f*w,.12f*h), Offset(.18f*w,.24f*h), Offset(.88f*w,.13f*h),
-                Offset(.79f*w,.28f*h), Offset(.10f*w,.73f*h), Offset(.91f*w,.78f*h),
-                Offset(.22f*w,.91f*h), Offset(.72f*w,.91f*h), Offset(.50f*w,.08f*h),
-                Offset(.94f*w,.48f*h), Offset(.04f*w,.49f*h), Offset(.35f*w,.17f*h)
+                Offset(.06f*w,.10f*h), Offset(.18f*w,.21f*h), Offset(.88f*w,.12f*h),
+                Offset(.78f*w,.29f*h), Offset(.11f*w,.74f*h), Offset(.91f*w,.80f*h),
+                Offset(.24f*w,.91f*h), Offset(.72f*w,.92f*h), Offset(.52f*w,.07f*h),
+                Offset(.95f*w,.48f*h), Offset(.04f*w,.49f*h), Offset(.36f*w,.17f*h),
+                Offset(.63f*w,.35f*h), Offset(.31f*w,.62f*h), Offset(.83f*w,.61f*h)
             )
             stars.forEachIndexed { index, point ->
-                val alpha = (.2f + ((index % 4) * .13f) + shimmer * .22f).coerceAtMost(.8f)
-                drawCircle(Color(0xFF9BEAFF).copy(alpha = alpha), (if(index % 3 == 0) 2f else 1.1f).dp.toPx(), point)
+                val alpha = (.20f + (index % 4) * .10f + shimmer * .18f).coerceAtMost(.72f)
+                drawCircle(Color(0xFFB7E9FF).copy(alpha = alpha), (if (index % 3 == 0) 1.8f else 1.1f).dp.toPx(), point)
             }
             val c = Offset(w * .5f, h * .49f)
-            val r = size.minDimension * .265f
-            drawCircle(Color(0xFF42BFFF).copy(alpha = .045f), r * 2.25f * pulse, c)
-            drawCircle(Color(0xFF4BCBFF).copy(alpha = .11f), r * 1.78f, c, style = Stroke(1.dp.toPx()))
+            val rx = w * .49f
+            val ry = h * .285f
             rotate(orbitA, c) {
-                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF63E7FF), Color(0xFFB7F36B), Color.Transparent)), 8f, 105f, false,
-                    Offset(c.x-r*1.35f,c.y-r*1.35f), androidx.compose.ui.geometry.Size(r*2.7f,r*2.7f),
-                    style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                drawCircle(Color(0xFFB7F36B), 3.dp.toPx(), Offset(c.x,c.y-r*1.35f))
+                drawOval(Color(0xFF7BDFFF).copy(alpha = .46f), Offset(c.x-rx,c.y-ry), androidx.compose.ui.geometry.Size(rx*2,ry*2), style = Stroke(1.15.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB7F36B), Color(0xFF76DFFF), Color.Transparent)), 202f, 76f, false,
+                    Offset(c.x-rx,c.y-ry), androidx.compose.ui.geometry.Size(rx*2,ry*2), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
             }
             rotate(orbitB, c) {
-                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF668BFF), Color.Transparent)), 190f, 78f, false,
-                    Offset(c.x-r*1.58f,c.y-r*1.58f), androidx.compose.ui.geometry.Size(r*3.16f,r*3.16f),
-                    style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
-                drawCircle(Color(0xFF67DFFF).copy(alpha = .8f), 2.2.dp.toPx(), Offset(c.x,c.y+r*1.58f))
+                drawOval(Color(0xFF8DAAFF).copy(alpha = .28f), Offset(c.x-rx*.92f,c.y-ry*1.34f), androidx.compose.ui.geometry.Size(rx*1.84f,ry*2.68f), style = Stroke(1.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF75DFFF), Color.Transparent)), 18f, 68f, false,
+                    Offset(c.x-rx*.92f,c.y-ry*1.34f), androidx.compose.ui.geometry.Size(rx*1.84f,ry*2.68f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
             }
-            rotate(scan * 360f, c) {
-                drawLine(Color(0xFF7DEBFF).copy(alpha = .16f), c, Offset(c.x,c.y-r*1.72f), 1.dp.toPx())
-            }
-            for (i in 0..7) {
-                val angle = (orbitA + i * 45f) * Math.PI.toFloat() / 180f
-                val radius = r * 1.48f
-                drawCircle(if (i % 2 == 0) Color(0xFFB7F36B).copy(alpha = .85f) else Color(0xFF67DFFF).copy(alpha = .75f),
-                    (if (i % 2 == 0) 2.5f else 1.7f).dp.toPx(),
-                    Offset(c.x + kotlin.math.cos(angle)*radius, c.y + kotlin.math.sin(angle)*radius))
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val centerX = maxWidth / 2
+            val centerY = maxHeight * .49f
+            val ringX = maxWidth * .47f
+            val ringY = maxHeight * .285f
+            val flags = listOf("🇺🇸", "🇩🇪", "🇹🇷", "🇬🇧", "🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱")
+            flags.forEachIndexed { index, flag ->
+                val angle = Math.toRadians((orbitA + index * 45f).toDouble())
+                val depth = kotlin.math.sin(angle).toFloat()
+                val x = kotlin.math.cos(angle).toFloat()
+                CosmicFlagChip(flag, Modifier.offset(
+                    x = centerX - 12.5.dp + ringX * x,
+                    y = centerY - 12.5.dp + ringY * depth
+                ).graphicsLayer {
+                    val scale = .70f + (depth + 1f) * .17f
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = .40f + (depth + 1f) * .29f
+                })
             }
         }
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 25.dp, vertical = 17.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(46.dp).shadow(18.dp, RoundedCornerShape(16.dp))
-                        .clip(RoundedCornerShape(16.dp))
+                    Modifier.size(43.dp).shadow(18.dp, RoundedCornerShape(15.dp))
+                        .clip(RoundedCornerShape(15.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFFB7F36B), Color(0xFF68DFFF), Color(0xFF4779FF)))),
                     contentAlignment = Alignment.Center
-                ) { YekiGlyph(Modifier.size(30.dp), Color(0xFF04101A)) }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("YEKI VPN", color = AetherPaper, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
-                    Text(if (english) "COSMIC NETWORK INITIALIZATION" else "راه‌اندازی شبکه جهانی یِکی", color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.35.sp)
+                ) { YekiGlyph(Modifier.size(29.dp), Color(0xFF04101A)) }
+                Spacer(Modifier.width(11.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("YEKI VPN", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
+                    Text(if (english) "GLOBAL PRIVATE NETWORK" else "شبکه خصوصی جهانی", color = Color(0xFFB8D7EA), fontSize = 8.sp, letterSpacing = 1.7.sp)
                 }
+                Spacer(Modifier.weight(1f))
+                Text("01 / EARTH", color = Color(0xFFB7F36B).copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
             }
-            Spacer(Modifier.height(18.dp))
-            Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = pulse; scaleY = pulse }) {
-                    CosmicLoginHero(english, compact = true)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(
+                    if (english) "THE WORLD, IN YOUR HANDS." else "تمام جهان، در یک اتصال.",
+                    color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = .35.sp, maxLines = 1, softWrap = false
+                )
+                Text(
+                    if (english) "A secure connection is being prepared." else "در حال آماده‌سازی اتصال امن تو هستیم.",
+                    color = Color(0xFFB8D0E2), fontSize = 11.sp
+                )
+                Spacer(Modifier.height(9.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (english) "SYSTEM INITIALIZATION" else "آماده‌سازی سامانه", color = Color(0xFFB8D0E2), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    Text(if (ready) "100%" else "%02d%%".format((progress * 100).toInt()), color = Color(0xFFB7F36B), fontSize = 12.sp, fontWeight = FontWeight.Black)
                 }
-                Canvas(Modifier.fillMaxSize()) {
-                    val c = Offset(size.width/2f, size.height/2f)
-                    val radius = size.minDimension * .43f
-                    rotate(orbitA, c) {
-                        drawArc(Color(0xFFB7F36B).copy(alpha = .7f), 205f, 54f, false,
-                            Offset(c.x-radius,c.y-radius), androidx.compose.ui.geometry.Size(radius*2,radius*2),
-                            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF244158))) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF315DFF), Color(0xFF48CFFF), Color(0xFF8CFFD6), Color(0xFFB7F36B)))))
+                    if (!ready) {
+                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer { alpha = shimmer }.clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .66f), Color.Transparent))))
                     }
-                    rotate(orbitB, c) {
-                        drawArc(Color(0xFF68DFFF).copy(alpha = .62f), 25f, 38f, false,
-                            Offset(c.x-radius*1.08f,c.y-radius*1.08f), androidx.compose.ui.geometry.Size(radius*2.16f,radius*2.16f),
-                            style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
-                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(steps[phase.coerceIn(0, 5)], color = Color(0xFFD8EAF5), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (ready) (if (english) "READY" else "آماده") else (if (english) "LOADING" else "در حال بارگذاری"), color = Color(0xFFB7F36B), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
             }
-            Spacer(Modifier.height(7.dp))
-            Text(if (english) "YEKI / QUANTUM BOOT" else "YEKI / راه‌اندازی کوانتومی", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.1.sp)
-            Spacer(Modifier.height(9.dp))
-            Text(if (english) "INITIALIZING SECURE CORE" else "در حال راه‌اندازی هسته امن", color = AetherPaper, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .4.sp)
-            Spacer(Modifier.height(7.dp))
-            Text(steps[phase.coerceIn(0, 4)], color = AetherAcid.copy(alpha = .75f + shimmer*.25f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(17.dp))
-            Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                 Text(if (english) "SYSTEM INITIALIZATION" else "آماده‌سازی سامانه", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
-                 Text(if (phase >= 5) "100%" else "%02d".format((progress * 100).toInt()) + "%", color = AetherAcid, fontSize = 12.sp, fontWeight = FontWeight.Black)
-             }
-             Spacer(Modifier.height(9.dp))
-             Box(Modifier.fillMaxWidth(.88f).height(12.dp).clip(CircleShape).background(Color(0xFF132638)).border(1.dp, Color(0xFF6BDFFF).copy(alpha=.20f), CircleShape)) {
-                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
-                     .background(Brush.horizontalGradient(listOf(Color(0xFF315DFF), Color(0xFF48CFFF), Color(0xFF8CFFD6), Color(0xFFB7F36B)))))
-                 if (phase < 5) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer { alpha = progressGlow }.clip(CircleShape)
-                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha=.68f), Color.Transparent))))
-             }
-             Spacer(Modifier.height(10.dp))
-             Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                 repeat(5) { index ->
-                     val complete = phase > index
-                     val active = phase == index
-                     Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
-                         .background(if (complete) AetherAcid else if (active) AetherAcid else Color.White.copy(alpha=.13f)))
-                 }
-             }
-             Spacer(Modifier.height(6.dp))
-             Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.SpaceBetween) {
-                 Text(if (english) "SECURE BOOT" else "راه‌اندازی امن", color = AetherMuted, fontSize = 7.sp, letterSpacing = .8.sp)
-                 Text(if (phase >= 5) (if (english) "READY" else "آماده") else (if (english) "VERIFYING…" else "در حال بررسی…"), color = if (phase >= 5) AetherAcid else AetherMuted, fontSize = 7.sp, fontWeight = FontWeight.Black)
-             }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(5) { index ->
-                    val active = index <= phase
-                    Box(Modifier.size(if (index == phase) 8.dp else 5.dp).clip(CircleShape)
-                        .background(if (active) Color(0xFFB7F36B) else Color.White.copy(alpha = .2f)))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(if (english) "SECURE IDENTITY  •  GLOBAL ROUTING  •  PRIVATE ACCESS" else "هویت امن  •  مسیریابی جهانی  •  دسترسی خصوصی",
-                color = AetherMuted.copy(alpha = .8f), fontSize = 7.sp, letterSpacing = .75.sp, textAlign = TextAlign.Center)
         }
     }
 }
-
 
 @Composable
 private fun AetherTopHeader(english: Boolean) {
