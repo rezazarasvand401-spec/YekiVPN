@@ -1,4 +1,5 @@
 // YekiVPN 0.9.1 — original dark control-room UI.
+// Preview-only branch; production applicationId and signing remain untouched.
 package com.yekivpn.app
 
 import android.os.Bundle
