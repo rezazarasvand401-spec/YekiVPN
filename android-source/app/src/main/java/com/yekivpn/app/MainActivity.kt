@@ -445,7 +445,7 @@ private fun tx(en: Boolean, fa: String, us: String) = if (en) us else fa
 @Composable
 private fun TopHeader(english: Boolean, onLanguage: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF635BFF), Color(0xFF16B8C5)))), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7F36B), Color(0xFF69DDBD)))), contentAlignment = Alignment.Center) {
             Text("Y", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
@@ -453,7 +453,7 @@ private fun TopHeader(english: Boolean, onLanguage: () -> Unit) {
             Text("YEKI VPN", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
             Text(tx(english, "دنیای خصوصی تو", "YOUR PRIVATE WORLD"), color = TextMuted, fontSize = 8.sp, letterSpacing = 1.5.sp)
         }
-        Surface(onClick = onLanguage, color = Color.White.copy(alpha = .82f), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark)) {
+        Surface(onClick = onLanguage, color = Panel2, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark)) {
             Row(Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Language, null, tint = Violet, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -478,7 +478,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
                     Text(tx(english, "دنیای بدون مرزت", "Your world, without limits."), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     Text(tx(english, "آماده‌ای با خیال راحت وصل بشی؟", "A faster, safer connection starts here."), color = TextMuted, fontSize = 11.sp)
                 }
-                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF202D47)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clip(CircleShape).background(Panel2), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Shield, null, tint = Violet, modifier = Modifier.size(23.dp))
                 }
             }
@@ -492,9 +492,9 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
                 }
                 TextButton(onClick = onServers) { Text(tx(english, "همه سرورها", "See all"), color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
-            Surface(onClick = onServers, color = Color.White, shape = RoundedCornerShape(21.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 3.dp) {
+            Surface(onClick = onServers, color = Panel, shape = RoundedCornerShape(21.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 3.dp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF202D47)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Panel2), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Public, null, tint = Violet, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(12.dp))
@@ -507,7 +507,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
             }
         }
         item {
-            Surface(onClick = onActivate, color = Color(0xFF17243A), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF4D4BC))) {
+            Surface(onClick = onActivate, color = Color(0xFF1B251D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526442))) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Key, null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -534,7 +534,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
 private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect: () -> Unit) {
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
-    val accent = if (connected) Green else if (connectionStatus == "error") Color(0xFFE45B75) else Color(0xFF54C8FF)
+    val accent = if (connected) Green else if (connectionStatus == "error") Color(0xFFE45B75) else Cyan
     Surface(
         color = Panel,
         shape = RoundedCornerShape(26.dp),
@@ -586,7 +586,7 @@ private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect
                     modifier = Modifier.size(76.dp)
                 ) {
                     Box(Modifier.fillMaxSize().background(
-                        Brush.linearGradient(listOf(if (connected) Color(0xFF24B88A) else Color(0xFF536DFF), if (connected) Color(0xFF138B76) else Color(0xFF20BFD0)))
+                        Brush.linearGradient(listOf(if (connected) Green else Violet, if (connected) Color(0xFF5B9C4D) else Cyan))
                     ), contentAlignment = Alignment.Center) {
                         if (connecting) CircularProgressIndicator(Modifier.size(27.dp), color = Color.White, strokeWidth = 2.5.dp)
                         else Icon(Icons.Default.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(31.dp))
@@ -594,7 +594,7 @@ private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect
                 }
             }
             Spacer(Modifier.height(18.dp))
-            HorizontalDivider(color = Color(0xFF293750))
+            HorizontalDivider(color = StrokeDark)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(tx(english, "رمزنگاری‌شده", "ENCRYPTED"), color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
@@ -701,7 +701,7 @@ private fun SubscriptionScreen(english: Boolean, key: String, activation: Activa
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item { PageTitle(tx(english, "حساب کاربری", "YOUR ACCOUNT"), tx(english, "اشتراک Yeki VPN", "Yeki VPN subscription"), tx(english, "کلید فعال‌سازی را از ربات تلگرام دریافت کن.", "Get your activation key from the Telegram bot.")) }
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF1D2940), Color(0xFF17243A), Color(0xFF202D47)))).border(1.dp, Color(0xFF344563), RoundedCornerShape(23.dp)).padding(19.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF1D2940), Color(0xFF1B251D), Panel2))).border(1.dp, Color(0xFF344563), RoundedCornerShape(23.dp)).padding(19.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.WorkspacePremium, null, tint = VioletBright); Spacer(Modifier.width(8.dp)); Text(tx(english, "وضعیت اشتراک", "SUBSCRIPTION STATUS"), color = VioletBright, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp) }
                     Spacer(Modifier.height(17.dp)); Text(if (activation != null) tx(english, "اشتراک فعال است", "SUBSCRIPTION ACTIVE") else tx(english, "هنوز فعال نشده", "NOT ACTIVATED"), color = if (activation != null) Green else TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
