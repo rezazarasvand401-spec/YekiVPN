@@ -55,7 +55,33 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set Android compile SDK
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+
+          updated, count = re.subn(
+              r'(\bcompileSdk\s*=\s*)37\b',
+              r'\g<1>36',
+              s
+          )
+
+          if count == 0 and not re.search(r'\bcompileSdk\s*=\s*36\b', s):
+              raise SystemExit("Could not find compileSdk = 37 or 36")
+
+          p.write_text(updated)
+          print("compileSdk configuration:")
+          for line in updated.splitlines():
+              if "compileSdk" in line:
+                  print(line)
+          PY
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
