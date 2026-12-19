@@ -438,21 +438,23 @@ private fun YekiApp() {
                                             // Display the new server list before latency probes finish.
                                             servers = initial
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
-                                            val measured = if (vpnState.status != "connected" && vpnState.status != "connecting") {
+                                            val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
+                                            val measured = if (canMeasurePing) {
                                                 pingServerCatalog(initial) { progress ->
                                                     servers = progress
                                                     prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
                                                 }
-                                            } else {
-                                                message = "فهرست سرورها به‌روز شد؛ برای پینگ تازه، اتصال VPN را موقتاً قطع کن."
-                                                initial
-                                            }
+                                            } else initial
                                             servers = measured
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                                             prefs.edit().putString("last_server_sync_${activation?.id}", lastServerSync).apply()
-                                            message = "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد."
+                                            message = if (canMeasurePing) {
+                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
+                                            } else {
+                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد. برای پینگ تازه، اتصال VPN را موقتاً قطع کن."
+                                            }
                                         } catch (e: Exception) { message = "به‌روزرسانی ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
                                         finally { refreshingServers = false }
                                     }
