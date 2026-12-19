@@ -52,7 +52,7 @@ import java.net.URL
 
 private const val YEKI_RELEASE_API = "https://api.github.com/repos/rezazarasvand401-spec/YekiVPN/releases/latest"
 
-private data class YekiRelease(
+internal data class YekiRelease(
     val version: String,
     val notes: String,
     val apkUrl: String
