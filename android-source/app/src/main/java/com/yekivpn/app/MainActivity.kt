@@ -391,8 +391,21 @@ private fun YekiApp() {
                                 activation = activation,
                                 activating = activating,
                                 activationError = activationError,
-                                onKey = { key = it; activation = null; activationError = null
-                                    prefs.edit().remove("subscription_url").remove("service_name").remove("traffic_gb").apply()
+                                onKey = { key = it; activationError = null },
+                                onClear = {
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                    }
+                                    activation = null
+                                    key = ""
+                                    activationError = null
+                                    servers = emptyList()
+                                    refreshingServers = false
+                                    lastServerSync = null
+                                    selectedServer = "smart"
+                                    prefs.edit()
+                                        .remove("subscription_url").remove("service_name").remove("traffic_gb")
+                                        .remove("server_catalog").remove("last_server_sync").apply()
                                 },
                                 onActivate = {
                                     if (key.isBlank()) {
@@ -403,10 +416,18 @@ private fun YekiApp() {
                                             activationError = null
                                             try {
                                                 val activated = activateAppKey(key)
-                                                activation = activated
-                                                prefs.edit().putString("subscription_url", activated.subscriptionUrl)
+                                                if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                                    context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                                }
+                                                servers = emptyList()
+                                                selectedServer = "smart"
+                                                lastServerSync = null
+                                                prefs.edit().remove("server_catalog").remove("last_server_sync")
+                                                    .putString("subscription_url", activated.subscriptionUrl)
                                                     .putString("service_name", activated.serviceName)
                                                     .putString("traffic_gb", activated.trafficGb).apply()
+                                                activation = activated
+                                                key = ""
                                             } catch (e: ActivationException) {
                                                 activationError = when (e.httpCode) {
                                                     401 -> tx(english, "کلید نامعتبر است یا غیرفعال شده.", "This key is invalid or inactive.")
@@ -1046,8 +1067,9 @@ private fun RedesignedServersScreen(english: Boolean, selected: String, servers:
 }
 
 @Composable
-private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit) {
+private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit) {
     val clipboard = LocalClipboardManager.current
+    var showClearConfirm by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().background(RBg), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item {
             NeonLabel(if (english) "IDENTITY & ACCESS" else "هویت و دسترسی")
@@ -1100,7 +1122,36 @@ private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activati
                 }
             }
         }
+        if (activation != null) item {
+            OutlinedButton(
+                onClick = { showClearConfirm = true },
+                modifier = Modifier.fillMaxWidth().height(47.dp),
+                shape = RoundedCornerShape(11.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7B83)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF713B45))
+            ) {
+                Icon(Icons.Default.DeleteOutline, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tx(english, "REMOVE FROM THIS DEVICE", "حذف اشتراک از این دستگاه"), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
+    if (showClearConfirm) AlertDialog(
+        onDismissRequest = { showClearConfirm = false },
+        title = { Text(tx(english, "Remove saved subscription?", "اشتراک ذخیره‌شده پاک شود؟"), color = RInk) },
+        text = { Text(tx(english, "This only removes the saved subscription from this device and disconnects the VPN. It does not cancel the service in Telegram or on the server.", "این کار فقط اطلاعات اشتراک را از این گوشی پاک می‌کند و VPN را قطع می‌کند؛ اشتراک تلگرام یا سرویس روی سرور لغو نمی‌شود."), color = RMuted) },
+        confirmButton = {
+            TextButton(onClick = { showClearConfirm = false; onClear() }) {
+                Text(tx(english, "REMOVE", "پاک‌کردن"), color = Color(0xFFFF7B83), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { showClearConfirm = false }) {
+                Text(tx(english, "CANCEL", "انصراف"), color = RBlue)
+            }
+        },
+        containerColor = RPanel
+    )
 }
 
 @Composable
