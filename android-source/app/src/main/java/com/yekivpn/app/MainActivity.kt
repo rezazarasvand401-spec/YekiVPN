@@ -248,6 +248,7 @@ private fun YekiApp() {
     var refreshingServers by remember { mutableStateOf(false) }
     var lastServerSync by remember { mutableStateOf(prefs.getString("last_server_sync", null)) }
     var message by remember { mutableStateOf<String?>(null) }
+    var appUpdateAvailable by remember { mutableStateOf(false) }
     var activation by remember { mutableStateOf(
         prefs.getString("subscription_url", null)?.let { url ->
             ActivationResult(prefs.getString("service_name", "Yeki VPN") ?: "Yeki VPN", prefs.getString("traffic_gb", "—") ?: "—", url)
@@ -268,6 +269,16 @@ private fun YekiApp() {
     var activationError by remember { mutableStateOf<String?>(null) }
     var activating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        try {
+            val latest = fetchLatestYekiRelease()
+            val installed = if (android.os.Build.VERSION.SDK_INT >= 33) context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName ?: "0.8.0" else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.8.0"
+            if (latest != null && compareYekiVersions(latest.version, installed) > 0) {
+                appUpdateAvailable = true
+                message = "نسخه جدید YekiVPN آماده است؛ برای دریافت و نصب، بخش تنظیمات را باز کن."
+            }
+        } catch (_: Exception) { /* Update checks must never interrupt VPN startup. */ }
+    }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
     LaunchedEffect(activation?.subscriptionUrl) {
@@ -419,6 +430,7 @@ private fun YekiApp() {
                         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Info, null, tint = VioletBright, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp)); Text(msg, color = TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            if (appUpdateAvailable) TextButton(onClick = { tab = Tab.SETTINGS; message = null; appUpdateAvailable = false }) { Text(tx(english, "به‌روزرسانی", "Update"), color = VioletBright, fontWeight = FontWeight.Bold) }
                             TextButton(onClick = { message = null }) { Text(tx(english, "باشه", "OK"), color = VioletBright) }
                         }
                     }
