@@ -55,7 +55,7 @@ jobs:
                   if not value or "\n" in value:
                       raise SystemExit("Invalid signing credential: " + name)
                   print("::add-mask::" + value)
-                  env_file.write(f"{name}={value}\\n")
+                  env_file.write(f"{name}={value}\n")
           PY
           test -s "$ANDROID_KEYSTORE_PATH"
 
