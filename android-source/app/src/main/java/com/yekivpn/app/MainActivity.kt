@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
@@ -2066,12 +2067,14 @@ private fun AetherHomeScreen(
                     Surface(
                         onClick = onConnect,
                         enabled = !connecting,
-                        modifier = Modifier.width(126.dp).height(145.dp).shadow(25.dp, RoundedCornerShape(topStart = 54.dp, topEnd = 18.dp, bottomEnd = 54.dp, bottomStart = 18.dp)),
+                        modifier = Modifier.width(126.dp).height(145.dp).graphicsLayer { scaleX = breathe; scaleY = breathe }.shadow(25.dp, RoundedCornerShape(topStart = 54.dp, topEnd = 18.dp, bottomEnd = 54.dp, bottomStart = 18.dp)),
                         color = Color.Transparent,
                         shape = RoundedCornerShape(topStart = 54.dp, topEnd = 18.dp, bottomEnd = 54.dp, bottomStart = 18.dp),
                         border = androidx.compose.foundation.BorderStroke(1.4.dp, accent.copy(alpha = .9f))
                     ) {
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF252B22), Color(0xFF12161A), Color(0xFF0D1115)))), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.White.copy(alpha = .17f), accent.copy(alpha = .13f), Color(0xFF0D1115).copy(alpha = .72f)))),
+                            contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .13f), Color.Transparent, Color.Black.copy(alpha = .16f)))))
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (connecting) CircularProgressIndicator(Modifier.size(31.dp), color = accent, strokeWidth = 2.dp)
                                 else Icon(if (connected) Icons.Default.PowerOff else Icons.Default.FlashOn, null, tint = accent, modifier = Modifier.size(37.dp))
