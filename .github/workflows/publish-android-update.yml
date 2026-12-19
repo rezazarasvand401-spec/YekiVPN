@@ -158,6 +158,6 @@ jobs:
         with:
           tag_name: v${{ inputs.version || '0.8.0' }}
           name: YekiVPN v${{ inputs.version || '0.8.0' }}
-          body: ${{ inputs.release_notes || 'YekiVPN 0.8.0: redesigned interface, automatic update notice, in-app APK download and installation.' }}
+          body: "${{ inputs.release_notes || 'YekiVPN 0.8.0: redesigned interface, automatic update notice, in-app APK download and installation.' }}"
           files: android-source/app/build/outputs/apk/release/app-release.apk
           make_latest: true
