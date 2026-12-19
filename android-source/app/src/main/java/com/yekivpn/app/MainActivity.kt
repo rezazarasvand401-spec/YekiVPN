@@ -1,4 +1,4 @@
-// YekiVPN 0.9.1 — original dark control-room UI.
+// YekiVPN 0.9.2 — animated motion-studio UI.
 // Preview-only branch; production applicationId and signing remain untouched.
 package com.yekivpn.app
 
@@ -1118,7 +1118,7 @@ private fun RedesignedSettingsScreen(english: Boolean, onLanguage: () -> Unit) {
         item { RSettingRow(Icons.Default.SupportAgent, tx(english, "Support channel", "کانال پشتیبانی"), "@AJIBMASTM") { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/AJIBMASTM"))) } }
         item { RSettingRow(Icons.Default.HelpOutline, tx(english, "Connection guide", "راهنمای اتصال"), tx(english, "Activation and setup", "فعال‌سازی و راه‌اندازی")) { showGuide = true } }
         item { AppUpdateCard(english) }
-        item { RSettingRow(Icons.Default.Info, tx(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 0.9.1") { showAbout = true } }
+        item { RSettingRow(Icons.Default.Info, tx(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 0.9.2") { showAbout = true } }
     }
     if (showGuide) AlertDialog(onDismissRequest = { showGuide = false }, title = { Text(tx(english, "Quick guide", "راهنمای استفاده"), color = RInk) },
         text = { Text(tx(english, "1. Enter your key under Subscription.\n2. Verify and activate it.\n3. Choose Smart Connect or a server.\n4. Return Home and connect.", "۱. کلید را در بخش اشتراک وارد کن.\n۲. آن را بررسی و فعال کن.\n۳. اتصال هوشمند یا یک سرور را انتخاب کن.\n۴. به خانه برگرد و متصل شو."), color = RMuted) },
