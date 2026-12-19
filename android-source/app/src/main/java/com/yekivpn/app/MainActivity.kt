@@ -1520,7 +1520,7 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeonLabel(if (english) "APPLICATION" else "برنامه و به‌روزرسانی", RBlue)
                 AppUpdateCard(english)
-                RSettingRow(Icons.Default.Info, txEnFirst(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 0.9.5") { showAbout = true }
+                RSettingRow(Icons.Default.Info, txEnFirst(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 1.0.0") { showAbout = true }
             }
         }
         item {
@@ -1533,7 +1533,7 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
         confirmButton = { TextButton(onClick = { showGuide = false }) { Text("OK", color = RBlue) } }, containerColor = RPanel)
     if (showAbout) AlertDialog(onDismissRequest = { showAbout = false },
         title = { Text("YEKI VPN", color = RInk) },
-        text = { Text(txEnFirst(english, "Yeki VPN provides private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot.", "Yeki VPN اتصال خصوصی را با موتور Xray فراهم می‌کند و مدیریت اشتراک‌ها از طریق ربات تلگرام انجام می‌شود."), color = RMuted) },
+        text = { Text(txEnFirst(english, "Yeki VPN provides private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot. Version 1.0.0.", "Yeki VPN اتصال خصوصی را با موتور Xray فراهم می‌کند و مدیریت اشتراک‌ها از طریق ربات تلگرام انجام می‌شود."), color = RMuted) },
         confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK", color = RBlue) } }, containerColor = RPanel)
 }
 
