@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (for example 0.9.3)"
+        description: "Release version (for example 0.9.4)"
         required: true
-        default: "0.9.3"
+        default: "0.9.4"
       release_notes:
         description: "What is new in this version"
         required: true
-        default: "YekiVPN 0.9.3: redesigned experience and in-app updates."
+        default: "YekiVPN 0.9.4: redesigned experience and in-app updates."
 
 permissions:
   contents: write
@@ -87,7 +87,7 @@ jobs:
 
       - name: Set requested release version
         env:
-          RELEASE_VERSION: ${{ inputs.version || '0.9.3' }}
+          RELEASE_VERSION: ${{ inputs.version || '0.9.4' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -161,8 +161,8 @@ jobs:
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version || '0.9.3' }}
-          name: YekiVPN v${{ inputs.version || '0.9.3' }}
-          body: "${{ inputs.release_notes || 'YekiVPN 0.9.3 AETHER: refreshed premium interface and improved experience.' }}"
+          tag_name: v${{ inputs.version || '0.9.4' }}
+          name: YekiVPN v${{ inputs.version || '0.9.4' }}
+          body: "${{ inputs.release_notes || 'YekiVPN 0.9.4: redesigned Servers, Subscription and Settings; improved subscription management and server refresh.' }}"
           files: android-source/app/build/outputs/apk/release/app-release.apk
           make_latest: true
