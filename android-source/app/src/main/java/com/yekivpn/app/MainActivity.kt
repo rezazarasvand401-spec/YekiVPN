@@ -1225,7 +1225,7 @@ private fun RedesignedSubscriptionScreen(english: Boolean, key: String, activati
         }
         if (activation != null) item {
             OutlinedButton(
-                onClick = { showClearConfirm = true },
+                onClick = { pendingRemoveId = activation.id },
                 modifier = Modifier.fillMaxWidth().height(47.dp),
                 shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7B83)),
