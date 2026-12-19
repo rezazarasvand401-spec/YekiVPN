@@ -73,7 +73,7 @@ jobs:
               raise SystemExit("Version must use MAJOR.MINOR.PATCH")
           p = Path("android-source/app/build.gradle.kts")
           s = p.read_text()
-          s = re.sub(r'versionCode = [0-9]+', 'versionCode = 9', s, count=1)
+          code = int(version.split('.')[0]) * 10000 + int(version.split('.')[1]) * 100 + int(version.split('.')[2])\n          s = re.sub(r'versionCode = [0-9]+', f'versionCode = {code}', s, count=1)
           s = re.sub(r'versionName = "[^"]+"', f'versionName = "{version}"', s, count=1)
           p.write_text(s)
           PY
