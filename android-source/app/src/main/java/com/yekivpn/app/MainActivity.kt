@@ -1758,12 +1758,12 @@ private fun MotionHomeScreen(
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
  * New visual system; all VPN, subscription and server actions remain delegated to existing callbacks.
  */
-private val AetherVoid = Color(0xFF08090D)
-private val AetherSurface = Color(0xFF11141A)
-private val AetherPaper = Color(0xFFF1F0E9)
-private val AetherMuted = Color(0xFF858A91)
-private val AetherAcid = Color(0xFFD9FF58)
-private val AetherLine = Color(0xFF292D34)
+private val AetherVoid get() = if (activeTheme == "light") RBg else Color(0xFF08090D)
+private val AetherSurface get() = if (activeTheme == "light") RPanel else Color(0xFF11141A)
+private val AetherPaper get() = if (activeTheme == "light") RInk else Color(0xFFF1F0E9)
+private val AetherMuted get() = if (activeTheme == "light") RMuted else Color(0xFF858A91)
+private val AetherAcid get() = if (activeTheme == "light") RBlue else if (activeTheme == "forest") Color(0xFF78DDA5) else Color(0xFFD9FF58)
+private val AetherLine get() = if (activeTheme == "light") RLine else Color(0xFF292D34)
 private val AetherOrange = Color(0xFFFF794F)
 
 @Composable
@@ -1854,7 +1854,7 @@ private fun AetherHomeScreen(
     val drift by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(8500), RepeatMode.Reverse), label = "aether-drift")
 
     LazyColumn(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A0B10), Color(0xFF0D1015), Color(0xFF08090D)))),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid, AetherSurface, AetherVoid))),
         contentPadding = PaddingValues(start = 21.dp, end = 21.dp, top = 17.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
