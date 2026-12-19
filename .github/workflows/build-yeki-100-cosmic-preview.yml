@@ -41,6 +41,30 @@ jobs:
           mkdir -p android-source/app/libs
           cp /tmp/libxray-artifact/libXray.aar android-source/app/libs/libXray.aar
 
+      - name: Bundle NASA Blue Marble Earth texture
+        run: |
+          set -euo pipefail
+          mkdir -p android-source/app/src/main/assets/earth
+          curl -fL --retry 3 --connect-timeout 15 --max-time 120 \
+            'https://upload.wikimedia.org/wikipedia/commons/5/56/Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg' \
+            -o /tmp/blue-marble-source.jpg
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Image.open("/tmp/blue-marble-source.jpg").convert("RGB")
+          source.thumbnail((2048, 1024), Image.Resampling.LANCZOS)
+          target = Path("android-source/app/src/main/assets/earth/blue-marble.jpg")
+          source.save(target, "JPEG", quality=91, optimize=True, progressive=True)
+          print(f"Bundled Earth texture: {source.width}x{source.height}, {target.stat().st_size} bytes")
+          PY
+          cat > android-source/app/src/main/assets/earth/CREDITS.txt <<'EOF'
+          Earth texture: Blue Marble: Next Generation + topography + bathymetry
+          Original imagery produced by Reto Stockli, NASA Earth Observatory / NASA Goddard.
+          Public-domain NASA imagery. Source: https://commons.wikimedia.org/wiki/File:Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg
+          EOF
+          test -s android-source/app/src/main/assets/earth/blue-marble.jpg
+
       - name: Configure SDK and Compose compatibility
         run: |
           set -euo pipefail
