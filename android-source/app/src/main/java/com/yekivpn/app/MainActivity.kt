@@ -1177,6 +1177,30 @@ private fun RedesignedServersScreen(
     }
     LazyColumn(Modifier.fillMaxSize().background(RBg), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
+            val radar = rememberInfiniteTransition(label = "server-radar")
+            val sweep by radar.animateFloat(0f, 360f, infiniteRepeatable(tween(10000), RepeatMode.Restart), label = "server-sweep")
+            val pulse by radar.animateFloat(.94f, 1.05f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "server-pulse")
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF102E42), Color(0xFF101A2B), Color(0xFF10271F)))).border(1.dp, Color(0xFF2B5368), RoundedCornerShape(22.dp)).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    NeonLabel(if (english) "YEKI / GLOBAL NETWORK" else "YEKI / شبکه جهانی", RBlue)
+                    Text(txEnFirst(english, "Explore your routes", "جهان سرورها"), color = RInk, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(txEnFirst(english, "Live scan · smart selection · secure routes", "اسکن زنده · انتخاب هوشمند · مسیر امن"), color = RMuted, fontSize = 8.sp)
+                }
+                Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val p = Offset(size.width / 2f, size.height / 2f)
+                        val r = size.minDimension * .39f * pulse
+                        drawCircle(Color(0xFF1A4256), r, p, style = Stroke(1.dp.toPx()))
+                        drawCircle(RBlue.copy(alpha = .17f), r * .66f, p, style = Stroke(1.dp.toPx()))
+                        rotate(sweep, p) {
+                            drawArc(Brush.sweepGradient(listOf(Color.Transparent, RBlue, Color.Transparent)), 0f, 110f, false, Offset(p.x-r,p.y-r), androidx.compose.ui.geometry.Size(r*2,r*2), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                    }
+                    Icon(Icons.Default.Public, null, tint = RBlue, modifier = Modifier.size(23.dp))
+                }
+            }
+        }
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 NeonLabel(if (english) "YEKI / GLOBAL NETWORK" else "YEKI / شبکهٔ جهانی")
                 Text(txEnFirst(english, "Server intelligence", "مرکز هوشمند سرورها"), color = RInk, fontSize = 25.sp, fontWeight = FontWeight.Black)
@@ -1376,7 +1400,24 @@ private fun RedesignedSubscriptionScreen(
                     Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF123044)), contentAlignment = Alignment.Center) { Icon(Icons.Default.VpnKey, null, tint = RBlue, modifier = Modifier.size(19.dp)) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        NeonLabel(if (english) "NEW ACCESS KEY" else "افزودن اشتراک جدید", RBlue)
+                        
+                val keyMotion = rememberInfiniteTransition(label = "key-reactor")
+                val keySpin by keyMotion.animateFloat(0f, 360f, infiniteRepeatable(tween(12500), RepeatMode.Restart), label = "key-spin")
+                val keyPulse by keyMotion.animateFloat(.92f, 1.06f, infiniteRepeatable(tween(1450), RepeatMode.Reverse), label = "key-pulse")
+                Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val p = Offset(size.width / 2f, size.height / 2f)
+                        val r = size.minDimension * .40f
+                        drawCircle(Color(0xFF17394A), r, p, style = Stroke(1.dp.toPx()))
+                        drawCircle(RBlue.copy(alpha = .16f), r * .68f, p, style = Stroke(1.dp.toPx()))
+                        rotate(keySpin, p) {
+                            drawArc(Brush.sweepGradient(listOf(Color.Transparent, RBlue, Color.Transparent)), 20f, 105f, false, Offset(p.x-r,p.y-r), androidx.compose.ui.geometry.Size(r*2,r*2), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                    }
+                    Icon(Icons.Default.VpnKey, null, tint = RGreen, modifier = Modifier.size(27.dp).graphicsLayer { scaleX = keyPulse; scaleY = keyPulse })
+                }
+                Text(txEnFirst(english, "KEY AUTHENTICATION CORE", "هسته اعتبارسنجی کلید"), color = RBlue, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+NeonLabel(if (english) "NEW ACCESS KEY" else "افزودن اشتراک جدید", RBlue)
                         Text(txEnFirst(english, "Add without replacing saved services", "کلید جدید را بدون حذف اشتراک‌های قبلی فعال کن"), color = RInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
