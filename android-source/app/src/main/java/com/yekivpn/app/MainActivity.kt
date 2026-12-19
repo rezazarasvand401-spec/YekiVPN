@@ -224,8 +224,8 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(9, 12, 11)
-        window.navigationBarColor = android.graphics.Color.rgb(11, 16, 32)
+        window.statusBarColor = android.graphics.Color.rgb(7, 11, 18)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 14, 21)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = 0
         setContent { YekiApp() }
@@ -311,9 +311,9 @@ private fun YekiApp() {
     }
     val rtl = !english
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        MaterialTheme(colorScheme = lightColorScheme(
-            background = Ink, surface = Panel, primary = Violet, onPrimary = Color.White,
-            onBackground = TextMain, onSurface = TextMain, secondary = Cyan
+        MaterialTheme(colorScheme = darkColorScheme(
+            background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color(0xFF061018),
+            onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
         )) {
             Box(Modifier.fillMaxSize().background(Ink)) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
