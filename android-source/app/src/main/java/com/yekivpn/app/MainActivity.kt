@@ -1275,7 +1275,7 @@ private fun RedesignedSubscriptionScreen(
   item{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"YOUR SERVICES" else "سرویس‌های من");Text(txEnFirst(english,"Independent service profiles","پروفایل‌های مستقل اشتراک"),color=RInk,fontSize=15.sp,fontWeight=FontWeight.Black)};Text(subscriptions.size.toString()+" "+txEnFirst(english,"SAVED","ذخیره‌شده"),color=RBlue,fontSize=9.sp,fontWeight=FontWeight.Black)}}
   if(subscriptions.isEmpty())item{CosmicPanel(accent=RAmber){Icon(Icons.Default.KeyOff,null,tint=RAmber);Text(txEnFirst(english,"Your vault is waiting","خزانه اشتراک خالی است"),color=RInk,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Activate a key from your Yeki Telegram bot.","کلید دریافتی از ربات تلگرام را فعال کن."),color=RMuted,fontSize=9.sp)}}
   items(subscriptions.size,key={subscriptions[it].id}){i->val sub=subscriptions[i];val chosen=sub.id==selectedSubscriptionId;val t=rememberInfiniteTransition(label="saved-service");val scale by t.animateFloat(.985f,1.015f,infiniteRepeatable(tween(1500),RepeatMode.Reverse),label="saved-scale")
-   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(Color(0xFF174638),Color(0xFF102B32)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelectSubscription(sub.id)}.padding(start=13.dp,end=5.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(Color(0xFF174638),Color(0xFF102B32)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelectSubscription(sub.id)}.padding(start=13.dp, top=12.dp, end=5.dp, bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
     Icon(Icons.Default.Security,null,tint=if(chosen)RGreen else RBlue,modifier=Modifier.size(25.dp));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(sub.serviceName,color=RInk,fontSize=12.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis);Text(sub.trafficGb+" GB · "+if(chosen)txEnFirst(english,"ACTIVE PROFILE","پروفایل فعال")else txEnFirst(english,"TAP TO SWITCH","برای تغییر لمس کن"),color=if(chosen)RGreen else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)}
     if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen);IconButton(onClick={pendingRemoveId=sub.id}){Icon(Icons.Default.DeleteOutline,null,tint=Color(0xFFFF7884))}
    }
@@ -1650,42 +1650,89 @@ private fun CosmicFlagChip(flag:String,modifier:Modifier=Modifier) {
 
 @Composable
 private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
-    val motion=rememberInfiniteTransition(label="cosmic-globe")
-    val orbitA by motion.animateFloat(0f,360f,infiniteRepeatable(tween(19000),RepeatMode.Restart),label="orbit-a")
-    val orbitB by motion.animateFloat(360f,0f,infiniteRepeatable(tween(26000),RepeatMode.Restart),label="orbit-b")
-    val pulse by motion.animateFloat(.97f,1.035f,infiniteRepeatable(tween(1900),RepeatMode.Reverse),label="earth-pulse")
-    val globe=if(compact)190.dp else 270.dp
-    Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
-        Box(Modifier.size(globe),contentAlignment=Alignment.Center) {
+    val motion = rememberInfiniteTransition(label = "real-earth-orbits")
+    val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(21000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-orbit-a")
+    val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(28500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-orbit-b")
+    val rotation by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(52000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-rotation")
+    val pulse by motion.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2300), RepeatMode.Reverse), label = "earth-atmosphere")
+    val globe = if (compact) 190.dp else 270.dp
+    val earthImage = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Earth_Western_Hemisphere_transparent_background.png/1200px-Earth_Western_Hemisphere_transparent_background.png"
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.size(globe), contentAlignment = Alignment.Center) {
+            val chip = 36.dp
             Canvas(Modifier.fillMaxSize()) {
-                val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.315f*pulse
-                drawCircle(Color(0xFF3BBAE8).copy(alpha=.09f),r*1.72f,c)
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF327FA8),Color(0xFF145078),Color(0xFF07182B)),c,r*1.4f),r,c)
-                drawCircle(Color(0xFF8DE7FF).copy(alpha=.55f),r,c,style=Stroke(1.2.dp.toPx()))
-                for(s in listOf(.28f,.52f,.76f)){
-                    drawOval(Color.White.copy(alpha=.17f),Offset(c.x-r,c.y-r*s),androidx.compose.ui.geometry.Size(r*2,r*2*s),style=Stroke(.8.dp.toPx()))
-                    drawOval(Color(0xFF9CEEFF).copy(alpha=.16f),Offset(c.x-r*s,c.y-r),androidx.compose.ui.geometry.Size(r*2*s,r*2),style=Stroke(.8.dp.toPx()))
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val r = size.minDimension * .34f * pulse
+                drawCircle(Color(0xFF168FD0).copy(alpha = .10f), r * 1.9f, c)
+                drawCircle(Color(0xFF39BFFF).copy(alpha = .10f), r * 1.58f, c)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF3CA9E8).copy(alpha = .22f), Color(0xFF06192C).copy(alpha = .02f), Color.Transparent), c, r * 1.55f), r * 1.55f, c)
+                drawOval(Color(0xFF70DFFF).copy(alpha = .32f), Offset(c.x - r * 1.38f, c.y - r * .42f), androidx.compose.ui.geometry.Size(r * 2.76f, r * .84f), style = Stroke(1.1.dp.toPx()))
+                rotate(orbitA, c) {
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB7F36B).copy(alpha = .9f), Color.Transparent)), 205f, 75f, false, Offset(c.x - r * 1.46f, c.y - r * 1.46f), androidx.compose.ui.geometry.Size(r * 2.92f, r * 2.92f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
                 }
-                val land=Color(0xFF82DDB7).copy(alpha=.9f)
-                val a=androidx.compose.ui.graphics.Path().apply{moveTo(c.x-r*.68f,c.y-r*.42f);cubicTo(c.x-r*.44f,c.y-r*.7f,c.x-r*.22f,c.y-r*.48f,c.x-r*.3f,c.y-r*.16f);cubicTo(c.x-r*.43f,c.y+r*.06f,c.x-r*.22f,c.y+r*.22f,c.x-r*.4f,c.y+r*.48f);cubicTo(c.x-r*.59f,c.y+r*.29f,c.x-r*.62f,c.y-r*.06f,c.x-r*.68f,c.y-r*.42f);close()}
-                val b=androidx.compose.ui.graphics.Path().apply{moveTo(c.x-r*.08f,c.y-r*.5f);cubicTo(c.x+r*.18f,c.y-r*.68f,c.x+r*.64f,c.y-r*.46f,c.x+r*.76f,c.y-r*.18f);cubicTo(c.x+r*.58f,c.y+r*.03f,c.x+r*.4f,c.y-r*.01f,c.x+r*.22f,c.y+r*.16f);cubicTo(c.x+r*.02f,c.y+r*.12f,c.x-r*.06f,c.y-r*.13f,c.x-r*.08f,c.y-r*.5f);close()}
-                val d=androidx.compose.ui.graphics.Path().apply{moveTo(c.x+r*.04f,c.y+r*.02f);cubicTo(c.x+r*.32f,c.y-r*.02f,c.x+r*.42f,c.y+r*.28f,c.x+r*.22f,c.y+r*.62f);cubicTo(c.x+r*.07f,c.y+r*.5f,c.x-r*.03f,c.y+r*.23f,c.x+r*.04f,c.y+r*.02f);close()}
-                drawPath(a,land);drawPath(b,land);drawPath(d,land)
+                rotate(orbitB, c) {
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF67DFFF).copy(alpha = .9f), Color.Transparent)), 18f, 65f, false, Offset(c.x - r * 1.62f, c.y - r * 1.62f), androidx.compose.ui.geometry.Size(r * 3.24f, r * 3.24f), style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                for (i in 0..15) {
+                    val a = Math.toRadians((rotation + i * 22.5f).toDouble())
+                    val rr = r * (1.72f + (i % 3) * .10f)
+                    drawCircle(if (i % 3 == 0) Color(0xFFB7F36B).copy(alpha = .8f) else Color(0xFF75DFFF).copy(alpha = .62f), (if (i % 4 == 0) 2.dp else 1.dp).toPx(), Offset(c.x + kotlin.math.cos(a).toFloat() * rr, c.y + kotlin.math.sin(a).toFloat() * rr))
+                }
             }
-            Box(Modifier.fillMaxSize().graphicsLayer{rotationZ=orbitA}){
-                CosmicFlagChip("🇺🇸",Modifier.align(Alignment.TopCenter));CosmicFlagChip("🇩🇪",Modifier.align(Alignment.CenterEnd))
-                CosmicFlagChip("🇹🇷",Modifier.align(Alignment.BottomCenter));CosmicFlagChip("🇬🇧",Modifier.align(Alignment.CenterStart))
+            // NASA Blue Marble imagery: real satellite-observed clouds, oceans and continents.
+            // A shaded procedural globe remains underneath as an offline fallback.
+            Canvas(Modifier.size(globe * .72f)) {
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val r = size.minDimension * .49f
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF174E79), Color(0xFF09233D), Color(0xFF020A14)), c, r * 1.18f), r, c)
+                drawCircle(Color(0xFF72DFFF).copy(alpha = .46f), r, c, style = Stroke(1.4.dp.toPx()))
+                drawOval(Color.White.copy(alpha = .10f), Offset(c.x-r*.92f,c.y-r*.20f), androidx.compose.ui.geometry.Size(r*1.84f,r*.40f), style = Stroke(.8.dp.toPx()))
             }
-            Box(Modifier.fillMaxSize().graphicsLayer{rotationZ=orbitB}){
-                CosmicFlagChip("🇯🇵",Modifier.align(Alignment.TopEnd).offset(x=(-24).dp,y=25.dp))
-                CosmicFlagChip("🇫🇷",Modifier.align(Alignment.BottomEnd).offset(x=(-24).dp,y=(-25).dp))
-                CosmicFlagChip("🇨🇦",Modifier.align(Alignment.BottomStart).offset(x=24.dp,y=(-25).dp))
-                CosmicFlagChip("🇳🇱",Modifier.align(Alignment.TopStart).offset(x=24.dp,y=25.dp))
+            coil.compose.AsyncImage(
+                model = earthImage,
+                contentDescription = if (english) "Photorealistic rotating Earth" else "تصویر واقعی کره زمین",
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.size(globe * .76f).graphicsLayer {
+                    rotationY = kotlin.math.sin(Math.toRadians(rotation.toDouble())).toFloat() * 5.5f
+                    rotationZ = kotlin.math.sin(Math.toRadians(rotation.toDouble() * .22)).toFloat() * 1.2f
+                    cameraDistance = 18f * density
+                    scaleX = pulse
+                    scaleY = pulse
+                }
+            )
+            // Two counter-rotating inclined orbital planes. Depth changes chip size and glow.
+            listOf("🇺🇸", "🇩🇪", "🇹🇷", "🇬🇧").forEachIndexed { index, flag ->
+                val angle = Math.toRadians((orbitA + index * 90f).toDouble())
+                val depth = kotlin.math.sin(angle).toFloat()
+                val x = kotlin.math.cos(angle).toFloat()
+                CosmicFlagChip(flag, Modifier.offset(
+                    x = maxWidth / 2 - chip / 2 + maxWidth * .42f * x,
+                    y = maxHeight / 2 - chip / 2 + maxHeight * .29f * depth
+                ).graphicsLayer {
+                    val scale = .78f + (depth + 1f) * .13f
+                    scaleX = scale; scaleY = scale
+                    alpha = .66f + (depth + 1f) * .16f
+                    translationZ = depth * 18f
+                })
+            }
+            listOf("🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱").forEachIndexed { index, flag ->
+                val angle = Math.toRadians((orbitB + 45f + index * 90f).toDouble())
+                val depth = kotlin.math.sin(angle).toFloat()
+                val x = kotlin.math.cos(angle).toFloat()
+                CosmicFlagChip(flag, Modifier.offset(
+                    x = maxWidth / 2 - chip / 2 + maxWidth * .48f * x,
+                    y = maxHeight / 2 - chip / 2 + maxHeight * .37f * depth
+                ).graphicsLayer {
+                    val scale = .72f + (depth + 1f) * .15f
+                    scaleX = scale; scaleY = scale
+                    alpha = .58f + (depth + 1f) * .19f
+                    translationZ = depth * 22f
+                })
             }
         }
-        Text(if(english)"YOUR WORLD. ONE CONNECTION." else "تمام دنیا، با یک اتصال",color=AetherPaper,fontSize=if(compact)13.sp else 15.sp,fontWeight=FontWeight.Black,letterSpacing=1.1.sp)
+        Text(if (english) "YOUR WORLD. ONE CONNECTION." else "تمام دنیا، با یک اتصال", color = AetherPaper, fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
         Spacer(Modifier.height(5.dp))
-        Text(if(english)"Secure routes across the globe" else "مسیرهای امن در سراسر جهان",color=AetherMuted,fontSize=9.sp)
+        Text(if (english) "Secure routes across the globe" else "مسیرهای امن در سراسر جهان", color = AetherMuted, fontSize = 9.sp)
     }
 }
 
