@@ -1,4 +1,5 @@
 name: Build YekiVPN 1.0.0 Cosmic Orbit preview
+# Preview-only build includes the bundled NASA Earth texture and full-screen startup scene.
 
 on:
   push:
