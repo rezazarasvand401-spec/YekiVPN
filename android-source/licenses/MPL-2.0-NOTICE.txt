@@ -1,0 +1,15 @@
+The bundled libXray Android AAR includes Xray-core v26.11.9 components.
+Those components are licensed under the Mozilla Public License 2.0 (MPL-2.0).
+
+The complete license text is available at:
+https://www.mozilla.org/en-US/MPL/2.0/
+
+The corresponding Xray-core source code is available at:
+https://github.com/XTLS/Xray-core/tree/v26.11.9
+
+The libXray wrapper source is included in this folder as
+libXray-sources-v26.11.9.jar and is also available at:
+https://github.com/XTLS/libXray/tree/v26.11.9
+
+This notice does not change or restrict any rights granted by the upstream
+licenses. Recipients should review the full upstream license terms.
