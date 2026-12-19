@@ -595,7 +595,7 @@ private fun YekiApp() {
                     AetherBottomNavigation(tab, english) { tab = it }
                 }
                 message?.let { msg ->
-                    Surface(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp).fillMaxWidth(), color = Color(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
+                    Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 78.dp).fillMaxWidth(), color = Color(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
                         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Info, null, tint = VioletBright, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp)); Text(msg, color = TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -1833,10 +1833,10 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
     ) {
         Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
             val entries = listOf(
-                Triple(Tab.HOME, Icons.Default.Bolt, txEnFirst(english, "خانه", "Home")),
-                Triple(Tab.SERVERS, Icons.Default.Public, txEnFirst(english, "سرورها", "Nodes")),
-                Triple(Tab.SUBSCRIPTION, Icons.Default.Key, txEnFirst(english, "اشتراک", "Access")),
-                Triple(Tab.SETTINGS, Icons.Default.Tune, txEnFirst(english, "تنظیمات", "Setup"))
+                Triple(Tab.HOME, Icons.Default.Bolt, txEnFirst(english, "Home", "خانه")),
+                Triple(Tab.SERVERS, Icons.Default.Public, txEnFirst(english, "Servers", "سرورها")),
+                Triple(Tab.SUBSCRIPTION, Icons.Default.Key, txEnFirst(english, "Subscription", "اشتراک")),
+                Triple(Tab.SETTINGS, Icons.Default.Tune, txEnFirst(english, "Settings", "تنظیمات"))
             )
             entries.forEach { (tab, icon, label) ->
                 val selected = current == tab
