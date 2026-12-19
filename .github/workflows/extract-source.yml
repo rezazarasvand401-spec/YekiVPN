@@ -1,0 +1,30 @@
+name: Extract YekiVPN Android Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Extract source ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p extracted-source
+          unzip -q YekiVPN-Android-v0.3.0-API-Activation.zip -d extracted-source
+          test -n "$(find extracted-source -type f -print -quit)"
+          zip -qr YekiVPN-Android-source-extracted.zip extracted-source
+
+      - name: Upload extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: YekiVPN-Android-source-extracted
+          path: YekiVPN-Android-source-extracted.zip
+          if-no-files-found: error
+          retention-days: 3
