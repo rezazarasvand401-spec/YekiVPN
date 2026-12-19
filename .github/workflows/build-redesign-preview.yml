@@ -37,7 +37,7 @@ jobs:
           raw = os.environ.get("YEKI_SIGNING_BUNDLE", "")
           if not raw:
               raise SystemExit("Missing YEKI_SIGNING_BUNDLE repository secret")
-          bundle = json.loads(base64.b64decode(raw))
+          raw = raw.strip()\n          bundle_bytes = base64.b64decode(raw + '=' * (-len(raw) % 4))\n          bundle = json.loads(bundle_bytes)
           key = base64.b64decode(bundle["keystore_base64"])
           if len(key) < 1000:
               raise SystemExit("Invalid signing keystore")
