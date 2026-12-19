@@ -1,4 +1,4 @@
-name: Build YekiVPN v0.8.0 preview
+name: Build YekiVPN v0.8.0 preview (final source verification)
 
 on:
   push:
