@@ -298,10 +298,10 @@ private fun YekiApp() {
     var message by remember { mutableStateOf<String?>(null) }
     var appUpdateAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (subscriptions.isNotEmpty()) {
-            prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
-                .putString("selected_subscription_id", selectedSubscriptionId).apply()
-        }
+        prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+            .putString("selected_subscription_id", selectedSubscriptionId)
+            .remove("subscription_url").remove("service_name").remove("traffic_gb")
+            .remove("server_catalog").remove("last_server_sync").apply()
     }
     val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
