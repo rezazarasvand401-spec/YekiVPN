@@ -26,7 +26,6 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/java/com/yekivpn/app/YekiVpnService.kt
-          grep -Eq 'compileSdk[[:space:]]*=[[:space:]]*37' app/build.gradle.kts
 
       - name: Download libXray AAR
         uses: actions/download-artifact@v8
@@ -44,6 +43,42 @@ jobs:
           mkdir -p app/libs
           cp /tmp/libxray-artifact/libXray.aar app/libs/libXray.aar
 
+      - name: Set Android compile SDK and Compose compatibility
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle.kts")
+          source = p.read_text()
+          updated, count = re.subn(
+              r'(\bcompileSdk\s*=\s*)37\b',
+              r'\g<1>36',
+              source
+          )
+          if count == 0 and not re.search(r'\bcompileSdk\s*=\s*36\b', source):
+              raise SystemExit("Could not find compileSdk = 37 or 36")
+          p.write_text(updated)
+          print("Using compileSdk 36")
+
+          Path("/tmp/compose-compat.init.gradle").write_text("""
+          allprojects {
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group != null &&
+                          details.requested.group.startsWith("androidx.compose") &&
+                          details.requested.version == "1.12.1") {
+                          details.useVersion("1.9.4")
+                          details.because("Compose compatibility with Android API 36")
+                      }
+                  }
+              }
+          }
+          """)
+          PY
+          grep -n 'compileSdk' app/build.gradle.kts
+
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
@@ -56,9 +91,9 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;37.0.0" "platform-tools"
-          test -d "$ANDROID_HOME/platforms/android-37"
-          test -d "$ANDROID_HOME/build-tools/37.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -66,7 +101,7 @@ jobs:
           gradle-version: '9.6.0'
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --init-script /tmp/compose-compat.init.gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
