@@ -1611,7 +1611,6 @@ private fun MotionHomeScreen(
         }
     }
 }
-}
 
 
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
@@ -2032,7 +2031,7 @@ private fun YekiStartupScreen(english:Boolean) {
                      val complete = phase > index
                      val active = phase == index
                      Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
-                         .background(if (complete) AetherAcid else if (active) AetherCyan else Color.White.copy(alpha=.13f)))
+                         .background(if (complete) AetherAcid else if (active) AetherAcid else Color.White.copy(alpha=.13f)))
                  }
              }
              Spacer(Modifier.height(6.dp))
