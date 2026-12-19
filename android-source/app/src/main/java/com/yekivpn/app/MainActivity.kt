@@ -1880,7 +1880,7 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
                     val scale = .78f + (depth + 1f) * .13f
                     scaleX = scale; scaleY = scale
                     alpha = .66f + (depth + 1f) * .16f
-                    scaleX = scale; scaleY = scale
+
                 })
             }
             listOf("🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱").forEachIndexed { index, flag ->
@@ -1894,7 +1894,7 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
                     val scale = .72f + (depth + 1f) * .15f
                     scaleX = scale; scaleY = scale
                     alpha = .58f + (depth + 1f) * .19f
-                    scaleX = scale; scaleY = scale
+
                 })
             }
         }
