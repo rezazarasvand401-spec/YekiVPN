@@ -48,8 +48,9 @@ jobs:
           curl -fL --retry 3 --connect-timeout 15 --max-time 120 \
             'https://upload.wikimedia.org/wikipedia/commons/5/56/Blue_Marble_Next_Generation_%2B_topography_%2B_bathymetry.jpg' \
             -o /tmp/blue-marble-source.jpg
-          python3 -m pip install --quiet Pillow
-          python3 - <<'PY'
+          python3 -m venv /tmp/earth-image-env
+          /tmp/earth-image-env/bin/pip install --quiet Pillow
+          /tmp/earth-image-env/bin/python - <<'PY'
           from PIL import Image
           from pathlib import Path
           source = Image.open("/tmp/blue-marble-source.jpg").convert("RGB")
