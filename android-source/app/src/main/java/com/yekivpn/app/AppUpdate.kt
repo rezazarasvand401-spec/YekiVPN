@@ -58,7 +58,7 @@ private data class YekiRelease(
     val apkUrl: String
 )
 
-private suspend fun fetchLatestYekiRelease(): YekiRelease? = withContext(Dispatchers.IO) {
+internal suspend fun fetchLatestYekiRelease(): YekiRelease? = withContext(Dispatchers.IO) {
     val connection = (URL(YEKI_RELEASE_API).openConnection() as HttpURLConnection).apply {
         connectTimeout = 12000
         readTimeout = 18000
@@ -89,7 +89,7 @@ private suspend fun fetchLatestYekiRelease(): YekiRelease? = withContext(Dispatc
     }
 }
 
-private fun compareYekiVersions(remote: String, local: String): Int {
+internal fun compareYekiVersions(remote: String, local: String): Int {
     fun parts(value: String) = value.split(Regex("[^0-9]+")).filter { it.isNotBlank() }.map { it.toIntOrNull() ?: 0 }
     val a = parts(remote)
     val b = parts(local)
