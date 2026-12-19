@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -400,12 +401,15 @@ private fun YekiApp() {
     }
     val rtl = !english
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        MaterialTheme(colorScheme = darkColorScheme(
+        MaterialTheme(colorScheme = if (activeTheme == "light") lightColorScheme(
+            background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color.White,
+            onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
+        ) else darkColorScheme(
             background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color(0xFF061018),
             onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
         )) {
-            CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily.SansSerif)) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF08090D))) {
+            CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
+            Box(Modifier.fillMaxSize().background(RBg)) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     AetherTopHeader(english, onLanguage = {
                         english = !english
@@ -1002,15 +1006,15 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 private var activeTheme by mutableStateOf("yeki")
-private val RBg get() = when (activeTheme) { "light" -> Color(0xFF101C20); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
-private val RInk get() = Color(0xFFF3F7FA)
-private val RMuted get() = if (activeTheme == "light") Color(0xFF9BB0B7) else Color(0xFF81909E)
-private val RBlue get() = when (activeTheme) { "light" -> Color(0xFF67E0B8); "midnight" -> Color(0xFFB69CFF); else -> Color(0xFF54D6FF) }
-private val RLine get() = if (activeTheme == "light") Color(0xFF29464A) else Color(0xFF1B2B38)
-private val RGreen get() = if (activeTheme == "light") Color(0xFF75E6A6) else Color(0xFFB7F36B)
-private val RPanel get() = if (activeTheme == "light") Color(0xFF17282D) else if (activeTheme == "midnight") Color(0xFF121226) else Color(0xFF0D1620)
-private val RPanel2 get() = if (activeTheme == "light") Color(0xFF20383B) else if (activeTheme == "midnight") Color(0xFF1B1B35) else Color(0xFF111F2B)
-private val RAmber get() = Color(0xFFFFC66D)
+private val RBg get() = when (activeTheme) { "light" -> Color(0xFFF3F6F8); "forest" -> Color(0xFF0B1712); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
+private val RInk get() = if (activeTheme == "light") Color(0xFF17232D) else Color(0xFFF3F7FA)
+private val RMuted get() = if (activeTheme == "light") Color(0xFF657481) else Color(0xFF81909E)
+private val RBlue get() = when (activeTheme) { "light" -> Color(0xFF087F9C); "forest" -> Color(0xFF74DFA8); "midnight" -> Color(0xFFB69CFF); else -> Color(0xFF54D6FF) }
+private val RLine get() = if (activeTheme == "light") Color(0xFFD6E0E7) else if (activeTheme == "forest") Color(0xFF254637) else Color(0xFF1B2B38)
+private val RGreen get() = if (activeTheme == "light") Color(0xFF16845B) else if (activeTheme == "forest") Color(0xFF78DDA5) else Color(0xFFB7F36B)
+private val RPanel get() = if (activeTheme == "light") Color(0xFFFFFFFF) else if (activeTheme == "forest") Color(0xFF102219) else if (activeTheme == "midnight") Color(0xFF121226) else Color(0xFF0D1620)
+private val RPanel2 get() = if (activeTheme == "light") Color(0xFFE8EEF3) else if (activeTheme == "forest") Color(0xFF193426) else if (activeTheme == "midnight") Color(0xFF1B1B35) else Color(0xFF111F2B)
+private val RAmber get() = if (activeTheme == "light") Color(0xFF9B5B00) else Color(0xFFFFC66D)
 
 @Composable
 private fun NeonLabel(text: String, color: Color = RBlue) {
@@ -1417,7 +1421,7 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
                 RSettingRow(Icons.Default.Language, tx(english, "Language", "زبان برنامه"), if (english) "English" else "فارسی", onLanguage)
                 Text(tx(english, "Appearance", "قالب ظاهری"), color = RInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("yeki" to tx(english, "Yeki", "یکـی"), "midnight" to tx(english, "Midnight", "نیمه‌شب"), "light" to tx(english, "Forest", "جنگلی")).forEach { (id, label) ->
+                    listOf("yeki" to tx(english, "Yeki", "یکی"), "midnight" to tx(english, "Midnight", "نیمه‌شب"), "forest" to tx(english, "Forest", "جنگلی"), "light" to tx(english, "Light", "روشن")).forEach { (id, label) ->
                         FilterChip(selected = selectedTheme == id, onClick = { onTheme(id) }, label = { Text(label, fontSize = 10.sp) })
                     }
                 }
@@ -1436,7 +1440,7 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeonLabel(if (english) "APPLICATION" else "برنامه و به‌روزرسانی", RBlue)
                 AppUpdateCard(english)
-                RSettingRow(Icons.Default.Info, tx(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 0.9.4") { showAbout = true }
+                RSettingRow(Icons.Default.Info, tx(english, "About Yeki VPN", "درباره Yeki VPN"), "Version 0.9.5") { showAbout = true }
             }
         }
         item {
