@@ -1426,7 +1426,7 @@ private fun MotionHomeScreen(
 }
 
 
-/* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface.
+/* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
  * New visual system; all VPN, subscription and server actions remain delegated to existing callbacks.
  */
 private val AetherVoid = Color(0xFF08090D)
