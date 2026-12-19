@@ -1285,7 +1285,7 @@ private fun RedesignedSubscriptionScreen(
    Spacer(Modifier.height(12.dp))
    OutlinedTextField(key,onKey,Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("YEKI-XXXX-XXXX",color=RMuted)},leadingIcon={Icon(Icons.Default.Key,null,tint=RBlue)},keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=RBlue,unfocusedBorderColor=RLine,focusedTextColor=RInk,unfocusedTextColor=RInk,focusedContainerColor=Color(0xFF07141D),unfocusedContainerColor=Color(0xFF07141D),cursorColor=RGreen))
    Spacer(Modifier.height(10.dp))
-   Surface(onClick=onActivate,enabled=!activating,modifier=Modifier.fillMaxWidth().height(51.dp),shape=RoundedCornerShape(15.dp),color=Color.Transparent){Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFFB7F36B),Color(0xFF65E2C2),Color(0xFF55C9F0)))),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically){if(activating)CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF07110D),strokeWidth=2.dp)else Icon(Icons.Default.Verified,null,tint=Color(0xFF07110D));Spacer(Modifier.width(8.dp));Text(if(activating)txEnFirst(english,"VERIFYING IDENTITY","در حال اعتبارسنجی")else txEnFirst(english,"VERIFY & ADD SERVICE","اعتبارسنجی و افزودن سرویس"),color=Color(0xFF07110D),fontSize=10.sp,fontWeight=FontWeight.Black)}}
+   Surface(onClick=onActivate,enabled=!activating,modifier=Modifier.fillMaxWidth().height(51.dp),shape=RoundedCornerShape(15.dp),color=Color.Transparent){Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFFB7F36B),Color(0xFF65E2C2),Color(0xFF55C9F0)))),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically){if(activating)CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF07110D),strokeWidth=2.dp)else Icon(Icons.Default.Verified,null,tint=Color(0xFF07110D));Spacer(Modifier.width(8.dp));Text(if(activating)txEnFirst(english,"VERIFYING IDENTITY","در حال اعتبارسنجی")else txEnFirst(english,"VERIFY & ADD SERVICE","اعتبارسنجی و افزودن سرویس"),color=Color(0xFF07110D),fontSize=10.sp,fontWeight=FontWeight.Black)}}}
    if(activationError!=null)Text(activationError,color=Color(0xFFFF7884),fontSize=10.sp,modifier=Modifier.padding(top=8.dp))
   }}
   if(activation!=null)item{CosmicPanel(accent=RGreen){NeonLabel(if(english)"PRIVATE SUBSCRIPTION LINK" else "لینک خصوصی اشتراک",RGreen);Text(activation.subscriptionUrl,color=RBlue,fontSize=9.sp,maxLines=3,overflow=TextOverflow.Ellipsis);Surface(onClick={clipboard.setText(AnnotatedString(activation.subscriptionUrl))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),color=Color(0xFF163C35),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.5f))){Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Default.ContentCopy,null,tint=RGreen);Spacer(Modifier.width(8.dp));Text(txEnFirst(english,"COPY SECURE LINK","کپی لینک امن"),color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}}}}
@@ -1881,7 +1881,7 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
                     val scale = .78f + (depth + 1f) * .13f
                     scaleX = scale; scaleY = scale
                     alpha = .66f + (depth + 1f) * .16f
-                    translationZ = depth * 18f
+                    scaleX = scale; scaleY = scale
                 })
             }
             listOf("🇯🇵", "🇫🇷", "🇨🇦", "🇳🇱").forEachIndexed { index, flag ->
@@ -1895,7 +1895,7 @@ private fun CosmicLoginHero(english:Boolean,compact:Boolean=false) {
                     val scale = .72f + (depth + 1f) * .15f
                     scaleX = scale; scaleY = scale
                     alpha = .58f + (depth + 1f) * .19f
-                    translationZ = depth * 22f
+                    scaleX = scale; scaleY = scale
                 })
             }
         }
@@ -2032,7 +2032,7 @@ private fun YekiStartupScreen(english:Boolean) {
                      val complete = phase > index
                      val active = phase == index
                      Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
-                         .background(if (complete) AetherAcid else if (active) AetherBlue else Color.White.copy(alpha=.13f)))
+                         .background(if (complete) AetherAcid else if (active) AetherCyan else Color.White.copy(alpha=.13f)))
                  }
              }
              Spacer(Modifier.height(6.dp))
