@@ -83,6 +83,9 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Verify Motion Studio version
+        run: grep -q 'versionName = "0.9.2"' android-source/app/build.gradle.kts
+
       - name: Build side-by-side preview APK
         run: |
           set -euo pipefail
