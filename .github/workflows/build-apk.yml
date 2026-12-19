@@ -23,7 +23,7 @@ jobs:
 
       - name: Extract Android project
         run: |
-          unzip -o YekiVPN-Android-Source.zip -d .
+          unzip -o YekiVPN-Android-v0.3.0-API-Activation.zip -d .
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
 
