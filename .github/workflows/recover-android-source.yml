@@ -1,0 +1,73 @@
+name: Recover YekiVPN Android source
+on:
+  push:
+    branches:
+      - recovery/ui-work-20261219
+    paths:
+      - ".github/workflows/recover-android-source.yml"
+      - "YekiVPN-v0.5.0-release-kit.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout work branch
+        uses: actions/checkout@v4
+        with:
+          ref: recovery/ui-work-20261219
+          fetch-depth: 0
+      - name: Extract release kit and embedded source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, shutil
+          from pathlib import Path
+          root = Path.cwd()
+          work = root / ".source-recovery"
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir()
+          outer = root / "YekiVPN-v0.5.0-release-kit.zip"
+          if not outer.exists():
+              raise SystemExit("Release kit ZIP is missing")
+          with zipfile.ZipFile(outer) as z:
+              z.extractall(work / "outer")
+          found = []
+          for p in list((work / "outer").rglob("*.zip")):
+              dest = work / ("nested-" + str(len(found)))
+              dest.mkdir()
+              try:
+                  with zipfile.ZipFile(p) as z:
+                      z.extractall(dest)
+                  found.append(dest)
+              except zipfile.BadZipFile:
+                  pass
+          roots = [work / "outer", *found]
+          candidates = []
+          for base in roots:
+              for marker in ("settings.gradle", "settings.gradle.kts"):
+                  candidates.extend(f.parent for f in base.rglob(marker))
+          if not candidates:
+              raise SystemExit("No Gradle Android project found in release kit")
+          candidates.sort(key=lambda p: (len(list(p.rglob("*.kt"))) + len(list(p.rglob("*.java")))), reverse=True)
+          src = candidates[0]
+          target = root / "android-source"
+          if target.exists():
+              shutil.rmtree(target)
+          shutil.copytree(src, target, ignore=shutil.ignore_patterns(".gradle", "build", ".git"))
+          print("SOURCE_ROOT:", src)
+          print("FILES:", sum(1 for p in target.rglob("*") if p.is_file()))
+          print("KOTLIN:", sum(1 for p in target.rglob("*.kt")))
+          print("JAVA:", sum(1 for p in target.rglob("*.java")))
+          PY
+      - name: Commit recovered source to work branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-source
+          git commit -m "Recover Android source for UI redesign" || echo "No source changes to commit"
+          git push origin HEAD:recovery/ui-work-20261219
