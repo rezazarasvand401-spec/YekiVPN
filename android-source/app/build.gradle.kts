@@ -11,7 +11,7 @@ android {
         applicationId = "com.yekivpn.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
+        versionCode = 800
         versionName = "0.8.0"
     }
 
