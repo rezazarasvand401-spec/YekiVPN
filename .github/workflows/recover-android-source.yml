@@ -1,5 +1,11 @@
 name: Recover YekiVPN Android source
 on:
+  push:
+    branches:
+      - recovery/ui-work-20261219
+    paths:
+      - ".github/workflows/recover-android-source.yml"
+      - "YekiVPN-v0.5.0-release-kit.zip"
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,11 +23,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os, zipfile, shutil
+          import zipfile, shutil
           from pathlib import Path
           root = Path.cwd()
           work = root / ".source-recovery"
-          work.mkdir(exist_ok=True)
+          if work.exists():
+              shutil.rmtree(work)
+          work.mkdir()
           outer = root / "YekiVPN-v0.5.0-release-kit.zip"
           if not outer.exists():
               raise SystemExit("Release kit ZIP is missing")
@@ -41,8 +49,7 @@ jobs:
           candidates = []
           for base in roots:
               for marker in ("settings.gradle", "settings.gradle.kts"):
-                  for f in base.rglob(marker):
-                      candidates.append(f.parent)
+                  candidates.extend(f.parent for f in base.rglob(marker))
           if not candidates:
               raise SystemExit("No Gradle Android project found in release kit")
           candidates.sort(key=lambda p: (len(list(p.rglob("*.kt"))) + len(list(p.rglob("*.java")))), reverse=True)
@@ -51,8 +58,6 @@ jobs:
           if target.exists():
               shutil.rmtree(target)
           shutil.copytree(src, target, ignore=shutil.ignore_patterns(".gradle", "build", ".git"))
-          if not any(target.rglob("*.gradle")) and not any(target.rglob("*.gradle.kts")):
-              raise SystemExit("Extracted folder does not look like a Gradle project")
           print("SOURCE_ROOT:", src)
           print("FILES:", sum(1 for p in target.rglob("*") if p.is_file()))
           print("KOTLIN:", sum(1 for p in target.rglob("*.kt")))
