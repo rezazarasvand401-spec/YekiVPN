@@ -399,8 +399,8 @@ private fun YekiApp() {
     LaunchedEffect(vpnState.status, vpnState.message) {
         if (vpnState.status == "error" && !vpnState.message.isNullOrBlank()) message = vpnState.message
     }
-    val rtl = !english
-    CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+    // Keep the app's geometry RTL so switching language never mirrors the whole interface.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = if (activeTheme == "light") lightColorScheme(
             background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color.White,
             onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
@@ -1864,8 +1864,8 @@ private fun AetherHomeScreen(
                     Text(tx(english, "01  /  SECURE ACCESS", "۰۱  /  دسترسی امن"), color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.1.sp)
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        tx(english, "MOVE\nWITHOUT\nLIMITS.", "بیرون از\nمرزهای\nمعمول."),
-                        color = AetherPaper, fontSize = 39.sp, lineHeight = 39.sp,
+                        tx(english, "MOVE FREELY\nWITHOUT LIMITS", "آزادانه\nبدون مرز"),
+                        color = AetherPaper, fontSize = 36.sp, lineHeight = 42.sp,
                         fontWeight = FontWeight.Black, letterSpacing = (-1.6).sp
                     )
                 }
@@ -1962,7 +1962,7 @@ private fun AetherHomeScreen(
                                 connected -> tx(english, "PROTECTED", "محافظت‌شده")
                                 connecting -> tx(english, "CONNECTING", "در حال اتصال")
                                 failed -> tx(english, "INTERRUPTED", "قطع‌شده")
-                                else -> tx(english, "STANDBY", "آمادهٔ اتصال")
+                                else -> tx(english, "READY TO CONNECT", "آماده اتصال")
                             }, color = AetherPaper, fontSize = 13.sp, fontWeight = FontWeight.Bold
                         )
                     }
@@ -1971,13 +1971,7 @@ private fun AetherHomeScreen(
                 Column(Modifier.weight(1f).padding(start = 15.dp)) {
                     Text(tx(english, "AVAILABLE NODES", "سرورهای موجود"), color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.1.sp)
                     Spacer(Modifier.height(5.dp))
-                    Text(serverCount.toString().padStart(2, '0'), color = AetherAcid, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                }
-                Box(Modifier.width(1.dp).height(34.dp).background(AetherLine))
-                Column(Modifier.weight(1f).padding(start = 15.dp)) {
-                    Text(tx(english, "ENGINE", "موتور"), color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.1.sp)
-                    Spacer(Modifier.height(7.dp))
-                    Text("XRAY", color = AetherPaper, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(if (serverCount > 0) serverCount.toString() else "—", color = AetherAcid, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(AetherLine))
