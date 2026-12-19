@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Preview package is isolated from the installed production app.
 android {
     namespace = "com.yekivpn.app"
     compileSdk = 37
@@ -11,8 +12,8 @@ android {
         applicationId = "com.yekivpn.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 800
-        versionName = "0.8.0"
+        versionCode = 903
+        versionName = "0.9.3"
     }
 
     // YekiVPN targets the user's ARM64 Android device; exclude unused ABIs.
@@ -35,6 +36,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".preview"
+        }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
