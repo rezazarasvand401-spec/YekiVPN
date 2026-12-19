@@ -1300,6 +1300,7 @@ private fun RedesignedSubscriptionScreen(
                 Text(txEnFirst(english, "All your services, organized in one place.", "همهٔ سرویس‌هایت، مرتب و مستقل در یک‌جا."), color = RMuted, fontSize = 10.sp)
             }
         }
+        item { CosmicLoginHero(english, compact = true) }
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF112E3B), Color(0xFF111C29), Color(0xFF17291F)))).border(1.dp, Color(0xFF29495A), RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
