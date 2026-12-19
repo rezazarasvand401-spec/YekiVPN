@@ -1833,7 +1833,6 @@ private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) 
 }
 
 @Composable
-@Composable
 private fun CosmicFlagChip(flag:String,modifier:Modifier=Modifier) {
     Surface(modifier.size(38.dp).shadow(10.dp,CircleShape),color=Color(0xE8172B43),shape=CircleShape,
         border=androidx.compose.foundation.BorderStroke(1.dp,Color.White.copy(alpha=.42f))) {
@@ -1927,7 +1926,6 @@ private fun AetherTopHeader(english: Boolean) {
 }
 
 @Composable
-@Composable
 private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
     Surface(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,top=5.dp,bottom=9.dp).shadow(22.dp,RoundedCornerShape(26.dp)),
         color=Color(0xD90C1A2B),shape=RoundedCornerShape(26.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color.White.copy(alpha=.14f))) {
@@ -1953,7 +1951,6 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
 }
 
 
-@Composable
 @Composable
 private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Boolean,failed:Boolean,onConnect:()->Unit) {
     val motion=rememberInfiniteTransition(label="connection-core")
