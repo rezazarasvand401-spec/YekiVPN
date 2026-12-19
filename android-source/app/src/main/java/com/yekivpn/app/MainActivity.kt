@@ -58,16 +58,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
-private val Ink = Color(0xFFFFF8F1)
-private val Panel = Color(0xFFFFFFFF)
-private val Panel2 = Color(0xFFFFEFE2)
-private val Violet = Color(0xFFF0782B)
-private val VioletBright = Color(0xFFE86B1F)
-private val Cyan = Color(0xFF258F83)
-private val TextMain = Color(0xFF29231F)
-private val TextMuted = Color(0xFF887C72)
-private val StrokeDark = Color(0xFFF0E1D4)
-private val Green = Color(0xFF159B69)
+private val Ink = Color(0xFF0B1020)
+private val Panel = Color(0xFF151D30)
+private val Panel2 = Color(0xFF1B2940)
+private val Violet = Color(0xFF7C5CFF)
+private val VioletBright = Color(0xFF9A86FF)
+private val Cyan = Color(0xFF36C6D3)
+private val TextMain = Color(0xFFF2F5FF)
+private val TextMuted = Color(0xFF9AA8C3)
+private val StrokeDark = Color(0xFF293750)
+private val Green = Color(0xFF42D99A)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 
 private data class ServerEntry(
@@ -87,7 +87,7 @@ private suspend fun readSubscriptionText(rawUrl: String): String = withContext(D
     val c = (parsed.openConnection() as HttpURLConnection).apply {
         connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
         setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
-        setRequestProperty("User-Agent", "YekiVPN-Android/0.6.0")
+        setRequestProperty("User-Agent", "YekiVPN-Android/0.7.0")
     }
     try {
         val code = c.responseCode
@@ -146,11 +146,14 @@ private suspend fun pingServerCatalog(servers: List<ServerEntry>): List<ServerEn
             val delay = r?.optLong("delay", 10000L) ?: 10000L
             val ok = r?.optBoolean("success", false) == true && delay in 1..9999
             val index = start + i
-            output[index] = output[index].copy(latencyMs = if (ok) delay else null, online = ok)
+            output[index] = output[index].copy(latencyMs = if (ok) delay else null, online = if (ok) true else null)
         }
     }
     output
 }
+
+private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
+    servers.minWithOrNull(compareBy<ServerEntry> { when (it.online) { true -> 0; null -> 1; false -> 2 } }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
 
 private fun encodeServerCache(items: List<ServerEntry>): String {
     val array = JSONArray()
@@ -221,10 +224,10 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(255, 248, 241)
-        window.navigationBarColor = android.graphics.Color.rgb(255, 248, 241)
+        window.statusBarColor = android.graphics.Color.rgb(11, 16, 32)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 16, 32)
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = 0
         setContent { YekiApp() }
     }
 }
@@ -240,6 +243,7 @@ private fun YekiApp() {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var key by remember { mutableStateOf("") }
     var selectedServer by remember { mutableStateOf("smart") }
+    var favoriteServers by remember { mutableStateOf(prefs.getStringSet("favorite_servers", emptySet())?.toSet() ?: emptySet()) }
     var servers by remember { mutableStateOf(decodeServerCache(prefs.getString("server_catalog", null))) }
     var refreshingServers by remember { mutableStateOf(false) }
     var lastServerSync by remember { mutableStateOf(prefs.getString("last_server_sync", null)) }
@@ -256,7 +260,7 @@ private fun YekiApp() {
                 val serviceIntent = Intent(context, YekiVpnService::class.java)
                     .setAction(YekiVpnService.ACTION_START)
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
-                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, if (selectedServer == "smart") servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }?.tag else selectedServer)
+                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer)
                 ContextCompat.startForegroundService(context, serviceIntent)
             }
         }
@@ -273,13 +277,16 @@ private fun YekiApp() {
             refreshingServers = true
             try {
                 val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
-                servers = parsed
-                prefs.edit().putString("server_catalog", encodeServerCache(parsed)).apply()
-                if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
-                if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
-                    servers = pingServerCatalog(parsed)
-                    prefs.edit().putString("server_catalog", encodeServerCache(servers)).apply()
+                val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
+                    pingServerCatalog(parsed)
+                } else {
+                    parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
+                        fresh.copy(latencyMs = it.latencyMs, online = it.online)
+                    } ?: fresh }
                 }
+                servers = measured
+                prefs.edit().putString("server_catalog", encodeServerCache(measured)).apply()
+                if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
                 lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                 prefs.edit().putString("last_server_sync", lastServerSync).apply()
             } catch (e: Exception) {
@@ -314,7 +321,7 @@ private fun YekiApp() {
                                     } else if (activation == null) {
                                         tab = Tab.SUBSCRIPTION
                                     } else {
-                                        val chosenTag = if (selectedServer == "smart") servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }?.tag else selectedServer
+                                        val chosenTag = if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
                                         if (selectedServer == "smart" && chosenTag == null) {
                                             message = "هنوز پینگ معتبر نداریم؛ در صفحه سرورها به‌روزرسانی را بزن یا یک سرور را دستی انتخاب کن."
                                             tab = Tab.SERVERS
@@ -333,7 +340,11 @@ private fun YekiApp() {
                                 }
                             )
                             Tab.SERVERS -> ServersScreen(
-                                english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status,
+                                english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
+                                onToggleFavorite = { tag ->
+                                    favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
+                                    prefs.edit().putStringSet("favorite_servers", favoriteServers).apply()
+                                },
                                 onRefresh = {
                                     val url = activation?.subscriptionUrl
                                     if (url == null) { message = "ابتدا اشتراک را فعال کن." }
@@ -341,11 +352,16 @@ private fun YekiApp() {
                                         refreshingServers = true
                                         try {
                                             val parsed = withContext(Dispatchers.IO) { parseServerCatalog(readSubscriptionText(url)) }
-                                            servers = parsed
-                                            prefs.edit().putString("server_catalog", encodeServerCache(parsed)).apply()
+                                            val measured = if (vpnState.status != "connected" && vpnState.status != "connecting") {
+                                                pingServerCatalog(parsed)
+                                            } else {
+                                                parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
+                                                    fresh.copy(latencyMs = it.latencyMs, online = it.online)
+                                                } ?: fresh }
+                                            }
+                                            servers = measured
+                                            prefs.edit().putString("server_catalog", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
-                                            if (vpnState.status != "connected" && vpnState.status != "connecting") servers = pingServerCatalog(parsed)
-                                            prefs.edit().putString("server_catalog", encodeServerCache(servers)).apply()
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                                             prefs.edit().putString("last_server_sync", lastServerSync).apply()
                                             message = "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد."
@@ -399,7 +415,7 @@ private fun YekiApp() {
                     BottomNavigation(tab, english) { tab = it }
                 }
                 message?.let { msg ->
-                    Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(), color = Color(0xFFFFFFFF), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
+                    Surface(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(), color = Color(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
                         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Info, null, tint = VioletBright, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp)); Text(msg, color = TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -417,7 +433,7 @@ private fun tx(en: Boolean, fa: String, us: String) = if (en) us else fa
 @Composable
 private fun TopHeader(english: Boolean, onLanguage: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFB36B), Color(0xFFE85E18)))), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFF635BFF), Color(0xFF16B8C5)))), contentAlignment = Alignment.Center) {
             Text("Y", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
@@ -450,7 +466,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
                     Text(tx(english, "دنیای بدون مرزت", "Your world, without limits."), color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     Text(tx(english, "آماده‌ای با خیال راحت وصل بشی؟", "A faster, safer connection starts here."), color = TextMuted, fontSize = 11.sp)
                 }
-                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFFFE9D7)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF202D47)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Shield, null, tint = Violet, modifier = Modifier.size(23.dp))
                 }
             }
@@ -466,7 +482,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
             }
             Surface(onClick = onServers, color = Color.White, shape = RoundedCornerShape(21.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 3.dp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFFFFE9D7)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF202D47)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Public, null, tint = Violet, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(12.dp))
@@ -479,7 +495,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
             }
         }
         item {
-            Surface(onClick = onActivate, color = Color(0xFFFFF0E5), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF4D4BC))) {
+            Surface(onClick = onActivate, color = Color(0xFF17243A), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF4D4BC))) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Key, null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -504,101 +520,89 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
 
 @Composable
 private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect: () -> Unit) {
-    val pulse = rememberInfiniteTransition(label = "yeki-orb")
-    val glow by pulse.animateFloat(0.18f, 0.42f, infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "glow")
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
-    val accent = if (connected) Green else if (connectionStatus == "error") Color(0xFFD94F4F) else Violet
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(29.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF0E4), Color(0xFFFFE2CB))))
-            .border(1.dp, Color(0xFFF4D8C3), RoundedCornerShape(29.dp))
-            .padding(horizontal = 18.dp, vertical = 17.dp)
+    val accent = if (connected) Green else if (connectionStatus == "error") Color(0xFFE45B75) else Color(0xFF54C8FF)
+    Surface(
+        color = Panel,
+        shape = RoundedCornerShape(26.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C3B59)),
+        shadowElevation = 8.dp
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color(0xFFFFA45B).copy(alpha = glow * .22f), radius = size.width * .47f, center = Offset(size.width * .78f, size.height * .35f))
-            drawCircle(Color.White.copy(alpha = .65f), radius = size.width * .34f, center = Offset(size.width * .15f, size.height * .78f))
-        }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
-                Spacer(Modifier.width(7.dp))
+                Box(Modifier.size(9.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     when (connectionStatus) {
-                        "connected" -> tx(english, "اتصال امن برقرار است", "SECURELY CONNECTED")
-                        "connecting" -> tx(english, "در حال برقراری اتصال", "CONNECTING")
-                        "error" -> tx(english, "نیاز به بررسی اتصال", "CONNECTION ISSUE")
-                        else -> tx(english, "محافظت تو آماده است", "YOUR PRIVACY IS READY")
+                        "connected" -> tx(english, "تونل امن فعال است", "SECURE TUNNEL ACTIVE")
+                        "connecting" -> tx(english, "در حال اتصال", "CONNECTING")
+                        "error" -> tx(english, "خطا در اتصال", "CONNECTION ERROR")
+                        else -> tx(english, "محافظت آماده فعال‌سازی", "PROTECTION READY")
                     },
-                    color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp
+                    color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp
                 )
+                Spacer(Modifier.weight(1f))
+                Text("YEKI / CORE", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
-            Spacer(Modifier.height(7.dp))
-            Box(Modifier.size(148.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color(0xFFFF9B4A).copy(alpha = .13f + glow * .10f), radius = size.minDimension * .48f)
-                    drawCircle(Color(0xFFE8782C).copy(alpha = .23f), radius = size.minDimension * .43f, style = Stroke(1.2.dp.toPx()))
-                    drawArc(Brush.sweepGradient(listOf(Color(0xFFFFC18F), Color(0xFFE9671F), Color(0xFFFFD7B4))), -90f, 285f, false,
-                        style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
-                        topLeft = Offset(size.width*.09f, size.height*.09f),
-                        size = androidx.compose.ui.geometry.Size(size.width*.82f, size.height*.82f))
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when (connectionStatus) {
+                            "connected" -> tx(english, "اتصال برقرار است", "You are protected")
+                            "connecting" -> tx(english, "در حال ساخت تونل...", "Building secure tunnel...")
+                            "error" -> tx(english, "اتصال برقرار نشد", "Connection failed")
+                            else -> tx(english, "آماده‌ای؟", "Ready when you are.")
+                        },
+                        color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (connected) tx(english, "برای قطع اتصال لمس کن", "Tap to disconnect")
+                        else if (connecting) tx(english, "چند لحظه صبر کن", "Please wait")
+                        else tx(english, "یک لمس برای اتصال امن و خصوصی", "One tap for a private connection"),
+                        color = TextMuted, fontSize = 11.sp
+                    )
                 }
-                Box(
-                    Modifier.size(108.dp).shadow(18.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(Color(0xFFFFD0A7), Color(0xFFFF963F), Color(0xFFE65C18))))
-                        .border(1.dp, Color.White.copy(alpha = .8f), CircleShape),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    onClick = onConnect,
+                    enabled = !connecting,
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier.size(76.dp)
                 ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(Color.White.copy(alpha = .22f), radius = size.width*.19f, center = Offset(size.width*.34f,size.height*.27f))
-                        drawCircle(Color(0xFFB94A16).copy(alpha = .12f), radius = size.width*.43f, center = Offset(size.width*.7f,size.height*.72f))
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.linearGradient(listOf(if (connected) Color(0xFF24B88A) else Color(0xFF536DFF), if (connected) Color(0xFF138B76) else Color(0xFF20BFD0)))
+                    ), contentAlignment = Alignment.Center) {
+                        if (connecting) CircularProgressIndicator(Modifier.size(27.dp), color = Color.White, strokeWidth = 2.5.dp)
+                        else Icon(Icons.Default.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(31.dp))
                     }
-                    Icon(Icons.Default.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(43.dp))
                 }
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                when (connectionStatus) {
-                    "connected" -> tx(english, "Yeki VPN فعال است", "Yeki VPN is active")
-                    "connecting" -> tx(english, "در حال ساخت تونل امن...", "Building your secure tunnel...")
-                    else -> tx(english, "یک لمس تا آزادی", "One tap. Your private world.")
-                },
-                color = TextMain, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (connected) tx(english, "برای پایان اتصال دکمه را لمس کن", "Tap below to disconnect")
-                else if (connecting) tx(english, "چند لحظه صبر کن", "Please wait a moment")
-                else tx(english, "اتصال سریع، امن و بدون پیچیدگی", "Fast, private and effortless"),
-                color = TextMuted, fontSize = 10.sp
-            )
-            Spacer(Modifier.height(15.dp))
-            Button(
-                onClick = onConnect, enabled = !connecting,
-                modifier = Modifier.fillMaxWidth().height(49.dp),
-                shape = RoundedCornerShape(17.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (connected) Color(0xFFD95C50) else Violet, contentColor = Color.White),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp)
-            ) {
-                if (connecting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                else Icon(Icons.Default.PowerSettingsNew, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(9.dp))
-                Text(if (connected) tx(english, "قطع اتصال", "Disconnect") else if (connecting) tx(english, "در حال اتصال...", "Connecting...") else tx(english, "اتصال به Yeki VPN", "Connect to Yeki VPN"), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            Spacer(Modifier.height(18.dp))
+            HorizontalDivider(color = Color(0xFF293750))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(tx(english, "رمزنگاری‌شده", "ENCRYPTED"), color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                Text(tx(english, "موتور Xray", "XRAY ENGINE"), color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                Text(tx(english, "Yeki Secure", "YEKI SECURE"), color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
-
 @Composable
 private fun ServersScreen(
     english: Boolean, selected: String, servers: List<ServerEntry>, refreshing: Boolean,
-    lastSync: String?, vpnStatus: String, onRefresh: () -> Unit, onSelect: (String) -> Unit
+    lastSync: String?, vpnStatus: String, favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit, onRefresh: () -> Unit, onSelect: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var onlineOnly by remember { mutableStateOf(false) }
-    val visibleServers = remember(servers, query, onlineOnly) {
-        servers.filter { (!onlineOnly || it.online == true) && (query.isBlank() || it.name.contains(query, true) || it.host.contains(query, true) || it.protocol.contains(query, true)) }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    val visibleServers = remember(servers, query, onlineOnly, favoritesOnly, favorites) {
+        servers.filter { (!onlineOnly || it.online == true) && (!favoritesOnly || it.tag in favorites) && (query.isBlank() || it.name.contains(query, true) || it.host.contains(query, true) || it.protocol.contains(query, true)) }
             .sortedWith(compareBy<ServerEntry> { if (it.online == true) 0 else if (it.online == null) 1 else 2 }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -628,7 +632,10 @@ private fun ServersScreen(
                 placeholder = { Text(tx(english, "جست‌وجوی کشور، سرور یا پروتکل", "Search location, server or protocol"), color = TextMuted, fontSize = 11.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = VioletBright) }, shape = RoundedCornerShape(15.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, unfocusedBorderColor = StrokeDark, focusedTextColor = TextMain, unfocusedTextColor = TextMain))
-            FilterChip(selected = onlineOnly, onClick = { onlineOnly = !onlineOnly }, label = { Text(tx(english, "فقط سرورهای آنلاین", "Online servers only")) }, leadingIcon = { Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp)) })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = onlineOnly, onClick = { onlineOnly = !onlineOnly }, label = { Text(tx(english, "پینگ موفق", "Ping OK")) }, leadingIcon = { Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp)) })
+                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly }, label = { Text(tx(english, "علاقه‌مندی‌ها", "Favorites")) }, leadingIcon = { Icon(Icons.Default.Star, null, modifier = Modifier.size(16.dp)) })
+            }
         }
         if (servers.isEmpty()) item {
             Surface(color = Panel, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark)) {
@@ -642,8 +649,8 @@ private fun ServersScreen(
         if (servers.isNotEmpty() && visibleServers.isEmpty()) item { Text(tx(english, "نتیجه‌ای پیدا نشد.", "No matching servers found."), color = TextMuted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().padding(18.dp), textAlign = TextAlign.Center) }
         items(visibleServers.size) { i ->
             val server = visibleServers[i]
-            val latency = server.latencyMs?.let { "${it} ms" } ?: if (server.online == false) tx(english, "آفلاین / ناموفق", "Offline / failed") else tx(english, "تست نشده", "Not tested")
-            Surface(onClick = { onSelect(server.tag) }, color = if (selected == server.tag) Color(0xFFFFEFE3) else Panel,
+            val latency = server.latencyMs?.let { "${it} ms" } ?: if (server.online == false) tx(english, "بدون پاسخ", "No response") else tx(english, "پینگ نامشخص", "Ping unknown")
+            Surface(onClick = { onSelect(server.tag) }, color = if (selected == server.tag) Color(0xFF1D2940) else Panel,
                 shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == server.tag) Violet else StrokeDark)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Dns, null, tint = VioletBright, modifier = Modifier.size(22.dp))
@@ -652,8 +659,12 @@ private fun ServersScreen(
                         Text(server.name, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${server.protocol}  •  ${server.host}:${server.port}", color = TextMuted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton(onClick = { onToggleFavorite(server.tag) }) {
+                        Icon(if (server.tag in favorites) Icons.Default.Star else Icons.Default.StarBorder, null,
+                            tint = if (server.tag in favorites) Color(0xFFFFC857) else TextMuted)
+                    }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(latency, color = if (server.online == true) Green else if (server.online == false) Color(0xFFD94F4F) else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(latency, color = if (server.online == true) Green else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         if (selected == server.tag) Icon(Icons.Default.CheckCircle, null, tint = VioletBright, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -664,7 +675,7 @@ private fun ServersScreen(
 
 @Composable
 private fun ServerPlaceholder(english: Boolean, emoji: String, title: String, sub: String, chosen: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (chosen) Color(0xFFFFEFE3) else Panel, shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Violet else StrokeDark)) {
+    Surface(onClick = onClick, color = if (chosen) Color(0xFF1D2940) else Panel, shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Violet else StrokeDark)) {
         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(emoji, fontSize = 25.sp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(sub, color = TextMuted, fontSize = 10.sp) }
             if (chosen) Icon(Icons.Default.CheckCircle, null, tint = VioletBright) else Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
@@ -678,12 +689,12 @@ private fun SubscriptionScreen(english: Boolean, key: String, activation: Activa
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item { PageTitle(tx(english, "حساب کاربری", "YOUR ACCOUNT"), tx(english, "اشتراک Yeki VPN", "Yeki VPN subscription"), tx(english, "کلید فعال‌سازی را از ربات تلگرام دریافت کن.", "Get your activation key from the Telegram bot.")) }
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFEFE3), Color(0xFFFFF0E5), Color(0xFFFFE9D7)))).border(1.dp, Color(0xFFF1D4C0), RoundedCornerShape(23.dp)).padding(19.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF1D2940), Color(0xFF17243A), Color(0xFF202D47)))).border(1.dp, Color(0xFF344563), RoundedCornerShape(23.dp)).padding(19.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.WorkspacePremium, null, tint = VioletBright); Spacer(Modifier.width(8.dp)); Text(tx(english, "وضعیت اشتراک", "SUBSCRIPTION STATUS"), color = VioletBright, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp) }
                     Spacer(Modifier.height(17.dp)); Text(if (activation != null) tx(english, "اشتراک فعال است", "SUBSCRIPTION ACTIVE") else tx(english, "هنوز فعال نشده", "NOT ACTIVATED"), color = if (activation != null) Green else TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(5.dp)); Text(if (activation != null) activation.serviceName else tx(english, "پس از تأیید کلید، جزئیات پلن و اعتبار اینجا نمایش داده می‌شود.", "After key verification, your plan and remaining validity will appear here."), color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
-                    Spacer(Modifier.height(18.dp)); HorizontalDivider(color = Color(0xFFF1D4C0)); Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(18.dp)); HorizontalDivider(color = Color(0xFF344563)); Spacer(Modifier.height(13.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { StatLabel(tx(english, "حجم کل", "TOTAL DATA"), if (activation != null) "${activation.trafficGb} GB" else "—"); StatLabel(tx(english, "وضعیت", "STATUS"), if (activation != null) tx(english, "فعال", "Active") else "—"); StatLabel(tx(english, "سرورها", "SERVERS"), tx(english, "همگام", "Synced")) }
                 }
             }
@@ -726,13 +737,13 @@ private fun SettingsScreen(english: Boolean, onLanguage: () -> Unit) {
             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/AJIBMASTM")))
         }) }
         item { SettingRow(Icons.Default.HelpOutline, tx(english, "راهنمای اتصال", "Connection guide"), tx(english, "مراحل فعال‌سازی و اتصال", "Activation and connection steps"), { showGuide = true }) }
-        item { SettingRow(Icons.Default.Info, tx(english, "درباره Yeki VPN", "About Yeki VPN"), "Version 0.6.0", { showAbout = true }) }
+        item { SettingRow(Icons.Default.Info, tx(english, "درباره Yeki VPN", "About Yeki VPN"), "Version 0.7.0", { showAbout = true }) }
         item { Text("YEKI VPN  •  YOUR PRIVATE WORLD", color = TextMuted, fontSize = 9.sp, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) }
     }
     if (showGuide) AlertDialog(onDismissRequest = { showGuide = false }, title = { Text(tx(english, "راهنمای استفاده", "Quick guide"), color = TextMain) },
         text = { Text(tx(english, "۱. کلید را از ربات تلگرام دریافت کن و در بخش اشتراک وارد کن.\n۲. گزینه بررسی و فعال‌سازی را بزن.\n۳. از بخش سرورها، Smart Connect یا یک سرور آنلاین را انتخاب کن.\n۴. به خانه برگرد و اتصال را بزن.\n۵. برای دریافت تغییرات پنل، فهرست سرورها را به‌روزرسانی کن.", "1. Get your key from the Telegram bot and enter it under Subscription.\n2. Verify and activate it.\n3. Choose Smart Connect or an online server.\n4. Return Home and tap Connect.\n5. Refresh the server list to fetch panel changes."), color = TextMuted) }, confirmButton = { TextButton(onClick = { showGuide = false }) { Text(tx(english, "متوجه شدم", "Got it"), color = VioletBright) } })
     if (showAbout) AlertDialog(onDismissRequest = { showAbout = false }, title = { Text("YEKI VPN", color = TextMain) },
-        text = { Text(tx(english, "اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام.\nنسخه 0.6.0", "Private connectivity powered by Xray, with subscription management through the Telegram bot.\nVersion 0.6.0"), color = TextMuted) }, confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK", color = VioletBright) } })
+        text = { Text(tx(english, "اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام.\nنسخه 0.7.0", "Private connectivity powered by Xray, with subscription management through the Telegram bot.\nVersion 0.6.0"), color = TextMuted) }, confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK", color = VioletBright) } })
 }
 
 @Composable
