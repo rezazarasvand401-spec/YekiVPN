@@ -400,17 +400,17 @@ private fun YekiApp() {
     }
     val rtl = !english
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        MaterialTheme(colorScheme = if (activeTheme == "light") lightColorScheme(
-            background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color.White,
-            onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
-        ) else darkColorScheme(
+        MaterialTheme(colorScheme = darkColorScheme(
             background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color(0xFF061018),
             onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
         )) {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily.SansSerif)) {
             Box(Modifier.fillMaxSize().background(Color(0xFF08090D))) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english, onLanguage = { english = !english })
+                    AetherTopHeader(english, onLanguage = {
+                        english = !english
+                        prefs.edit().putBoolean("app_language_english", english).apply()
+                    })
                     AnimatedContent(targetState = tab, modifier = Modifier.weight(1f), label = "main-tab") { target ->
                         when (target) {
                             Tab.HOME -> AetherHomeScreen(
@@ -1002,14 +1002,14 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 private var activeTheme by mutableStateOf("yeki")
-private val RBg get() = when (activeTheme) { "light" -> Color(0xFFF1F5F8); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
-private val RInk get() = if (activeTheme == "light") Color(0xFF17212B) else Color(0xFFF3F7FA)
-private val RMuted get() = if (activeTheme == "light") Color(0xFF647381) else Color(0xFF81909E)
-private val RBlue get() = when (activeTheme) { "light" -> Color(0xFF087FA6); "midnight" -> Color(0xFFB69CFF); else -> Color(0xFF54D6FF) }
-private val RLine get() = if (activeTheme == "light") Color(0xFFD4DEE6) else Color(0xFF1B2B38)
-private val RGreen get() = if (activeTheme == "light") Color(0xFF27804B) else Color(0xFFB7F36B)
-private val RPanel get() = if (activeTheme == "light") Color.White else if (activeTheme == "midnight") Color(0xFF121226) else Color(0xFF0D1620)
-private val RPanel2 get() = if (activeTheme == "light") Color(0xFFE6EDF2) else if (activeTheme == "midnight") Color(0xFF1B1B35) else Color(0xFF111F2B)
+private val RBg get() = when (activeTheme) { "light" -> Color(0xFF101C20); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
+private val RInk get() = Color(0xFFF3F7FA)
+private val RMuted get() = if (activeTheme == "light") Color(0xFF9BB0B7) else Color(0xFF81909E)
+private val RBlue get() = when (activeTheme) { "light" -> Color(0xFF67E0B8); "midnight" -> Color(0xFFB69CFF); else -> Color(0xFF54D6FF) }
+private val RLine get() = if (activeTheme == "light") Color(0xFF29464A) else Color(0xFF1B2B38)
+private val RGreen get() = if (activeTheme == "light") Color(0xFF75E6A6) else Color(0xFFB7F36B)
+private val RPanel get() = if (activeTheme == "light") Color(0xFF17282D) else if (activeTheme == "midnight") Color(0xFF121226) else Color(0xFF0D1620)
+private val RPanel2 get() = if (activeTheme == "light") Color(0xFF20383B) else if (activeTheme == "midnight") Color(0xFF1B1B35) else Color(0xFF111F2B)
 private val RAmber get() = Color(0xFFFFC66D)
 
 @Composable
@@ -1417,7 +1417,7 @@ private fun RedesignedSettingsScreen(english: Boolean, selectedTheme: String, on
                 RSettingRow(Icons.Default.Language, tx(english, "Language", "زبان برنامه"), if (english) "English" else "فارسی", onLanguage)
                 Text(tx(english, "Appearance", "قالب ظاهری"), color = RInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("yeki" to tx(english, "Yeki", "یکـی"), "midnight" to tx(english, "Midnight", "نیمه‌شب"), "light" to tx(english, "Light", "روشن")).forEach { (id, label) ->
+                    listOf("yeki" to tx(english, "Yeki", "یکـی"), "midnight" to tx(english, "Midnight", "نیمه‌شب"), "light" to tx(english, "Forest", "جنگلی")).forEach { (id, label) ->
                         FilterChip(selected = selectedTheme == id, onClick = { onTheme(id) }, label = { Text(label, fontSize = 10.sp) })
                     }
                 }
