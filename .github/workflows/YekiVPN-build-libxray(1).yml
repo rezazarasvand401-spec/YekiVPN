@@ -1,0 +1,76 @@
+name: Build libXray Android AAR
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-libxray.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libxray-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout libXray source
+        uses: actions/checkout@v7
+        with:
+          repository: XTLS/libXray
+          ref: v26.11.9
+          path: libXray
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          check-latest: true
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r30
+          add-to-path: true
+
+      - name: Build Android AAR
+        working-directory: libXray
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          python3 build/main.py android
+          test -s libXray.aar
+          test -s libXray-sources.jar
+          mkdir -p ../dist/libxray-android
+          cp libXray.aar ../dist/libxray-android/
+          cp libXray-sources.jar ../dist/libxray-android/
+
+      - name: Inspect generated AAR
+        run: |
+          set -euo pipefail
+          unzip -l dist/libxray-android/libXray.aar | tee dist/libxray-android/aar-contents.txt
+          grep -q "classes.jar" dist/libxray-android/aar-contents.txt
+
+      - name: Upload libXray artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: libxray-android-v26.11.9
+          path: dist/libxray-android/
+          if-no-files-found: error
+          retention-days: 14
