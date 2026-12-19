@@ -1753,7 +1753,9 @@ private fun YekiStartupScreen(english:Boolean) {
         delay(1450); phase = 4
     }
     val steps = if (english) listOf("WAKING UP THE CORE", "ESTABLISHING SECURE IDENTITY", "SCANNING GLOBAL ROUTES", "SYNCHRONIZING NETWORK", "SYSTEM READY") else listOf("بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی", "هماهنگ‌سازی شبکه", "آماده‌سازی نهایی سیستم")
-    val progress = ((phase + scan * .72f) / 5f).coerceIn(.08f, .96f)
+    val progressTarget = if (phase >= 5) 1f else ((phase + scan * .72f) / 5f).coerceIn(.08f, .96f)
+     val progress by androidx.compose.animation.core.animateFloatAsState(targetValue = progressTarget, animationSpec = tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "boot-progress-fill")
+     val progressGlow by motion.animateFloat(.35f, .95f, infiniteRepeatable(tween(720), RepeatMode.Reverse), label = "boot-progress-glow")
     Box(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF07182A), Color(0xFF0A1020), Color(0xFF02050D))))
@@ -1842,17 +1844,33 @@ private fun YekiStartupScreen(english:Boolean) {
             Spacer(Modifier.height(9.dp))
             Text(if (english) "INITIALIZING SECURE CORE" else "در حال راه‌اندازی هسته امن", color = AetherPaper, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .4.sp)
             Spacer(Modifier.height(7.dp))
-            Text(steps[phase], color = AetherAcid.copy(alpha = .75f + shimmer*.25f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(steps[phase.coerceIn(0, 4)], color = AetherAcid.copy(alpha = .75f + shimmer*.25f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(17.dp))
-            Box(Modifier.fillMaxWidth(.82f).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = .09f))) {
-                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF4779FF), Color(0xFF68DFFF), Color(0xFFB7F36B)))))
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(.82f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (english) "BOOT SEQUENCE" else "مراحل راه‌اندازی", color = AetherMuted, fontSize = 8.sp, letterSpacing = 1.1.sp)
-                Text("%02d".format((progress * 100).toInt()) + "%", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black)
-            }
+            Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                 Text(if (english) "SYSTEM INITIALIZATION" else "آماده‌سازی سامانه", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
+                 Text(if (phase >= 5) "100%" else "%02d".format((progress * 100).toInt()) + "%", color = AetherAcid, fontSize = 12.sp, fontWeight = FontWeight.Black)
+             }
+             Spacer(Modifier.height(9.dp))
+             Box(Modifier.fillMaxWidth(.88f).height(12.dp).clip(CircleShape).background(Color(0xFF132638)).border(1.dp, Color(0xFF6BDFFF).copy(alpha=.20f), CircleShape)) {
+                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
+                     .background(Brush.horizontalGradient(listOf(Color(0xFF315DFF), Color(0xFF48CFFF), Color(0xFF8CFFD6), Color(0xFFB7F36B)))))
+                 if (phase < 5) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer { alpha = progressGlow }.clip(CircleShape)
+                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha=.68f), Color.Transparent))))
+             }
+             Spacer(Modifier.height(10.dp))
+             Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                 repeat(5) { index ->
+                     val complete = phase > index
+                     val active = phase == index
+                     Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
+                         .background(if (complete) AetherAcid else if (active) AetherBlue else Color.White.copy(alpha=.13f)))
+                 }
+             }
+             Spacer(Modifier.height(6.dp))
+             Row(Modifier.fillMaxWidth(.88f), horizontalArrangement = Arrangement.SpaceBetween) {
+                 Text(if (english) "SECURE BOOT" else "راه‌اندازی امن", color = AetherMuted, fontSize = 7.sp, letterSpacing = .8.sp)
+                 Text(if (phase >= 5) (if (english) "READY" else "آماده") else (if (english) "VERIFYING…" else "در حال بررسی…"), color = if (phase >= 5) AetherAcid else AetherMuted, fontSize = 7.sp, fontWeight = FontWeight.Black)
+             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                 repeat(5) { index ->
