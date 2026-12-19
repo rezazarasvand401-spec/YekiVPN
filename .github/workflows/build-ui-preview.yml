@@ -1,4 +1,4 @@
-name: Build YekiVPN premium UI preview
+name: Build YekiVPN premium UI preview (branch)
 
 on:
   push:
