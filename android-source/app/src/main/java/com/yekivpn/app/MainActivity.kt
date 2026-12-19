@@ -21,6 +21,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -328,6 +333,7 @@ private fun YekiApp() {
     var refreshingServers by remember { mutableStateOf(false) }
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
     var message by remember { mutableStateOf<String?>(null) }
+    var startupReady by remember { mutableStateOf(false) }
     var appUpdateAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
@@ -360,6 +366,12 @@ private fun YekiApp() {
             }
         } catch (_: Exception) { /* Update checks must never interrupt VPN startup. */ }
     }
+    LaunchedEffect(activation?.id) {
+        if (activation == null && !startupReady) {
+            delay(650)
+            startupReady = true
+        }
+    }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
     LaunchedEffect(activation?.id, activation?.subscriptionUrl) {
@@ -379,6 +391,7 @@ private fun YekiApp() {
                 // Show the refreshed server list immediately; latency results stream in batch by batch.
                 servers = initial
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
+                if (!startupReady) startupReady = true
                 val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
                     pingServerCatalog(initial) { progress ->
                         servers = progress
@@ -392,6 +405,7 @@ private fun YekiApp() {
                 prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
             } catch (e: Exception) {
                 if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                if (!startupReady) startupReady = true
             } finally { refreshingServers = false }
             delay(15 * 60 * 1000L)
         }
@@ -410,12 +424,17 @@ private fun YekiApp() {
         )) {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
+                if (!startupReady) {
+                    YekiStartupScreen(english)
+                } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english, onLanguage = {
-                        english = !english
-                        prefs.edit().putBoolean("app_language_english", english).apply()
-                    })
-                    AnimatedContent(targetState = tab, modifier = Modifier.weight(1f), label = "main-tab") { target ->
+                    AetherTopHeader(english)
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.weight(1f),
+                        transitionSpec = { (fadeIn(tween(260)) + slideInHorizontally(tween(300)) { it / 14 }) togetherWith (fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { -it / 18 }) },
+                        label = "main-tab"
+                    ) { target ->
                         when (target) {
                             Tab.HOME -> AetherHomeScreen(
                                 english,
@@ -593,6 +612,7 @@ private fun YekiApp() {
                         }
                     }
                     AetherBottomNavigation(tab, english) { tab = it }
+                }
                 }
                 message?.let { msg ->
                     Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 78.dp).fillMaxWidth(), color = Color(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
@@ -1794,30 +1814,121 @@ private val AetherAcid get() = if (activeTheme == "light") RBlue else if (active
 private val AetherLine get() = if (activeTheme == "light") RLine else Color(0xFF292D34)
 private val AetherOrange = Color(0xFFFF794F)
 
+
 @Composable
-private fun AetherTopHeader(english: Boolean, onLanguage: () -> Unit) {
+private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) {
+    Canvas(modifier) {
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * .20f, size.height * .18f)
+            lineTo(size.width * .50f, size.height * .48f)
+            lineTo(size.width * .80f, size.height * .18f)
+            moveTo(size.width * .50f, size.height * .48f)
+            lineTo(size.width * .50f, size.height * .84f)
+        }
+        drawPath(p, tint, style = Stroke(width = size.minDimension * .14f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(tint, size.minDimension * .055f, Offset(size.width * .20f, size.height * .18f))
+        drawCircle(tint, size.minDimension * .055f, Offset(size.width * .80f, size.height * .18f))
+    }
+}
+
+@Composable
+private fun YekiStartupScreen(english: Boolean) {
+    val motion = rememberInfiniteTransition(label = "startup-globe")
+    val rotation by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(18000), RepeatMode.Restart), label = "globe-rotation")
+    val pulse by motion.animateFloat(.96f, 1.035f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "globe-pulse")
+    val sweep by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Restart), label = "loading-sweep")
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070B12), Color(0xFF101D28), Color(0xFF070B12))))
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFFD9FF58), Color(0xFF69DDBD)))),
+                contentAlignment = Alignment.Center) { YekiGlyph(Modifier.size(30.dp), Color(0xFF08110D)) }
+            Column {
+                Text("YEKI VPN", color = Color(0xFFF1F0E9), fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                Text(if (english) "PRIVATE NETWORK" else "شبکهٔ خصوصی", color = Color(0xFF8997A4), fontSize = 8.sp, letterSpacing = 1.6.sp)
+            }
+        }
+        Spacer(Modifier.height(30.dp))
+        Canvas(Modifier.fillMaxWidth().height(270.dp)) {
+            val r = size.minDimension * .39f * pulse
+            val c = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(Color(0xFF69DDBD).copy(alpha = .055f), r * 1.42f, c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF245A68), Color(0xFF102C3A), Color(0xFF07131E)), c, r), r, c)
+            drawCircle(Color(0xFF6BD7D0).copy(alpha = .42f), r, c, style = Stroke(1.2.dp.toPx()))
+            val globeClip = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c.x-r,c.y-r,c.x+r,c.y+r)) }
+            drawContext.canvas.save()
+            drawContext.canvas.clipPath(globeClip)
+            rotate(rotation, c) {
+                for (i in -2..2) {
+                    val y = c.y + i * r * .34f
+                    drawArc(Color(0xFF8BE2D8).copy(alpha = .23f), 0f, 360f, false,
+                        androidx.compose.ui.geometry.Offset(c.x-r, y-r*.22f), androidx.compose.ui.geometry.Size(r*2,r*.44f),
+                        style = Stroke(1.dp.toPx()))
+                }
+                for (i in -2..2) {
+                    val w = r * (1f - kotlin.math.abs(i) * .19f)
+                    drawOval(Color(0xFF8BE2D8).copy(alpha = .25f),
+                        androidx.compose.ui.geometry.Offset(c.x-w, c.y-r), androidx.compose.ui.geometry.Size(w*2,r*2),
+                        style = Stroke(1.dp.toPx()))
+                }
+                val land = Color(0xFF91D8A7).copy(alpha = .76f)
+                val americas = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(c.x-r*.78f,c.y-r*.42f); cubicTo(c.x-r*.52f,c.y-r*.72f,c.x-r*.27f,c.y-r*.48f,c.x-r*.34f,c.y-r*.18f)
+                    cubicTo(c.x-r*.44f,c.y+r*.02f,c.x-r*.27f,c.y+r*.22f,c.x-r*.42f,c.y+r*.48f)
+                    cubicTo(c.x-r*.61f,c.y+r*.34f,c.x-r*.64f,c.y-r*.04f,c.x-r*.78f,c.y-r*.42f); close()
+                }
+                val eurasia = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(c.x-r*.10f,c.y-r*.50f); cubicTo(c.x+r*.15f,c.y-r*.70f,c.x+r*.66f,c.y-r*.49f,c.x+r*.78f,c.y-r*.20f)
+                    cubicTo(c.x+r*.62f,c.y+r*.02f,c.x+r*.39f,c.y-r*.01f,c.x+r*.24f,c.y+r*.18f)
+                    cubicTo(c.x+r*.02f,c.y+r*.14f,c.x-r*.06f,c.y-r*.12f,c.x-r*.10f,c.y-r*.50f); close()
+                }
+                val africa = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(c.x+r*.05f,c.y+r*.04f); cubicTo(c.x+r*.34f,c.y-r*.01f,c.x+r*.43f,c.y+r*.30f,c.x+r*.24f,c.y+r*.64f)
+                    cubicTo(c.x+r*.09f,c.y+r*.52f,c.x-r*.03f,c.y+r*.26f,c.x+r*.05f,c.y+r*.04f); close()
+                }
+                drawPath(americas, land); drawPath(eurasia, land); drawPath(africa, land)
+                drawLine(Color.White.copy(alpha = .20f), Offset(c.x-r*1.1f,c.y), Offset(c.x+r*1.1f,c.y), 1.dp.toPx())
+            }
+            drawContext.canvas.restore()
+            drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFD9FF58), Color.Transparent)), rotation*.6f, 92f, false,
+                androidx.compose.ui.geometry.Offset(c.x-r*1.14f,c.y-r*1.14f), androidx.compose.ui.geometry.Size(r*2.28f,r*2.28f),
+                style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(Color(0xFFD9FF58), 2.5.dp.toPx(), Offset(c.x + r*1.12f*kotlin.math.cos(rotation*Math.PI.toFloat()/180f), c.y + r*1.12f*kotlin.math.sin(rotation*Math.PI.toFloat()/180f)))
+        }
+        Spacer(Modifier.height(22.dp))
+        Text(if (english) "Preparing your secure connection" else "در حال آماده‌سازی اتصال امن", color = Color(0xFFF1F0E9), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(if (english) "Restoring settings · Checking your subscription · Loading servers" else "بازیابی تنظیمات · بررسی اشتراک · دریافت فهرست سرورها",
+            color = Color(0xFF8997A4), fontSize = 9.sp, textAlign = TextAlign.Center, lineHeight = 16.sp)
+        Spacer(Modifier.height(18.dp))
+        Box(Modifier.fillMaxWidth(.72f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = .10f))) {
+            Box(Modifier.fillMaxWidth(.35f + .35f*sweep).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFF69DDBD), Color(0xFFD9FF58)))))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(if (english) "YEKI  •  PRIVATE BY DESIGN" else "یکی • حریم خصوصی در طراحی", color = Color(0xFF667582), fontSize = 8.sp, letterSpacing = 1.5.sp)
+    }
+}
+
+@Composable
+private fun AetherTopHeader(english: Boolean) {
     Row(
         Modifier.fillMaxWidth().background(AetherVoid).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 4.dp, bottomEnd = 12.dp, bottomStart = 4.dp))
-                .background(AetherAcid), contentAlignment = Alignment.Center
-        ) {
-            Text("Y", color = AetherVoid, fontSize = 21.sp, fontWeight = FontWeight.Black)
-        }
+            Modifier.size(38.dp).shadow(10.dp, RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(13.dp))
+                .background(Brush.linearGradient(listOf(AetherAcid, AetherAcid.copy(alpha = .72f), AetherSurface)))
+                .border(1.dp, Color.White.copy(alpha = .24f), RoundedCornerShape(13.dp)),
+            contentAlignment = Alignment.Center
+        ) { YekiGlyph(Modifier.size(27.dp), AetherVoid) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text("YEKI", color = AetherPaper, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
             Text("PRIVATE NETWORK SYSTEM", color = AetherMuted, fontSize = 7.sp, letterSpacing = 1.6.sp)
-        }
-        Surface(
-            onClick = onLanguage,
-            color = AetherSurface,
-            shape = RoundedCornerShape(50),
-            border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
-        ) {
-            Text(if (english) "FA  /  EN" else "EN  /  FA", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = AetherPaper, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1892,7 +2003,7 @@ private fun AetherHomeScreen(
                     Text(txEnFirst(english, "01  /  SECURE ACCESS", "۰۱  /  دسترسی امن"), color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.1.sp)
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        txEnFirst(english, "MOVE FREELY\nWITHOUT LIMITS", "آزادانه\nبدون مرز"),
+                        txEnFirst(english, "SECURE CONNECTION\nWHEREVER YOU ARE", "اتصال امن،\nهر جا که باشی"),
                         color = AetherPaper, fontSize = 36.sp, lineHeight = 42.sp,
                         fontWeight = FontWeight.Black, letterSpacing = (-1.6).sp
                     )
