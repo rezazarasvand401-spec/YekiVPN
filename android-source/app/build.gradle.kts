@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-android {
+// Preview package is isolated from the installed production app.\nandroid {
     namespace = "com.yekivpn.app"
     compileSdk = 37
 
