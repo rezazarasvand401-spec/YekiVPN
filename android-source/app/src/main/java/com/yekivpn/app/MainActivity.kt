@@ -1,4 +1,4 @@
-// YekiVPN 0.9.2 — animated motion-studio UI.
+// YekiVPN 1.0.0 — Cosmic Orbit visual system and animated connection core.
 // Preview-only branch; production applicationId and signing remain untouched.
 package com.yekivpn.app
 
