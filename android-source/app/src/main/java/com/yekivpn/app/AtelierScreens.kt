@@ -88,7 +88,7 @@ private fun AtelierRule(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun AtelierHeader(english: Boolean) {
+internal fun LegacyAtelierHeader(english: Boolean) {
     Row(
         Modifier.fillMaxWidth().background(AtelierPaper).padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -191,7 +191,7 @@ private fun AtelierPowerDial(
 }
 
 @Composable
-internal fun AtelierHomeScreen(
+internal fun LegacyAtelierHomeScreen(
     english: Boolean,
     server: String?,
     serverCount: Int,
@@ -339,7 +339,7 @@ private fun AtelierStat(value: String, label: String, tint: Color = AtelierOrang
 }
 
 @Composable
-internal fun AtelierServersScreen(
+internal fun LegacyAtelierServersScreen(
     english: Boolean,
     selected: String,
     servers: List<ServerEntry>,
@@ -492,7 +492,7 @@ internal fun AtelierServersScreen(
 }
 
 @Composable
-internal fun AtelierSubscriptionScreen(
+internal fun LegacyAtelierSubscriptionScreen(
     english: Boolean,
     key: String,
     activation: ActivationResult?,
@@ -677,7 +677,7 @@ private fun atelierBytes(value: Long): String {
 }
 
 @Composable
-internal fun AtelierSettingsScreen(
+internal fun LegacyAtelierSettingsScreen(
     english: Boolean,
     selectedTheme: String,
     onLanguage: () -> Unit,
@@ -800,7 +800,7 @@ private fun AtelierSettingRow(icon: androidx.compose.ui.graphics.vector.ImageVec
 }
 
 @Composable
-internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
+internal fun LegacyAtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(AtelierInk).padding(horizontal = 9.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -827,7 +827,7 @@ internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (
 }
 
 @Composable
-internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
+internal fun LegacyAtelierStartupScreen(english: Boolean, ready: Boolean) {
     val motion = rememberInfiniteTransition(label = "atelier-boot")
     val spin by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "boot-spin")
     val pulse by motion.animateFloat(.96f, 1.035f, infiniteRepeatable(tween(1700), RepeatMode.Reverse), label = "boot-pulse")
