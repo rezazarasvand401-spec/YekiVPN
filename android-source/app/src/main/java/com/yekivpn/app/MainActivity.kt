@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
+internal enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
 
 @Composable
 private fun YekiApp() {
@@ -474,7 +474,7 @@ private fun YekiApp() {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (activation == null) {
-                    YekiAtelierWelcomeScreen(
+                    FlagshipActivationScreen(
                         english = english,
                         key = key,
                         activating = activating,
@@ -487,10 +487,10 @@ private fun YekiApp() {
                         }
                     )
                 } else if (!startupReady) {
-                    YekiStartupScreen(english, startupReady)
+                    FlagshipStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    YekiAtelierTopHeader(english) {
+                    FlagshipTopHeader(english) {
                         english = !english
                         prefs.edit().putBoolean("app_language_english", english).apply()
                     }
@@ -501,7 +501,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> YekiAtelierHomeScreen(
+                            Tab.HOME -> FlagshipHomeScreen(
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
@@ -676,7 +676,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    YekiAtelierBottomNavigation(tab, english) { tab = it }
+                    FlagshipBottomNavigation(tab, english) { tab = it }
                 }
                 }
                 message?.let { msg ->
