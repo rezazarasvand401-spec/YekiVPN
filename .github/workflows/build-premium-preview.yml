@@ -1,9 +1,9 @@
-name: Build YekiVPN 0.9.8 luxury UI preview
+name: Build YekiVPN Nebula cinematic preview
 
 on:
   push:
     branches:
-      - design/luxury-ui-preview-0.9.8
+      - design/nebula-cinematic-login-preview
     paths:
       - "android-source/**"
       - ".github/workflows/build-premium-preview.yml"
@@ -20,10 +20,10 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout isolated luxury preview branch
+      - name: Checkout isolated Nebula preview branch
         uses: actions/checkout@v4
         with:
-          ref: design/luxury-ui-preview-0.9.8
+          ref: design/nebula-cinematic-login-preview
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
@@ -97,10 +97,10 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload YekiVPN 0.9.8 luxury UI preview
+      - name: Upload YekiVPN Nebula cinematic preview
         uses: actions/upload-artifact@v4
         with:
-          name: YekiVPN-0.9.8-Luxury-UI-Preview
+          name: YekiVPN-Nebula-Cinematic-Preview
           path: android-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
