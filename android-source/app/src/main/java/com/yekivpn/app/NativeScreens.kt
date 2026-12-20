@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -353,7 +354,7 @@ internal fun AtelierSubscriptionScreen(
 
 @Composable
 internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().background(NBg).padding(horizontal = 20.dp, vertical = 17.dp)) {
+    Column(Modifier.fillMaxSize().background(NBg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 17.dp)) {
         NTitle(nLabel(english, "شخصی‌سازی", "PREFERENCES"),
             nLabel(english, "تنظیمات تجربهٔ YekiVPN", "Make YekiVPN feel like yours"))
         Spacer(Modifier.height(19.dp))
@@ -395,7 +396,9 @@ internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLa
                 Text("@AJIBMASTM", color = NMuted, fontSize = 9.sp)
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(18.dp))
+        AppUpdateCard(english)
+        Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Text("YEKI", color = NAccent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
             Spacer(Modifier.width(6.dp))
