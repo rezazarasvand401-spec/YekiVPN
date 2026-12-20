@@ -1994,9 +1994,10 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                 Color(0xA902040B), Color(0x1602040B), Color(0x3002040B), Color(0xA902040B)
             ))))
+            val vignetteRadius = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() * .67f }
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(
                 listOf(Color(0xB8060A15), Color(0x65060A15), Color(0x12060A15), Color.Transparent),
-                radius = size.minDimension * .67f
+                radius = vignetteRadius
             )))
             Canvas(Modifier.fillMaxSize()) {
                 for (i in 0 until 56) {
