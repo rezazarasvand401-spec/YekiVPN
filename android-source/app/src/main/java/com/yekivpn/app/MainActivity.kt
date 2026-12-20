@@ -337,6 +337,7 @@ private fun YekiApp() {
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
     var message by remember { mutableStateOf<String?>(null) }
     var startupReady by remember { mutableStateOf(false) }
+    var showAccessForm by remember { mutableStateOf(false) }
     var appUpdateAvailable by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
@@ -438,9 +439,14 @@ private fun YekiApp() {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (!startupReady) {
                     YekiStartupScreen(english, startupReady)
+                } else if (activation == null && !showAccessForm) {
+                    YekiLoginPortal(english = english, onActivate = {
+                        showAccessForm = true
+                        tab = Tab.SUBSCRIPTION
+                    })
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english)
+                    if (activation != null) AetherTopHeader(english)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -597,6 +603,8 @@ private fun YekiApp() {
                                                 prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
                                                     .putString("selected_subscription_id", activated.id).apply()
                                                 key = ""
+                                                showAccessForm = false
+                                                tab = Tab.HOME
                                             } catch (e: ActivationException) {
                                                 activationError = when (e.httpCode) {
                                                     401 -> tx(english, "کلید نامعتبر است یا غیرفعال شده.", "This key is invalid or inactive.")
@@ -623,7 +631,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    AetherBottomNavigation(tab, english) { tab = it }
+                    if (activation != null) AetherBottomNavigation(tab, english) { tab = it }
                 }
                 }
                 message?.let { msg ->
