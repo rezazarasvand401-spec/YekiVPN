@@ -1,9 +1,9 @@
-name: Build YekiVPN Nebula cinematic preview
+name: Build YekiVPN Flagship editorial preview
 
 on:
   push:
     branches:
-      - design/nebula-cinematic-login-preview
+      - design/flagship-editorial-preview
     paths:
       - "android-source/**"
       - ".github/workflows/build-premium-preview.yml"
@@ -23,7 +23,7 @@ jobs:
       - name: Checkout isolated Nebula preview branch
         uses: actions/checkout@v4
         with:
-          ref: design/nebula-cinematic-login-preview
+          ref: design/flagship-editorial-preview
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
@@ -97,10 +97,10 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload YekiVPN Nebula cinematic preview
+      - name: Upload YekiVPN Flagship editorial preview
         uses: actions/upload-artifact@v4
         with:
-          name: YekiVPN-Nebula-Cinematic-Preview
+          name: YekiVPN-Flagship-Editorial-Preview
           path: android-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
