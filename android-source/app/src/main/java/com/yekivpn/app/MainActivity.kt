@@ -110,7 +110,12 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
     try {
         val code = c.responseCode
         require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
-        if (code !in 200..299) throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code).")
+        if (code !in 200..299) {
+            val serverError = runCatching { c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
+                .getOrNull()?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
+            val suffix = serverError.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+            throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code)$suffix")
+        }
         val bytes = c.inputStream.use { input ->
             val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
             while (true) { val n = input.read(buf); if (n < 0) break; total += n
@@ -492,30 +497,39 @@ private fun YekiApp() {
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
                 val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
-                                            val initial = parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
+                                            subscriptionUsage = payload.usage
+                                            val cached = servers
+                                            val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
                                                 fresh.copy(latencyMs = it.latencyMs, online = it.online)
                                             } ?: fresh }
-                                            // Display the new server list before latency probes finish.
+                                            // Fetching and parsing the subscription is the refresh operation.
+                                            // A failed latency probe must not turn a successful refresh into a failure.
                                             servers = initial
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
                                             val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
+                                            var pingWarning: String? = null
                                             val measured = if (canMeasurePing) {
-                                                pingServerCatalog(initial) { progress ->
-                                                    servers = progress
-                                                    prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                                                try {
+                                                    pingServerCatalog(initial) { progress ->
+                                                        servers = progress
+                                                        prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                                                    }
+                                                } catch (pingError: Exception) {
+                                                    pingWarning = pingError.message
+                                                    initial
                                                 }
                                             } else initial
                                             servers = measured
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                            prefs.edit().putString("last_server_sync_${activation?.id}", lastServerSync).apply()
-                                            message = if (canMeasurePing) {
-                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
-                                            } else {
-                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد. برای پینگ تازه، اتصال VPN را موقتاً قطع کن."
+                                            prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                                            message = when {
+                                                !canMeasurePing -> "فهرست سرورها با موفقیت دریافت شد؛ ${parsed.size} سرور. برای پینگ تازه، VPN را قطع کن."
+                                                pingWarning != null -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد، اما سنجش پینگ انجام نشد."
+                                                else -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
                                             }
-                                        } catch (e: Exception) { message = "به‌روزرسانی ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
+                                        } 
                                         finally { refreshingServers = false }
                                     }
                                 },
