@@ -82,7 +82,7 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 
-private data class ServerEntry(
+internal data class ServerEntry(
     val tag: String,
     val name: String,
     val protocol: String,
@@ -93,7 +93,7 @@ private data class ServerEntry(
     val online: Boolean? = null
 )
 
-private data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
+internal data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
     val used: Long get() = upload + download
     val remaining: Long get() = (total - used).coerceAtLeast(0L)
 }
@@ -215,7 +215,7 @@ private fun decodeServerCache(raw: String?): List<ServerEntry> {
     } catch (_: Exception) { emptyList() }
 }
 
-private data class ActivationResult(
+internal data class ActivationResult(
     val id: String,
     val serviceName: String,
     val trafficGb: String,
@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
+internal enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
 
 @Composable
 private fun YekiApp() {
@@ -435,10 +435,10 @@ private fun YekiApp() {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (!startupReady) {
-                    YekiStartupScreen(english, startupReady)
+                    AtelierStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english)
+                    AtelierHeader(english)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -446,7 +446,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> AetherHomeScreen(
+                            Tab.HOME -> AtelierHomeScreen(
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
@@ -476,7 +476,7 @@ private fun YekiApp() {
                                     }
                                 }
                             )
-                            Tab.SERVERS -> RedesignedServersScreen(
+                            Tab.SERVERS -> AtelierServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
                                 onToggleFavorite = { tag ->
                                     favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
@@ -521,7 +521,7 @@ private fun YekiApp() {
                                 },
                                 onSelect = { selectedServer = it }
                             )
-                            Tab.SUBSCRIPTION -> RedesignedSubscriptionScreen(
+                            Tab.SUBSCRIPTION -> AtelierSubscriptionScreen(
                                 english = english,
                                 key = key,
                                 activation = activation,
@@ -611,7 +611,7 @@ private fun YekiApp() {
                                     }
                                 }
                             )
-                            Tab.SETTINGS -> RedesignedSettingsScreen(english, selectedTheme, onLanguage = {
+                            Tab.SETTINGS -> AtelierSettingsScreen(english, selectedTheme, onLanguage = {
                 english = !english
                 prefs.edit().putBoolean("app_language_english", english).apply()
             }, onTheme = { theme ->
@@ -621,7 +621,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    AetherBottomNavigation(tab, english) { tab = it }
+                    AtelierBottomNavigation(tab, english) { tab = it }
                 }
                 }
                 message?.let { msg ->
