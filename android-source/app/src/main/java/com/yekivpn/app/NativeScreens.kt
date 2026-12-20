@@ -72,7 +72,8 @@ internal fun AtelierHeader(english: Boolean) {
 @Composable
 internal fun AtelierHomeScreen(
     english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
-    onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit
+    onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit,
+    servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}
 ) {
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
@@ -122,6 +123,32 @@ internal fun AtelierHomeScreen(
                     Text(nLabel(english, "برای تغییر، فهرست موقعیت‌ها را باز کن", "Tap to browse available locations"), color = NMuted, fontSize = 9.sp)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = NMuted)
+            }
+        }
+        if (servers.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(nLabel(english, "موقعیت‌های پیشنهادی", "AVAILABLE LOCATIONS"), color = NMuted,
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp,
+                        modifier = Modifier.padding(bottom = 6.dp))
+                    servers.take(4).forEach { item ->
+                        Row(Modifier.fillMaxWidth().background(if (server == item.name) Color(0xFF203D32) else NPanel)
+                            .clickable { onSelectServer(item.tag) }.padding(horizontal = 11.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Public, null, tint = if (server == item.name) NAccent else NBlue, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(item.name, color = NText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.protocol, color = NMuted, fontSize = 8.sp)
+                            }
+                            Text(item.latencyMs?.let { it.toString() + " ms" } ?: "—",
+                                color = if (item.online == true) NAccent else NMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            if (server == item.name) Icon(Icons.Default.Check, null, tint = NAccent, modifier = Modifier.padding(start = 7.dp).size(15.dp))
+                        }
+                        HorizontalDivider(color = NLine.copy(alpha = .55f), thickness = .6.dp)
+                    }
+                }
             }
         }
         item {
