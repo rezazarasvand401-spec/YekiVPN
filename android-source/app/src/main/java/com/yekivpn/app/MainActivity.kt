@@ -159,7 +159,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
         }
     }
     throw IllegalStateException(
-        "ارتباط هنگام دریافت اشتراک قطع شد؛ پس از ۳ تلاش ناموفق بود: ${lastIo?.message ?: "خطای شبکه"}",
+        "ارتباط هنگام دریافت اشتراک قطع شد؛ پس از ۵ تلاش ناموفق بود: ${lastIo?.message ?: "خطای شبکه"}",
         lastIo
     )
 }
