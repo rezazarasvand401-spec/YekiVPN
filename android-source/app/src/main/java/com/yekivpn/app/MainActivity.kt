@@ -1,4 +1,5 @@
-// YekiVPN 0.9.6 — Aether visual system and animated connection core.
+// YekiVPN 0.9.8 — Obsidian / Champagne premium UI preview.
+// Visual-only redesign; VPN runtime, app-key activation and updater remain unchanged.
 // Production build: preserve the approved Energy Core startup, app-key activation and VPN runtime.
 package com.yekivpn.app
 
