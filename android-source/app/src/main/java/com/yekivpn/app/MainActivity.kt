@@ -85,6 +85,7 @@ private val TextMuted = Color(0xFFA3ADA5)
 private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
+private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/mini.txt"
 
 internal data class ServerEntry(
     val tag: String,
@@ -380,7 +381,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
+internal enum class Tab { HOME, FREE, SERVERS, SUBSCRIPTION, SETTINGS }
 
 @Composable
 private fun YekiApp() {
@@ -412,6 +413,12 @@ private fun YekiApp() {
     }
     val activation = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     var servers by remember { mutableStateOf(activation?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()) }
+    var freeServers by remember { mutableStateOf(decodeServerCache(prefs.getString("free_server_catalog", null))) }
+    var selectedFreeServer by remember { mutableStateOf(prefs.getString("selected_free_server", null) ?: "") }
+    var refreshingFreeServers by remember { mutableStateOf(false) }
+    var freeServerError by remember { mutableStateOf<String?>(null) }
+    var pendingStartUrl by remember { mutableStateOf<String?>(null) }
+    var pendingStartTag by remember { mutableStateOf<String?>(null) }
     var refreshingServers by remember { mutableStateOf(false) }
     var serverSyncError by remember { mutableStateOf<String?>(null) }
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
@@ -426,12 +433,15 @@ private fun YekiApp() {
     }
     val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val subscriptionUrl = activation?.subscriptionUrl
+            val subscriptionUrl = pendingStartUrl ?: activation?.subscriptionUrl
+            val outboundTag = pendingStartTag ?: if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
+            pendingStartUrl = null
+            pendingStartTag = null
             if (!subscriptionUrl.isNullOrBlank()) {
                 val serviceIntent = Intent(context, YekiVpnService::class.java)
                     .setAction(YekiVpnService.ACTION_START)
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
-                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer)
+                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, outboundTag)
                 ContextCompat.startForegroundService(context, serviceIntent)
             }
         }
@@ -463,6 +473,31 @@ private fun YekiApp() {
     }
     LaunchedEffect(activation?.id) {
         if (activation == null) completeStartupInitialization()
+    }
+    LaunchedEffect(freeServers) {
+        if (selectedFreeServer.isBlank() && freeServers.isNotEmpty()) {
+            selectedFreeServer = bestServer(freeServers)?.tag ?: freeServers.first().tag
+            prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (freeServers.isEmpty()) {
+            refreshingFreeServers = true
+            try {
+                val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
+                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text).take(40) }
+                freeServers = parsed
+                prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
+                if (selectedFreeServer.isBlank()) selectedFreeServer = bestServer(parsed)?.tag ?: parsed.firstOrNull()?.tag.orEmpty()
+                val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
+                freeServers = measured
+                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
+                if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
+                prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+            finally { refreshingFreeServers = false }
+        }
     }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
@@ -567,6 +602,53 @@ private fun YekiApp() {
                                 },
                                 servers = servers,
                                 onSelectServer = { selectedServer = it }
+                            )
+                            Tab.FREE -> AtelierFreeServersScreen(
+                                english = english,
+                                servers = freeServers,
+                                selected = selectedFreeServer,
+                                refreshing = refreshingFreeServers,
+                                syncError = freeServerError,
+                                onRefresh = {
+                                    if (!refreshingFreeServers) scope.launch {
+                                        refreshingFreeServers = true
+                                        freeServerError = null
+                                        try {
+                                            val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
+                                            val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text).take(40) }
+                                            freeServers = parsed
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
+                                            val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
+                                            freeServers = measured
+                                            if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).apply()
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+                                        finally { refreshingFreeServers = false }
+                                    }
+                                },
+                                onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
+                                onConnect = {
+                                    val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
+                                    if (chosen == null || chosen.online != true) {
+                                        freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
+                                    } else {
+                                        val prepareIntent = VpnService.prepare(context)
+                                        pendingStartUrl = FREE_SERVERS_URL
+                                        pendingStartTag = chosen.tag
+                                        if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
+                                        else {
+                                            val serviceIntent = Intent(context, YekiVpnService::class.java)
+                                                .setAction(YekiVpnService.ACTION_START)
+                                                .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, FREE_SERVERS_URL)
+                                                .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
+                                            ContextCompat.startForegroundService(context, serviceIntent)
+                                            pendingStartUrl = null
+                                            pendingStartTag = null
+                                        }
+                                    }
+                                },
+                                connected = vpnState.status == "connected" || vpnState.status == "connecting"
                             )
                             Tab.SERVERS -> AtelierServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
