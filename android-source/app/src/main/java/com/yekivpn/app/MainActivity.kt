@@ -1985,9 +1985,7 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
                 Color(0xE803050D), Color(0x5203050D), Color(0x9903050D), Color(0xF503050D)
             ))))
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                listOf(Color(0x183D9BCE), Color(0x080D2440), Color.Transparent),
-                center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .48f),
-                radius = size.maxDimension * .68f
+                listOf(Color(0x183D9BCE), Color(0x080D2440), Color.Transparent)
             )))
             // Floating dust adds depth without competing with the flag ribbons.
             Canvas(Modifier.fillMaxSize()) {
