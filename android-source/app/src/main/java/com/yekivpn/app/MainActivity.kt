@@ -1893,36 +1893,38 @@ private fun YekiFlagRibbon(
             .graphicsLayer {
                 translationX = (if (reverse) 1f else -1f) * drift * widthPx
                 rotationZ = tilt
-            }
+            },
+        horizontalArrangement = Arrangement.Start
     ) {
         repeat(2) {
             Row(
                 Modifier.width(width),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 flags.forEachIndexed { index, item ->
-                    val tileShape = RoundedCornerShape(13.dp)
+                    val tileShape = RoundedCornerShape(15.dp)
                     Box(
-                        Modifier.width(62.dp).height(98.dp)
-                            .shadow(12.dp, tileShape)
+                        Modifier.width(78.dp).height(118.dp)
+                            .shadow(10.dp, tileShape)
                             .clip(tileShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF182A3A).copy(alpha = .94f),
-                                        Color(0xFF0A1422).copy(alpha = .96f),
-                                        if (index % 2 == 0) Color(0xFF183B3A) else Color(0xFF252044)
-                                    )
-                                )
-                            )
-                            .border(1.dp, Color(0xFF9CD8E8).copy(alpha = .24f), tileShape),
+                            .background(Brush.linearGradient(listOf(
+                                Color(0xFF17283A).copy(alpha = .96f),
+                                Color(0xFF0A1422).copy(alpha = .98f),
+                                if (index % 2 == 0) Color(0xFF173B3A) else Color(0xFF282044)
+                            )))
+                            .border(1.dp, Color(0xFF9CD8E8).copy(alpha = .30f), tileShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(item.first, fontSize = 31.sp)
-                            Text(item.second, color = Color(0xFFD4E5F4), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                            Box(Modifier.width(22.dp).height(2.dp).clip(CircleShape)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Text(item.first, fontSize = 38.sp)
+                            Text(item.second, color = Color(0xFFD4E5F4), fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold, letterSpacing = .65.sp,
+                                maxLines = 1, overflow = TextOverflow.Clip)
+                            Box(Modifier.width(26.dp).height(2.dp).clip(CircleShape)
                                 .background(if (index % 2 == 0) Color(0xFF64E9D1) else Color(0xFF9B83FF)))
                         }
                     }
@@ -1934,11 +1936,11 @@ private fun YekiFlagRibbon(
 
 @Composable
 private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
-    val motion = rememberInfiniteTransition(label = "yeki-flag-cinema")
-    val driftA by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(26000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-a")
-    val driftB by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(33000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-b")
-    val driftC by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(29000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-c")
-    val glow by motion.animateFloat(.25f, .8f, infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "brand-glow")
+    val motion = rememberInfiniteTransition(label = "yeki-flag-cinema-v2")
+    val driftA by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(36000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-a")
+    val driftB by motion.animateFloat(1f, 0f, infiniteRepeatable(tween(44000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-b")
+    val driftC by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(40000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "flag-ribbon-c")
+    val glow by motion.animateFloat(.30f, .72f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "brand-glow")
     val progressSweep by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(1700), RepeatMode.Restart), label = "progress-sweep")
     var phase by remember { mutableIntStateOf(0) }
     LaunchedEffect(ready) {
@@ -1966,37 +1968,33 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
     val flagsA = listOf("🇩🇪" to "GERMANY", "🇺🇸" to "USA", "🇬🇧" to "UK", "🇫🇷" to "FRANCE", "🇳🇱" to "NETHERLANDS")
     val flagsB = listOf("🇯🇵" to "JAPAN", "🇨🇦" to "CANADA", "🇸🇪" to "SWEDEN", "🇨🇭" to "SWISS", "🇮🇹" to "ITALY")
     val flagsC = listOf("🇹🇷" to "TURKEY", "🇵🇱" to "POLAND", "🇫🇮" to "FINLAND", "🇪🇸" to "SPAIN", "🇦🇺" to "AUSTRALIA")
-    val bg = Color(0xFF03050D)
-    Box(Modifier.fillMaxSize().background(bg)) {
-        // Cinematic moving flag lanes: repeated ribbons create a seamless conveyor.
+    Box(Modifier.fillMaxSize().background(Color(0xFF03050D))) {
         BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
             val ribbonWidth = maxWidth
+            // Three continuous horizontal conveyors, deliberately separated to read as ribbons.
             Column(
-                Modifier.fillMaxWidth().align(Alignment.Center).graphicsLayer { alpha = .78f },
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                Modifier.fillMaxWidth().align(Alignment.Center).graphicsLayer { alpha = .72f },
+                verticalArrangement = Arrangement.spacedBy(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                YekiFlagRibbon(flagsA, driftA, false, -13f, ribbonWidth)
-                YekiFlagRibbon(flagsB, driftB, true, 11f, ribbonWidth)
-                YekiFlagRibbon(flagsC, driftC, false, -9f, ribbonWidth)
+                YekiFlagRibbon(flagsA, driftA, false, -7f, ribbonWidth)
+                YekiFlagRibbon(flagsB, driftB, true, 6f, ribbonWidth)
+                YekiFlagRibbon(flagsC, driftC, false, -5f, ribbonWidth)
             }
-            // Deep cinematic vignette keeps the central identity dominant.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                Color(0xE803050D), Color(0x5203050D), Color(0x9903050D), Color(0xF503050D)
+                Color(0xF503050D), Color(0x3503050D), Color(0x5003050D), Color(0xF503050D)
             ))))
             Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                listOf(Color(0x183D9BCE), Color(0x080D2440), Color.Transparent)
+                listOf(Color(0x203D9BCE), Color(0x080D2440), Color.Transparent)
             )))
-            // Floating dust adds depth without competing with the flag ribbons.
             Canvas(Modifier.fillMaxSize()) {
-                for (i in 0 until 54) {
+                for (i in 0 until 48) {
                     val x = ((i * 79f) % size.width)
                     val y = ((i * 137f) % size.height)
-                    val radius = if (i % 7 == 0) 1.8.dp.toPx() else .8.dp.toPx()
+                    val radius = if (i % 7 == 0) 1.6.dp.toPx() else .7.dp.toPx()
                     drawCircle(
-                        if (i % 3 == 0) Color(0xFFB7F36B).copy(alpha = .24f) else Color(0xFF6BDFFF).copy(alpha = .22f),
-                        radius,
-                        androidx.compose.ui.geometry.Offset(x, y)
+                        if (i % 3 == 0) Color(0xFFB7F36B).copy(alpha = .20f) else Color(0xFF6BDFFF).copy(alpha = .20f),
+                        radius, Offset(x, y)
                     )
                 }
             }
@@ -2005,34 +2003,35 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("YEKI VPN", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
-                        Text(if (english) "PRIVATE NETWORK SYSTEM" else "شبکه خصوصی هوشمند", color = Color(0xFFA8C5E7), fontSize = 9.sp, letterSpacing = 1.15.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
                     Box(
-                        Modifier.size(52.dp).shadow(22.dp, RoundedCornerShape(17.dp))
-                            .clip(RoundedCornerShape(17.dp))
+                        Modifier.size(48.dp).shadow(18.dp, RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(15.dp))
                             .background(Brush.linearGradient(listOf(Color(0xFF54DDF4), Color(0xFF596BFF), Color(0xFF9A63F5)))),
                         contentAlignment = Alignment.Center
-                    ) {
-                        YekiGlyph(Modifier.size(35.dp), Color(0xFF07111D))
+                    ) { YekiGlyph(Modifier.size(31.dp), Color(0xFF07111D)) }
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("YEKI VPN", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
+                        Text(if (english) "PRIVATE NETWORK SYSTEM" else "شبکه خصوصی هوشمند", color = Color(0xFFA8C5E7), fontSize = 9.sp, letterSpacing = 1.0.sp)
                     }
                 }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Compact VPN identity badge: no oversized duplicate Y competing with the flag ribbons.
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
-                        Modifier.size(154.dp).shadow(30.dp, CircleShape)
+                        Modifier.size(116.dp).shadow(26.dp, CircleShape)
                             .clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(0xFF1C4260), Color(0xFF0B1729), Color(0xE8050A16))))
+                            .background(Brush.radialGradient(listOf(Color(0xFF1D4560), Color(0xFF0B1729), Color(0xE8050A16))))
                             .border(1.dp, Color(0xFF69DFFF).copy(alpha = glow), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.size(128.dp).border(1.dp, Color(0xFF8A78FF).copy(alpha = .42f), CircleShape))
-                        Box(Modifier.size(105.dp).border(1.dp, Color(0xFF6BE8D0).copy(alpha = .38f), CircleShape))
-                        YekiGlyph(Modifier.size(78.dp), Color.White)
+                        Box(Modifier.size(96.dp).border(1.dp, Color(0xFF8A78FF).copy(alpha = .45f), CircleShape))
+                        Icon(Icons.Filled.Shield, contentDescription = null, tint = Color(0xFF66DFF4), modifier = Modifier.size(49.dp))
+                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = Color(0xFFB7F36B), modifier = Modifier.size(24.dp))
                     }
-                    Text("YEKI VPN", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-                    Text(if (english) "YOUR WORLD. YOUR PRIVATE NETWORK." else "شبکهٔ جهانی تو؛ امن، سریع و خصوصی", color = Color(0xFFB6C8DF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .35.sp, textAlign = TextAlign.Center)
+                    Text("YEKI VPN", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
+                    Text(if (english) "YOUR WORLD. YOUR PRIVATE NETWORK." else "شبکهٔ جهانی تو؛ امن، سریع و خصوصی",
+                        color = Color(0xFFD1DCEC), fontSize = 9.sp, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = .25.sp, textAlign = TextAlign.Center)
                 }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
