@@ -1880,130 +1880,156 @@ private fun CosmicFlagChip(flag: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
-    val motion = rememberInfiniteTransition(label = "full-screen-earth-motion")
-    val rotation by motion.animateFloat(0f, 360f, infiniteRepeatable(
-        tween(76000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
-    ), label = "earth-axial-rotation")
+    val motion = rememberInfiniteTransition(label = "yeki-energy-engine")
     val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(
-        tween(24500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
-    ), label = "flag-orbit-one")
+        tween(11800, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
+    ), label = "energy-orbit-a")
     val orbitB by motion.animateFloat(360f, 0f, infiniteRepeatable(
-        tween(31500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
-    ), label = "flag-orbit-two")
-    val shimmer by motion.animateFloat(.25f, .9f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "boot-shimmer")
+        tween(17400, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart
+    ), label = "energy-orbit-b")
+    val pulse by motion.animateFloat(.94f, 1.055f, infiniteRepeatable(tween(1850), RepeatMode.Reverse), label = "core-breath")
+    val sweep by motion.animateFloat(-.7f, 1.7f, infiniteRepeatable(tween(2600), RepeatMode.Restart), label = "energy-sweep")
+    val shimmer by motion.animateFloat(.18f, .92f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "boot-shimmer")
     var phase by remember { mutableIntStateOf(0) }
     LaunchedEffect(ready) {
-        if (ready) {
-            phase = 5
-        } else {
+        if (ready) phase = 5 else {
             phase = 0
-            delay(1250); phase = 1
-            delay(1350); phase = 2
-            delay(1450); phase = 3
-            delay(1500); phase = 4
+            delay(1100); phase = 1
+            delay(1250); phase = 2
+            delay(1300); phase = 3
+            delay(1350); phase = 4
         }
     }
     val steps = if (english) listOf(
-        "WAKING UP THE CORE", "VERIFYING SECURE IDENTITY", "SCANNING GLOBAL ROUTES",
-        "SYNCHRONIZING NETWORK", "FINAL SYSTEM CHECK", "SYSTEM READY"
+        "IGNITING THE PRIVATE CORE", "VERIFYING YOUR ACCESS", "BUILDING SECURE ROUTES",
+        "SYNCHRONIZING THE NETWORK", "FINAL SECURITY CHECK", "SYSTEM READY"
     ) else listOf(
-        "بیدار کردن هسته اتصال", "بررسی هویت و دسترسی امن", "اسکن مسیرهای جهانی",
-        "هماهنگ‌سازی شبکه", "بررسی نهایی سامانه", "همه‌چیز آماده است"
+        "روشن‌سازی هستهٔ اختصاصی", "بررسی مجوز دسترسی", "ساخت مسیرهای امن",
+        "هماهنگ‌سازی شبکه", "بررسی نهایی امنیت", "سامانه آماده است"
     )
-    val progressTarget = if (ready) 1f else (0.12f + phase * 0.205f).coerceIn(.12f, .94f)
+    val progressTarget = if (ready) 1f else (0.10f + phase * .205f).coerceIn(.10f, .94f)
     val progress by androidx.compose.animation.core.animateFloatAsState(
         targetValue = progressTarget,
-        animationSpec = tween(650, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "full-screen-boot-progress"
+        animationSpec = tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "energy-boot-progress"
     )
-    Box(Modifier.fillMaxSize().background(Color(0xFF020711))) {
-        CosmicEarthGlobe(Modifier.fillMaxSize(), rotation)
-        Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to Color(0xD9000712),
-                    .20f to Color(0x38000816),
-                    .56f to Color(0x18000712),
-                    .78f to Color(0x65000816),
-                    1f to Color(0xF0000712)
-                )
-            )
-        ))
+    val cyan = Color(0xFF55E6FF)
+    val blue = Color(0xFF5977FF)
+    val violet = Color(0xFF9B70FF)
+    val acid = Color(0xFFC6FF72)
+    val bg = Color(0xFF050611)
+    Box(Modifier.fillMaxSize().background(bg)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val stars = listOf(
-                Offset(.06f*w,.10f*h), Offset(.18f*w,.21f*h), Offset(.88f*w,.12f*h),
-                Offset(.78f*w,.29f*h), Offset(.11f*w,.74f*h), Offset(.91f*w,.80f*h),
-                Offset(.24f*w,.91f*h), Offset(.72f*w,.92f*h), Offset(.52f*w,.07f*h),
-                Offset(.95f*w,.48f*h), Offset(.04f*w,.49f*h), Offset(.36f*w,.17f*h),
-                Offset(.63f*w,.35f*h), Offset(.31f*w,.62f*h), Offset(.83f*w,.61f*h)
-            )
-            stars.forEachIndexed { index, point ->
-                val alpha = (.20f + (index % 4) * .10f + shimmer * .18f).coerceAtMost(.72f)
-                drawCircle(Color(0xFFB7E9FF).copy(alpha = alpha), (if (index % 3 == 0) 1.8f else 1.1f).dp.toPx(), point)
+            val c = Offset(w * .5f, h * .445f)
+            val unit = size.minDimension
+            val r = unit * .205f
+            // Deep ambient light and a restrained technical grid.
+            drawRect(Brush.radialGradient(listOf(Color(0xFF142A50).copy(alpha = .62f), Color(0xFF0A1024).copy(alpha = .24f), Color.Transparent), c, unit * .72f))
+            for (i in 0..8) {
+                val y = h * (.12f + i * .085f)
+                drawLine(Color(0xFF6D8DCA).copy(alpha = .035f), Offset(0f,y), Offset(w,y), 1.dp.toPx())
             }
-            val c = Offset(w * .5f, h * .49f)
-            val rx = w * .49f
-            val ry = h * .285f
+            for (i in 0..6) {
+                val x = w * (i / 6f)
+                drawLine(Color(0xFF6D8DCA).copy(alpha = .025f), Offset(x,h*.08f), Offset(x,h*.88f), 1.dp.toPx())
+            }
+            // Fine particles drift around the core on independent paths.
+            for (i in 0 until 34) {
+                val t = (orbitA * .006f + i * .618f)
+                val rr = r * (1.72f + (i % 5) * .22f)
+                val px = c.x + kotlin.math.cos(t) * rr * (1.1f + (i % 3) * .08f)
+                val py = c.y + kotlin.math.sin(t * .83f + i) * rr * 1.34f
+                val alpha = (.16f + shimmer * .30f + (i % 4) * .07f).coerceAtMost(.72f)
+                drawCircle(if(i%4==0) acid.copy(alpha=alpha) else cyan.copy(alpha=alpha), (if(i%6==0)2.0f else 1.0f).dp.toPx(), Offset(px,py))
+            }
+            // Outer orbital tracks.
             rotate(orbitA, c) {
-                drawOval(Color(0xFF7BDFFF).copy(alpha = .46f), Offset(c.x-rx,c.y-ry), androidx.compose.ui.geometry.Size(rx*2,ry*2), style = Stroke(1.15.dp.toPx()))
-                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFB7F36B), Color(0xFF76DFFF), Color.Transparent)), 202f, 76f, false,
-                    Offset(c.x-rx,c.y-ry), androidx.compose.ui.geometry.Size(rx*2,ry*2), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                drawOval(Color(0xFF5C9BCE).copy(alpha=.25f), Offset(c.x-r*2.15f,c.y-r*1.10f), androidx.compose.ui.geometry.Size(r*4.3f,r*2.2f), style=Stroke(1.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, cyan.copy(alpha=.08f), cyan, violet, Color.Transparent)), 205f, 76f, false,
+                    Offset(c.x-r*2.15f,c.y-r*1.10f), androidx.compose.ui.geometry.Size(r*4.3f,r*2.2f), style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round))
+                drawCircle(acid, 3.2.dp.toPx(), Offset(c.x+r*2.15f,c.y))
             }
             rotate(orbitB, c) {
-                drawOval(Color(0xFF8DAAFF).copy(alpha = .28f), Offset(c.x-rx*.92f,c.y-ry*1.34f), androidx.compose.ui.geometry.Size(rx*1.84f,ry*2.68f), style = Stroke(1.dp.toPx()))
-                drawArc(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF75DFFF), Color.Transparent)), 18f, 68f, false,
-                    Offset(c.x-rx*.92f,c.y-ry*1.34f), androidx.compose.ui.geometry.Size(rx*1.84f,ry*2.68f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
+                drawOval(Color(0xFF8A78FF).copy(alpha=.19f), Offset(c.x-r*1.78f,c.y-r*1.55f), androidx.compose.ui.geometry.Size(r*3.56f,r*3.1f), style=Stroke(1.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent, violet, cyan.copy(alpha=.10f), Color.Transparent)), 24f, 58f, false,
+                    Offset(c.x-r*1.78f,c.y-r*1.55f), androidx.compose.ui.geometry.Size(r*3.56f,r*3.1f), style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
+                drawCircle(cyan, 2.5.dp.toPx(), Offset(c.x-r*1.78f,c.y))
             }
+            // Mechanical segmented rings and calibration ticks.
+            rotate(-orbitA*.48f, c) {
+                drawCircle(Color(0xFF9CCBFF).copy(alpha=.13f), r*1.36f, c, style=Stroke(1.dp.toPx(), pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),7.dp.toPx()))))
+                drawCircle(Color(0xFF8CAEFF).copy(alpha=.16f), r*1.17f, c, style=Stroke(1.dp.toPx()))
+                for (i in 0 until 48) {
+                    val a = i * (Math.PI / 24.0)
+                    val inner = r * if(i%4==0) 1.27f else 1.31f
+                    val outer = r * 1.39f
+                    val p1 = Offset(c.x+kotlin.math.cos(a).toFloat()*inner,c.y+kotlin.math.sin(a).toFloat()*inner)
+                    val p2 = Offset(c.x+kotlin.math.cos(a).toFloat()*outer,c.y+kotlin.math.sin(a).toFloat()*outer)
+                    drawLine(if(i%4==0) cyan.copy(alpha=.7f) else Color(0xFF829BC4).copy(alpha=.24f),p1,p2,if(i%4==0)1.5.dp.toPx() else .7.dp.toPx(),StrokeCap.Round)
+                }
+            }
+            // Core shell: layered light, glass-like inner disc and a rotating energy aperture.
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF244C79).copy(alpha=.72f), Color(0xFF111B39).copy(alpha=.76f), Color(0xFF080D1C).copy(alpha=.94f), Color.Transparent),c,r*1.16f),r*1.16f*pulse,c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF5BEAFF).copy(alpha=.18f),Color(0xFF826BFF).copy(alpha=.10f),Color.Transparent),c,r*.92f),r*.92f,c)
+            drawCircle(Color(0xFF8BDFFF).copy(alpha=.36f),r*.91f,c,style=Stroke(1.3.dp.toPx()))
+            rotate(orbitA*1.25f,c) {
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent,cyan,Color.White,blue,Color.Transparent)),18f,118f,false,
+                    Offset(c.x-r*.82f,c.y-r*.82f),androidx.compose.ui.geometry.Size(r*1.64f,r*1.64f),style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
+            }
+            rotate(-orbitB*1.1f,c) {
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent,violet,acid,Color.Transparent)),198f,76f,false,
+                    Offset(c.x-r*.72f,c.y-r*.72f),androidx.compose.ui.geometry.Size(r*1.44f,r*1.44f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
+            }
+            drawCircle(Color(0xFF071323),r*.58f,c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF214A69),Color(0xFF101A32),Color(0xFF080D1B)),c,r*.60f),r*.58f,c)
+            // Yeki's own mark is integrated into the energy core.
+            val mark = androidx.compose.ui.graphics.Path().apply {
+                moveTo(c.x-r*.28f,c.y-r*.22f); lineTo(c.x,c.y+r*.04f); lineTo(c.x+r*.28f,c.y-r*.22f)
+                moveTo(c.x,c.y+r*.04f); lineTo(c.x,c.y+r*.34f)
+            }
+            drawPath(mark, Brush.linearGradient(listOf(Color.White,cyan,acid),Offset(c.x-r*.3f,c.y-r*.2f),Offset(c.x+r*.3f,c.y+r*.35f)),style=Stroke(width=r*.075f,cap=StrokeCap.Round,join=androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawCircle(acid,r*.025f,Offset(c.x-r*.28f,c.y-r*.22f))
+            drawCircle(acid,r*.025f,Offset(c.x+r*.28f,c.y-r*.22f))
+            // A scanning beam travels through the aperture.
+            val scanY = c.y + (sweep * r * 1.1f)
+            drawLine(Brush.horizontalGradient(listOf(Color.Transparent,cyan.copy(alpha=.10f),cyan.copy(alpha=.65f),Color.White.copy(alpha=.25f),Color.Transparent),startX=c.x-r*.62f,endX=c.x+r*.62f),Offset(c.x-r*.62f,scanY),Offset(c.x+r*.62f,scanY),1.2.dp.toPx())
         }
-        // The globe is the hero: remove floating emoji flags and keep orbital accents subtle.
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 25.dp, vertical = 17.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(43.dp).shadow(18.dp, RoundedCornerShape(15.dp))
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFB7F36B), Color(0xFF68DFFF), Color(0xFF4779FF)))),
-                    contentAlignment = Alignment.Center
-                ) { YekiGlyph(Modifier.size(29.dp), Color(0xFF04101A)) }
-                Spacer(Modifier.width(11.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("YEKI VPN", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 3.2.sp)
-                    Text(if (english) "GLOBAL PRIVATE NETWORK" else "شبکه خصوصی جهانی", color = Color(0xFFB8D7EA), fontSize = 8.sp, letterSpacing = 1.7.sp)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops=arrayOf(
+            0f to Color(0xA9050713), .18f to Color.Transparent, .58f to Color.Transparent,
+            .78f to Color(0x3D050611), 1f to Color(0xF5050611)
+        ))))
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal=25.dp,vertical=18.dp),verticalArrangement=Arrangement.SpaceBetween) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).shadow(18.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp))
+                    .background(Brush.linearGradient(listOf(cyan,blue,violet))),contentAlignment=Alignment.Center) {
+                    YekiGlyph(Modifier.size(29.dp),Color(0xFF06101B))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text("YEKI VPN",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=3.1.sp)
+                    Text(if(english)"PRIVATE NETWORK / ENGINE 01" else "شبکه خصوصی هوشمند",color=Color(0xFFA8C5E7),fontSize=8.sp,letterSpacing=1.35.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("01 / EARTH", color = Color(0xFFB7F36B).copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text("Y / 01",color=cyan.copy(alpha=.9f),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
             }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(
-                    if (english) "THE WORLD, IN YOUR HANDS." else "تمام جهان، در یک اتصال.",
-                    color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black,
-                    letterSpacing = .35.sp, maxLines = 1, softWrap = false
-                )
-                Text(
-                    if (english) "A secure connection is being prepared." else "در حال آماده‌سازی اتصال امن تو هستیم.",
-                    color = Color(0xFFB8D0E2), fontSize = 11.sp
-                )
-                Spacer(Modifier.height(9.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (english) "SYSTEM INITIALIZATION" else "آماده‌سازی سامانه", color = Color(0xFFB8D0E2), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                    Text(if (ready) "100%" else "%02d%%".format((progress * 100).toInt()), color = Color(0xFFB7F36B), fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text(if(english)"YOUR PRIVATE WORLD. RE-ENGINEERED." else "اتصال خصوصی؛ با قدرتی متفاوت.",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=.15.sp,maxLines=1,softWrap=false)
+                Text(if(english)"Precision-built security. Seamless by design." else "امنیت دقیق، تجربه‌ای روان و یکپارچه.",color=Color(0xFF9FB5D2),fontSize=11.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text(if(english)"INITIALIZING PRIVATE ENGINE" else "راه‌اندازی هسته اختصاصی",color=Color(0xFFA8C5E7),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+                    Text(if(ready)"100%" else "%02d%%".format((progress*100).toInt()),color=acid,fontSize=12.sp,fontWeight=FontWeight.Black)
                 }
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF244158))) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF315DFF), Color(0xFF48CFFF), Color(0xFF8CFFD6), Color(0xFFB7F36B)))))
-                    if (!ready) {
-                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer { alpha = shimmer }.clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .66f), Color.Transparent))))
-                    }
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF1B2940))) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(blue,cyan,violet,acid))))
+                    if(!ready) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer{alpha=shimmer}.clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent,Color.White.copy(alpha=.62f),Color.Transparent))))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(steps[phase.coerceIn(0, 5)], color = Color(0xFFD8EAF5), fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (ready) (if (english) "READY" else "آماده") else (if (english) "LOADING" else "در حال بارگذاری"), color = Color(0xFFB7F36B), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    Text(steps[phase.coerceIn(0,5)],color=Color(0xFFD4E3F8),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
+                    Text(if(ready)(if(english)"ONLINE" else "آماده") else (if(english)"SECURE BOOT" else "راه‌اندازی امن"),color=acid,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 }
             }
         }
