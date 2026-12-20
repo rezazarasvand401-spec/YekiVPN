@@ -107,7 +107,7 @@ internal fun FlagshipStartupScreen(english: Boolean, ready: Boolean) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (ready) "SYSTEM READY" else "SYSTEM INITIALIZATION", color = FlagLime, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("\${(progress * 100).toInt()}%", color = FlagInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("${(progress * 100).toInt()}%", color = FlagInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = FlagLime, trackColor = FlagLine)
                 Text("YEKI VPN  /  PRIVATE NETWORK", color = FlagMuted, fontSize = 7.sp, letterSpacing = 1.8.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
