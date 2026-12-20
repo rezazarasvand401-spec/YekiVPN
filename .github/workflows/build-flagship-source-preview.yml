@@ -3,7 +3,7 @@ name: Build YekiVPN flagship source preview
 on:
   push:
     branches:
-      - design/flagship-source-rebuild-preview
+      - design/yeki-kinetic-forge-preview
     paths:
       - "android-source/**"
       - ".github/workflows/build-flagship-source-preview.yml"
