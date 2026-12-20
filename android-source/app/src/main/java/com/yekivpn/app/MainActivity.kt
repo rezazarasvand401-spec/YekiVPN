@@ -1,5 +1,5 @@
-// YekiVPN Nebula — isolated cinematic login and animated dashboard preview.
-// Visual-only redesign; VPN runtime, app-key activation and updater remain unchanged.
+// YekiVPN Flagship Editorial — isolated visual redesign preview.
+// Editorial visual redesign only; VPN runtime, app-key activation and updater remain unchanged.
 // Preview CI trigger: Obsidian / Champagne theme.
 // Production build: preserve the approved Energy Core startup, app-key activation and VPN runtime.
 package com.yekivpn.app
@@ -2243,7 +2243,7 @@ private fun AetherHomeScreen(
                         Text(if (english) "YOUR DESTINATION" else "مقصد اتصال", color = Color(0xFF8D8578), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
                         Text(server ?: if (english) "Smart route" else "مسیر هوشمند", color = Color(0xFFF1EBDD), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(Icons.Default.ArrowOutward, null, tint = Color(0xFFD8B879), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.ArrowForward, null, tint = Color(0xFFD8B879), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -2313,7 +2313,7 @@ private fun YekiLoginPortal(english: Boolean, onActivate: () -> Unit) {
                 Surface(onClick = onActivate, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(7.dp), color = gold) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (english) "ENTER WITH ACCESS KEY" else "ورود با کلید اختصاصی", modifier = Modifier.weight(1f), color = Color(0xFF17140F), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .9.sp)
-                        Icon(Icons.Default.ArrowOutward, null, tint = Color(0xFF17140F), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF17140F), modifier = Modifier.size(20.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
