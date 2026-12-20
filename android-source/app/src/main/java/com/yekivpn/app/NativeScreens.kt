@@ -20,30 +20,26 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Yeki Signal: an expressive, native Android interface rather than a web dashboard.
-private val NBg = Color(0xFF0B0E12)
-private val NPanel = Color(0xFF171C22)
-private val NPanel2 = Color(0xFF222A32)
-private val NLine = Color(0xFF303943)
-private val NText = Color(0xFFF3F5F2)
-private val NMuted = Color(0xFF89939D)
-private val NAccent = Color(0xFFC7F36B)
-private val NBlue = Color(0xFF7BC8FF)
-private val NOrange = Color(0xFFFF9D68)
-private val NRed = Color(0xFFFF6E72)
+// YEKI / TRANSMISSION — a complete editorial visual language, not a dashboard.
+private val P = Color(0xFFF1EEE6)
+private val I = Color(0xFF171916)
+private val M = Color(0xFF777970)
+private val L = Color(0xFFD4D0C6)
+private val B = Color(0xFF244BE8)
+private val A = Color(0xFFD8F05A)
+private val W = Color(0xFFFFFEFA)
+private val R = Color(0xFFB84B32)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 private fun nFlag(value: String): String {
@@ -65,62 +61,43 @@ private fun nFlag(value: String): String {
         else -> "🌐"
     }
 }
-
-@Composable private fun Eyebrow(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, color = NMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+@Composable private fun K(text: String, color: Color = M) {
+    Text(text, color = color, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
 }
-@Composable private fun ScreenTitle(title: String, detail: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, color = NText, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.1).sp)
-        if (detail != null) Text(detail, color = NMuted, fontSize = 11.sp)
-    }
+@Composable private fun Line() { Box(Modifier.fillMaxWidth().height(1.dp).background(L)) }
+@Composable private fun Heading(text: String, sub: String? = null) {
+    Text(text, color = I, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.5).sp)
+    if (sub != null) Text(sub, color = M, fontSize = 10.sp, lineHeight = 15.sp)
 }
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
-    Row(Modifier.fillMaxWidth().background(NBg).padding(start = 21.dp, end = 18.dp, top = 12.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(NAccent), contentAlignment = Alignment.Center) {
-            Text("Y", color = NBg, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp)
+    Row(Modifier.fillMaxWidth().background(P).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Y/", color = B, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp)
+        Spacer(Modifier.width(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("YEKI", color = I, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.6.sp)
+            Text("INDEPENDENT CONNECTION", color = M, fontSize = 6.sp, letterSpacing = 1.sp)
         }
-        Spacer(Modifier.width(10.dp))
-        Column { Text("YEKI", color = NText, fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
-            Text("PRIVATE NETWORK", color = NMuted, fontSize = 7.sp, letterSpacing = 1.5.sp) }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(34.dp).clip(CircleShape).background(NPanel), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Shield, null, tint = NAccent, modifier = Modifier.size(17.dp))
-        }
+        K("VOL. 01  /  2026")
     }
 }
 
 @Composable
-private fun SignalCore(connected: Boolean, connecting: Boolean, failed: Boolean, onClick: () -> Unit) {
-    val infinite = rememberInfiniteTransition(label = "signal-orbit")
-    val breathe by infinite.animateFloat(.97f, 1.025f, infiniteRepeatable(tween(1350), RepeatMode.Reverse), label = "breathe")
-    val tint = when { connected -> NAccent; connecting -> NOrange; failed -> NRed; else -> NAccent }
-    Box(Modifier.size(246.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height / 2f); val r = size.minDimension * .43f
-            drawCircle(NLine.copy(alpha = .72f), r, c, style = Stroke(1.dp.toPx()))
-            drawCircle(NLine.copy(alpha = .45f), r * .77f, c, style = Stroke(1.dp.toPx()))
-            drawCircle(NAccent.copy(alpha = .10f), r * .58f, c)
-            drawArc(tint.copy(alpha = .92f), -90f, 105f, false, Offset(c.x-r, c.y-r),
-                androidx.compose.ui.geometry.Size(r*2, r*2), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(NBlue.copy(alpha = .7f), 105f, 42f, false, Offset(c.x-r*.77f, c.y-r*.77f),
-                androidx.compose.ui.geometry.Size(r*1.54f, r*1.54f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(tint, 3.dp.toPx(), Offset(c.x, c.y-r))
-            drawCircle(NBlue, 2.dp.toPx(), Offset(c.x+r*.77f, c.y))
+private fun ConnectStamp(active: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val pulse by rememberInfiniteTransition(label = "stamp").animateFloat(.94f, 1f,
+        infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "pulse")
+    Box(Modifier.size(116.dp).graphicsLayer { scaleX = if (busy) pulse else 1f; scaleY = if (busy) pulse else 1f }
+        .clip(CircleShape).background(A).border(1.dp, I, CircleShape)
+        .clickable(enabled = !busy, onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+            drawCircle(I.copy(alpha = .15f), style = Stroke(1.dp.toPx()))
+            drawArc(B, -90f, if (active) 300f else 118f, false, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
-        Box(Modifier.size(154.dp).graphicsLayer { scaleX = breathe; scaleY = breathe }
-            .shadow(24.dp, CircleShape).clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color(0xFF35452B), Color(0xFF1C2720), NPanel)))
-            .border(1.dp, tint.copy(alpha = .75f), CircleShape)
-            .clickable(enabled = !connecting, onClick = onClick), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().padding(10.dp).border(1.dp, Color.White.copy(alpha = .08f), CircleShape))
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(Icons.Default.PowerSettingsNew, null, tint = tint, modifier = Modifier.size(45.dp))
-                Text(when { connected -> "ON"; connecting -> "WAIT"; failed -> "RETRY"; else -> "START" },
-                    color = tint, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Icon(if (active) Icons.Default.Power else Icons.Default.ArrowUpward, null, tint = B, modifier = Modifier.size(31.dp))
+            Text(if (active) "LIVE" else if (busy) "LINKING" else "CONNECT", color = B, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
     }
 }
@@ -129,77 +106,102 @@ private fun SignalCore(connected: Boolean, connecting: Boolean, failed: Boolean,
 internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
     onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit,
     servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}) {
-    val connected = connectionStatus == "connected"; val connecting = connectionStatus == "connecting"; val failed = connectionStatus == "error"
-    val status = when { connected -> nLabel(english, "اتصال امن برقرار است", "Secure connection active")
-        connecting -> nLabel(english, "در حال ساخت تونل امن", "Building secure tunnel")
-        failed -> nLabel(english, "اتصال قطع شد", "Connection interrupted")
-        else -> nLabel(english, "آماده‌ای؟", "Ready when you are") }
-    LazyColumn(Modifier.fillMaxSize().background(NBg), contentPadding = PaddingValues(start = 21.dp, end = 21.dp, top = 12.dp, bottom = 20.dp)) {
+    val connected = connectionStatus == "connected"
+    val busy = connectionStatus == "connecting"
+    val failed = connectionStatus == "error"
+    val hero = when {
+        connected -> nLabel(english, "وصل شدی.", "YOU ARE IN.")
+        busy -> nLabel(english, "در حال اتصال.", "MAKING A WAY.")
+        failed -> nLabel(english, "دوباره شروع کن.", "START AGAIN.")
+        else -> nLabel(english, "مرزها،\nبی‌معنی‌اند.", "DISTANCE,\nREDEFINED.")
+    }
+    LazyColumn(Modifier.fillMaxSize().background(P), contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Eyebrow(nLabel(english, "اتصال خصوصی / ۰۱", "PRIVATE LINK / 01"))
-                    Spacer(Modifier.height(8.dp))
-                    Text(status, color = NText, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
+            Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    K(nLabel(english, "شبکهٔ خصوصی / شمارهٔ ۰۰۱", "PRIVATE NETWORK / NO. 001"), B)
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) B else R))
+                    Spacer(Modifier.width(5.dp))
+                    K(if (connected) "ONLINE" else if (busy) "CONNECTING" else "READY")
                 }
-                Box(Modifier.padding(top = 2.dp).clip(CircleShape).background(if (connected) NAccent.copy(.13f) else NPanel).padding(horizontal = 10.dp, vertical = 7.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(if (connected) NAccent else NMuted))
-                        Spacer(Modifier.width(5.dp))
-                        Text(if (connected) "LIVE" else "STANDBY", color = if (connected) NAccent else NMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Spacer(Modifier.height(17.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Text(hero, color = I, fontSize = if (english) 43.sp else 39.sp,
+                            lineHeight = if (english) 43.sp else 47.sp, fontWeight = FontWeight.Black, letterSpacing = (-2.3).sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(nLabel(english, "یک اتصال. آزادی بیشتر. بدون حاشیه.", "ONE LINK. MORE FREEDOM. NO NOISE."),
+                            color = M, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = .45.sp)
                     }
+                    Text("Y/", color = B, fontSize = 72.sp, lineHeight = 72.sp, fontWeight = FontWeight.Black, letterSpacing = (-9).sp)
+                }
+                Spacer(Modifier.height(15.dp))
+                Line()
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    K("YEKI / TRANSMISSION")
+                    K("01 — 04")
                 }
             }
         }
-        item { Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { SignalCore(connected, connecting, failed, onConnect) } }
-        item { Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 17.dp), contentAlignment = Alignment.Center) {
-            Text(nLabel(english, "برای اتصال، مرکز سیگنال را لمس کن", "Touch the signal to connect"), color = NMuted, fontSize = 10.sp)
-        } }
         item {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(NLine))
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Eyebrow(nLabel(english, "مقصد فعلی", "YOUR DESTINATION"))
-                    Text(server ?: nLabel(english, "انتخاب خودکار", "Auto select"), color = NText, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(3.dp)).background(I).padding(15.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    K(nLabel(english, "وضعیت اتصال", "CONNECTION STATUS"), A)
+                    Text(when {
+                        connected -> nLabel(english, "امن و متصل", "SECURE & CONNECTED")
+                        busy -> nLabel(english, "در حال ساخت مسیر", "ESTABLISHING LINK")
+                        failed -> nLabel(english, "اتصال ناموفق", "CONNECTION FAILED")
+                        else -> nLabel(english, "آمادهٔ حرکت", "READY TO MOVE")
+                    }, color = W, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text(nLabel(english, "برای شروع، دکمه را لمس کن", "Tap to start your private connection"), color = Color(0xFFB7B9B1), fontSize = 9.sp)
                 }
-                Box(Modifier.clip(RoundedCornerShape(50)).background(NAccent).clickable(onClick = onServers).padding(horizontal = 15.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(nLabel(english, "تغییر", "CHANGE"), color = NBg, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Icon(Icons.Default.ArrowOutward, null, tint = NBg, modifier = Modifier.padding(start = 5.dp).size(13.dp))
-                    }
-                }
+                ConnectStamp(connected, busy, onConnect)
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(NLine))
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Eyebrow(nLabel(english, "نقاط دسترسی", "ACCESS POINTS"))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    K(nLabel(english, "مسیر انتخاب‌شده", "SELECTED ROUTE"))
+                    Text(server ?: nLabel(english, "انتخاب هوشمند", "Smart selection"), color = I, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    Text(nLabel(english, "نقطهٔ دسترسی فعلی", "Current access point"), color = M, fontSize = 9.sp)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(serverCount.toString(), color = B, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    K(nLabel(english, "مقصد فعال", "AVAILABLE NODES"))
+                }
+            }
+            Line()
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 20.dp, top = 16.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                K(nLabel(english, "انتخاب سریع", "QUICK DESTINATIONS"), B)
                 Spacer(Modifier.weight(1f))
-                Text("$serverCount " + nLabel(english, "مقصد", "NODES"), color = NAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(nLabel(english, "همهٔ مقصدها ↗", "ALL LOCATIONS ↗"), color = I, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable(onClick = onServers))
             }
         }
         if (servers.isEmpty()) item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(NPanel).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Public, null, tint = NAccent); Spacer(Modifier.width(10.dp))
-                Text(nLabel(english, "فهرست مقصدها هنوز آماده نیست.", "Your locations are not ready yet."), color = NMuted, fontSize = 10.sp)
-            }
-        } else items(servers.take(3), key = { "home-" + it.tag }) { item ->
-            Row(Modifier.fillMaxWidth().clickable { onSelectServer(item.tag) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(nFlag(item.name + " " + item.tag), fontSize = 23.sp); Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.name, color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(item.protocol, color = NMuted, fontSize = 8.sp, letterSpacing = 1.sp)
+            Text(nLabel(english, "فهرست سرورها هنوز آماده نیست.", "Locations are not available yet."), color = M, fontSize = 10.sp,
+                modifier = Modifier.padding(horizontal = 21.dp, vertical = 14.dp))
+        } else items(servers.take(3), key = { "quick-" + it.tag }) { item ->
+            Row(Modifier.fillMaxWidth().clickable { onSelectServer(item.tag) }.padding(horizontal = 21.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(nFlag(item.name + " " + item.tag), fontSize = 22.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.name, color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(item.protocol.uppercase(), color = M, fontSize = 7.sp, letterSpacing = 1.1.sp)
                 }
-                Text(item.latencyMs?.let { "$it ms" } ?: "—", color = if (item.online == true) NAccent else NMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                if (server == item.name) Icon(Icons.Default.Check, null, tint = NAccent, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                Text(item.latencyMs?.let { it.toString() + " ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (server == item.name) Icon(Icons.Default.Check, null, tint = B, modifier = Modifier.padding(start = 8.dp).size(16.dp))
             }
-            HorizontalDivider(color = NLine, thickness = .7.dp)
+            Line()
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 15.dp).clickable(onClick = onActivate), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Key, null, tint = NBlue, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(9.dp))
-                Text(nLabel(english, "مدیریت اشتراک و کلید", "Manage subscription & key"), color = NText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, null, tint = NMuted)
+            Row(Modifier.fillMaxWidth().clickable(onClick = onActivate).padding(horizontal = 21.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                K(nLabel(english, "کلید و اشتراک", "ACCESS & SUBSCRIPTION"), B)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.ArrowOutward, null, tint = B, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -209,85 +211,84 @@ internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: I
 internal fun AtelierServersScreen(english: Boolean, selected: String, servers: List<ServerEntry>, refreshing: Boolean, lastSync: String?,
     vpnStatus: String, favorites: Set<String>, onToggleFavorite: (String) -> Unit, onRefresh: () -> Unit,
     onSelect: (String) -> Unit, syncError: String? = null) {
-    var search by remember { mutableStateOf("") }; var onlyFavorites by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var onlyFavorites by remember { mutableStateOf(false) }
     val filtered = remember(servers, search, favorites, onlyFavorites) {
-        servers.filter { item -> (search.isBlank() || item.name.contains(search, true) || item.tag.contains(search, true) ||
-            item.protocol.contains(search, true) || item.host.contains(search, true)) && (!onlyFavorites || item.tag in favorites) }
+        servers.filter { (search.isBlank() || it.name.contains(search, true) || it.tag.contains(search, true) ||
+            it.protocol.contains(search, true) || it.host.contains(search, true)) && (!onlyFavorites || it.tag in favorites) }
     }
-    Column(Modifier.fillMaxSize().background(NBg)) {
-        Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 14.dp, top = 15.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Eyebrow(nLabel(english, "شبکهٔ جهانی / ۰۲", "GLOBAL NETWORK / 02"))
-                ScreenTitle(nLabel(english, "مقصدها", "Locations"), lastSync?.let { nLabel(english, "همگام‌سازی $it", "Synced $it") } ?: nLabel(english, "یک مسیر انتخاب کن", "Choose your route"))
-            }
-            IconButton(onClick = onRefresh, enabled = !refreshing) {
-                if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), color = NAccent, strokeWidth = 2.dp)
-                else Icon(Icons.Default.Refresh, null, tint = NAccent)
+    Column(Modifier.fillMaxSize().background(P)) {
+        Column(Modifier.padding(horizontal = 21.dp).padding(top = 17.dp, bottom = 12.dp)) {
+            K("YEKI / ATLAS     02", B)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Heading(nLabel(english, "نقشهٔ اتصال", "THE ATLAS"), lastSync?.let { nLabel(english, "همگام‌سازی $it", "Synced $it") }) }
+                IconButton(onClick = onRefresh, enabled = !refreshing) {
+                    if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), color = B, strokeWidth = 2.dp)
+                    else Icon(Icons.Default.Refresh, null, tint = B)
+                }
             }
         }
-        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 3.dp),
-            placeholder = { Text(nLabel(english, "جست‌وجوی کشور یا سرور", "Find a country or server"), color = NMuted, fontSize = 11.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = NMuted) },
-            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, null, tint = NMuted) } },
-            singleLine = true, shape = RoundedCornerShape(13.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = NText, unfocusedTextColor = NText, cursorColor = NAccent,
-                focusedBorderColor = NAccent, unfocusedBorderColor = NLine, focusedContainerColor = NPanel, unfocusedContainerColor = NPanel))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${filtered.size} " + nLabel(english, "از ${servers.size} مقصد", "OF ${servers.size} LOCATIONS"), color = NMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Line()
+        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 11.dp),
+            placeholder = { Text(nLabel(english, "جست‌وجوی کشور یا سرور", "Search locations"), color = M, fontSize = 11.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = B) },
+            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, null, tint = M) } },
+            singleLine = true, shape = RoundedCornerShape(3.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = I, unfocusedTextColor = I, cursorColor = B,
+                focusedBorderColor = B, unfocusedBorderColor = L, focusedContainerColor = W, unfocusedContainerColor = W))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 21.dp), verticalAlignment = Alignment.CenterVertically) {
+            K(filtered.size.toString() + " / " + servers.size + " NODES")
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { onlyFavorites = !onlyFavorites }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                Icon(if (onlyFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = NAccent, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(5.dp)); Text(nLabel(english, "علاقه‌مندی‌ها", "FAVORITES"), color = if (onlyFavorites) NAccent else NMuted, fontSize = 8.sp)
+            TextButton(onClick = { onlyFavorites = !onlyFavorites }) {
+                Icon(if (onlyFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = B, modifier = Modifier.size(14.dp))
+                Text(nLabel(english, "نشان‌شده‌ها", "SAVED"), color = B, fontSize = 8.sp)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(13.dp))
-            .background(if (selected == "smart") Color(0xFF26351C) else NPanel)
-            .border(1.dp, if (selected == "smart") NAccent.copy(.6f) else NLine, RoundedCornerShape(13.dp))
-            .clickable { onSelect("smart") }.padding(horizontal = 13.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(NAccent), contentAlignment = Alignment.Center) { Icon(Icons.Default.Bolt, null, tint = NBg) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(B).clickable { onSelect("smart") }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Bolt, null, tint = A)
             Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(nLabel(english, "مسیر هوشمند", "Smart route"), color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(nLabel(english, "سریع‌ترین مقصد در دسترس", "Fastest available destination"), color = NMuted, fontSize = 9.sp)
+            Column(Modifier.weight(1f)) {
+                Text(nLabel(english, "مسیر هوشمند", "SMART ROUTE"), color = W, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(nLabel(english, "بهترین مقصد در دسترس", "Best available location"), color = W.copy(.72f), fontSize = 9.sp)
             }
-            if (selected == "smart") Icon(Icons.Default.CheckCircle, null, tint = NAccent) else Icon(Icons.Default.ChevronRight, null, tint = NMuted)
+            if (selected == "smart") Icon(Icons.Default.CheckCircle, null, tint = A)
         }
         if (vpnStatus == "connected" || vpnStatus == "connecting") Text(nLabel(english, "برای سنجش تأخیر تازه، ابتدا VPN را قطع کن.", "Disconnect VPN to measure fresh latency."),
-            color = NOrange, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
-        if (syncError != null) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp)
-            .clip(RoundedCornerShape(13.dp)).background(Color(0xFF321E22)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(nLabel(english, "همگام‌سازی کامل نشد", "Sync could not finish"), color = NRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(syncError, color = NText, fontSize = 9.sp)
-            TextButton(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "تلاش دوباره", "Try again"), color = NAccent) }
+            color = R, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
+        if (syncError != null) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).background(Color(0xFFFFE6DF), RoundedCornerShape(3.dp)).padding(12.dp)) {
+            Text(nLabel(english, "همگام‌سازی کامل نشد", "Sync could not finish"), color = R, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(syncError, color = I, fontSize = 9.sp)
+            TextButton(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "تلاش دوباره", "TRY AGAIN"), color = B) }
         }
         if (servers.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (refreshing) CircularProgressIndicator(color = NAccent, strokeWidth = 2.dp) else Icon(Icons.Default.SatelliteAlt, null, tint = NMuted, modifier = Modifier.size(38.dp))
-                Text(if (refreshing) nLabel(english, "در حال دریافت مقصدها…", "Finding your locations…") else nLabel(english, "هنوز مقصدی دریافت نشده", "No locations have arrived"), color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                if (!refreshing) Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(containerColor = NAccent, contentColor = NBg)) { Text(nLabel(english, "همگام‌سازی", "Sync now"), fontWeight = FontWeight.Bold) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Public, null, tint = B, modifier = Modifier.size(38.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(if (refreshing) nLabel(english, "در حال دریافت مقصدها…", "Loading locations…") else nLabel(english, "هنوز مقصدی دریافت نشده", "No locations found"), color = I, fontSize = 12.sp)
+                if (!refreshing) TextButton(onClick = onRefresh) { Text(nLabel(english, "همگام‌سازی", "SYNC NOW"), color = B) }
             }
         } else if (filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(nLabel(english, "نتیجه‌ای پیدا نشد", "No matching locations"), color = NMuted, fontSize = 11.sp)
-        } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 18.dp)) {
+            Text(nLabel(english, "نتیجه‌ای پیدا نشد", "No matching locations"), color = M, fontSize = 11.sp)
+        } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
             items(filtered, key = { it.tag }) { item ->
-                val chosen = selected == item.tag
                 Row(Modifier.fillMaxWidth().clickable { onSelect(item.tag) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(45.dp).clip(RoundedCornerShape(14.dp)).background(NPanel2), contentAlignment = Alignment.Center) { Text(nFlag(item.name + " " + item.tag), fontSize = 23.sp) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.name, color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(item.protocol.uppercase(), color = NMuted, fontSize = 8.sp, letterSpacing = 1.2.sp)
+                    Text(nFlag(item.name + " " + item.tag), fontSize = 25.sp)
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(item.name, color = I, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(item.protocol.uppercase(), color = M, fontSize = 8.sp, letterSpacing = 1.sp)
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(item.latencyMs?.let { "$it ms" } ?: "—", color = when (item.online) { true -> NAccent; false -> NRed; null -> NMuted }, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(when (item.online) { true -> "ONLINE"; false -> "OFFLINE"; null -> "UNKNOWN" }, color = NMuted, fontSize = 7.sp, letterSpacing = .8.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(item.latencyMs?.let { it.toString() + " ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(if (item.online == true) "ONLINE" else if (item.online == false) "OFFLINE" else "UNKNOWN", color = M, fontSize = 7.sp)
                     }
-                    IconButton(onClick = { onToggleFavorite(item.tag) }, modifier = Modifier.size(36.dp)) {
-                        Icon(if (item.tag in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (item.tag in favorites) NAccent else NMuted, modifier = Modifier.size(16.dp))
+                    IconButton(onClick = { onToggleFavorite(item.tag) }) {
+                        Icon(if (item.tag in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (item.tag in favorites) R else M, modifier = Modifier.size(16.dp))
                     }
-                    if (chosen) Icon(Icons.Default.CheckCircle, null, tint = NAccent, modifier = Modifier.size(17.dp))
+                    if (selected == item.tag) Icon(Icons.Default.Check, null, tint = B, modifier = Modifier.size(17.dp))
                 }
-                HorizontalDivider(color = NLine.copy(alpha = .75f), thickness = .7.dp)
+                Line()
             }
         }
     }
@@ -297,119 +298,140 @@ internal fun AtelierServersScreen(english: Boolean, selected: String, servers: L
 internal fun AtelierSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
     selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit,
     usage: SubscriptionUsage?, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(NBg), contentPadding = PaddingValues(start = 21.dp, end = 21.dp, top = 16.dp, bottom = 25.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Eyebrow(nLabel(english, "حساب کاربری / ۰۳", "YOUR ACCOUNT / 03"))
-            ScreenTitle(nLabel(english, "دسترسی تو", "Your access"), nLabel(english, "کلیدت را وارد کن یا اشتراک را مدیریت کن.", "Activate a key or manage your subscription.")) }
+    LazyColumn(Modifier.fillMaxSize().background(P), contentPadding = PaddingValues(horizontal = 21.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(NPanel).border(1.dp, NLine, RoundedCornerShape(19.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            K("YEKI / MEMBERSHIP     03", B)
+            Spacer(Modifier.height(8.dp))
+            Heading(nLabel(english, "دسترسی تو.", "YOUR ACCESS."), nLabel(english, "کلید اختصاصی‌ات را فعال کن.", "Activate your personal key."))
+        }
+        item {
+            Column(Modifier.fillMaxWidth().background(I, RoundedCornerShape(3.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(NAccent), contentAlignment = Alignment.Center) { Icon(Icons.Default.Key, null, tint = NBg, modifier = Modifier.size(18.dp)) }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) { Text(nLabel(english, "فعال‌سازی دستگاه", "ACTIVATE DEVICE"), color = NText, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
-                        Text(nLabel(english, "کلید اختصاصی Yeki", "Your personal Yeki key"), color = NMuted, fontSize = 9.sp) }
+                    Icon(Icons.Default.Key, null, tint = A)
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(nLabel(english, "کلید فعال‌سازی", "ACTIVATION KEY"), color = W, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(nLabel(english, "اتصال این دستگاه به حساب Yeki", "Connect this device to your Yeki account"), color = Color(0xFFB7B9B1), fontSize = 9.sp)
+                    }
+                    Text("01", color = A, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
                 OutlinedTextField(value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = NMuted, fontSize = 11.sp) },
-                    label = { Text(nLabel(english, "کلید فعال‌سازی", "Activation key")) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = NText, unfocusedTextColor = NText, focusedBorderColor = NAccent,
-                        unfocusedBorderColor = NLine, focusedLabelColor = NAccent, unfocusedLabelColor = NMuted, cursorColor = NAccent))
-                if (activationError != null) Text(activationError, color = NRed, fontSize = 10.sp)
-                Button(onClick = onActivate, enabled = !activating && key.isNotBlank(), modifier = Modifier.fillMaxWidth().height(49.dp),
-                    shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = NAccent, contentColor = NBg)) {
-                    if (activating) CircularProgressIndicator(Modifier.size(18.dp), color = NBg, strokeWidth = 2.dp)
-                    else { Icon(Icons.Default.LockOpen, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(8.dp)); Text(nLabel(english, "فعال‌سازی امن", "ACTIVATE SECURELY"), fontWeight = FontWeight.Black) }
+                    placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = Color(0xFF9C9E96), fontSize = 11.sp) },
+                    label = { Text(nLabel(english, "کد اختصاصی", "YOUR KEY")) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), shape = RoundedCornerShape(3.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = W, unfocusedTextColor = W, cursorColor = A,
+                        focusedBorderColor = A, unfocusedBorderColor = Color(0xFF51534D), focusedLabelColor = A, unfocusedLabelColor = Color(0xFFB7B9B1)))
+                if (activationError != null) Text(activationError, color = Color(0xFFFF9C82), fontSize = 10.sp)
+                Button(onClick = onActivate, enabled = !activating && key.isNotBlank(), modifier = Modifier.fillMaxWidth().height(47.dp),
+                    shape = RoundedCornerShape(3.dp), colors = ButtonDefaults.buttonColors(containerColor = A, contentColor = I)) {
+                    if (activating) CircularProgressIndicator(Modifier.size(18.dp), color = I, strokeWidth = 2.dp)
+                    else { Text(nLabel(english, "فعال‌سازی دسترسی", "ACTIVATE ACCESS"), fontWeight = FontWeight.Black); Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowOutward, null) }
                 }
             }
         }
         item { Row(verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow(nLabel(english, "اشتراک‌های ذخیره‌شده", "SAVED SUBSCRIPTIONS")); Spacer(Modifier.weight(1f))
-            Text(subscriptions.size.toString().padStart(2, '0'), color = NAccent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            K(nLabel(english, "اشتراک‌های ثبت‌شده", "REGISTERED SUBSCRIPTIONS"), B)
+            Spacer(Modifier.weight(1f)); Text(subscriptions.size.toString().padStart(2, '0'), color = B, fontSize = 18.sp, fontWeight = FontWeight.Black)
         } }
-        if (subscriptions.isEmpty()) item { Text(nLabel(english, "هنوز اشتراکی به این دستگاه اضافه نشده.", "No subscription has been added to this device."), color = NMuted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 10.dp)) }
+        if (subscriptions.isEmpty()) item { Text(nLabel(english, "هنوز اشتراکی به این دستگاه اضافه نشده.", "No subscription has been added to this device."), color = M, fontSize = 10.sp) }
         else items(subscriptions, key = { it.id }) { item ->
             val chosen = selectedSubscriptionId == item.id
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(if (chosen) Color(0xFF222D1C) else NPanel)
-                .border(1.dp, if (chosen) NAccent.copy(.55f) else NLine, RoundedCornerShape(15.dp))
-                .clickable { if (!chosen) onSelectSubscription(item.id) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth().background(if (chosen) Color(0xFFE4E9D2) else W, RoundedCornerShape(3.dp))
+                .border(1.dp, if (chosen) B else L, RoundedCornerShape(3.dp))
+                .clickable { if (!chosen) onSelectSubscription(item.id) }.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VerifiedUser, null, tint = if (chosen) NAccent else NBlue); Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(item.serviceName, color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(item.trafficGb + " GB", color = NMuted, fontSize = 9.sp)
+                    Icon(Icons.Default.VerifiedUser, null, tint = B)
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.serviceName, color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(item.trafficGb + " GB", color = M, fontSize = 9.sp)
                     }
-                    if (chosen) Icon(Icons.Default.CheckCircle, null, tint = NAccent)
-                    IconButton(onClick = { onRemoveSubscription(item.id) }, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.DeleteOutline, null, tint = NMuted, modifier = Modifier.size(17.dp)) }
+                    if (chosen) Icon(Icons.Default.CheckCircle, null, tint = B)
+                    IconButton(onClick = { onRemoveSubscription(item.id) }) { Icon(Icons.Default.DeleteOutline, null, tint = M) }
                 }
                 if (chosen && usage != null) {
                     val fraction = (usage.used.toFloat() / usage.total.coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth().height(5.dp).clip(CircleShape), color = NAccent, trackColor = NLine)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(String.format("%.1f GB", usage.remaining / 1073741824.0) + " " + nLabel(english, "باقی‌مانده", "remaining"), color = NAccent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f)); Text(String.format("%.0f%%", fraction * 100f) + " " + nLabel(english, "مصرف‌شده", "used"), color = NMuted, fontSize = 9.sp)
+                    LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth().height(5.dp), color = B, trackColor = L)
+                    Row {
+                        Text(String.format("%.1f GB", usage.remaining / 1073741824.0) + " " + nLabel(english, "باقی‌مانده", "remaining"), color = B, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text(String.format("%.0f%%", fraction * 100f) + " " + nLabel(english, "مصرف", "used"), color = M, fontSize = 9.sp)
                     }
                 }
             }
         }
-        if (activation != null) item { TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text(nLabel(english, "حذف اشتراک انتخاب‌شده از این دستگاه", "REMOVE SELECTED SUBSCRIPTION"), color = NRed, fontSize = 9.sp) } }
+        if (activation != null) item { TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text(nLabel(english, "حذف اشتراک انتخاب‌شده از این دستگاه", "REMOVE SELECTED SUBSCRIPTION"), color = R, fontSize = 9.sp) } }
     }
 }
 
 @Composable
 internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().background(NBg).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
-        Eyebrow(nLabel(english, "کنترل برنامه / ۰۴", "APP CONTROL / 04"))
-        ScreenTitle(nLabel(english, "تنظیمات", "Settings"), nLabel(english, "تجربهٔ Yeki را مطابق سلیقه‌ات تنظیم کن.", "Tune your Yeki experience."))
-        Spacer(Modifier.height(25.dp)); Eyebrow(nLabel(english, "ترجیحات", "PREFERENCES")); Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(NPanel).clickable(onClick = onLanguage).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Language, null, tint = NBlue); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(nLabel(english, "زبان برنامه", "App language"), color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(if (english) "English" else "فارسی", color = NMuted, fontSize = 9.sp)
+    Column(Modifier.fillMaxSize().background(P).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
+        K("YEKI / PREFERENCES     04", B)
+        Spacer(Modifier.height(8.dp))
+        Heading(nLabel(english, "فضای تو.", "YOUR SPACE."), nLabel(english, "تنظیمات ساده، کنترل کامل.", "A few choices. Full control."))
+        Spacer(Modifier.height(20.dp))
+        Line()
+        Row(Modifier.fillMaxWidth().clickable(onClick = onLanguage).padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("01", color = B, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(nLabel(english, "زبان برنامه", "LANGUAGE"), color = I, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(if (english) "English" else "فارسی", color = M, fontSize = 9.sp)
             }
-            Icon(Icons.Default.ChevronRight, null, tint = NMuted)
+            Icon(Icons.Default.ArrowOutward, null, tint = B)
         }
-        Spacer(Modifier.height(7.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(NPanel).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.LightMode, null, tint = NAccent); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(nLabel(english, "حالت روشن", "Light appearance"), color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(nLabel(english, "تغییر ظاهر برنامه", "Change app appearance"), color = NMuted, fontSize = 9.sp)
+        Line()
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("02", color = B, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(nLabel(english, "حالت روشن", "LIGHT APPEARANCE"), color = I, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(nLabel(english, "تغییر ظاهر برنامه", "Change app appearance"), color = M, fontSize = 9.sp)
             }
-            Switch(checked = selectedTheme == "light", onCheckedChange = { onTheme(if (it) "light" else "yeki") })
+            Switch(checked = selectedTheme == "light", onCheckedChange = { onTheme(if (it) "light" else "yeki") },
+                colors = SwitchDefaults.colors(checkedThumbColor = W, checkedTrackColor = B))
         }
-        Spacer(Modifier.height(25.dp)); Eyebrow(nLabel(english, "پشتیبانی", "SUPPORT")); Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(NPanel).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.SupportAgent, null, tint = NBlue); Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(nLabel(english, "پشتیبانی Yeki", "Yeki support"), color = NText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("@AJIBMASTM", color = NMuted, fontSize = 9.sp)
+        Line()
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("03", color = B, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(nLabel(english, "پشتیبانی Yeki", "YEKI SUPPORT"), color = I, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("@AJIBMASTM", color = M, fontSize = 9.sp)
             }
+            Icon(Icons.Default.SupportAgent, null, tint = B)
         }
-        Spacer(Modifier.height(23.dp)); AppUpdateCard(english); Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text("YEKI", color = NAccent, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Spacer(Modifier.width(6.dp)); Text("SIGNAL / ANDROID", color = NMuted, fontSize = 8.sp, letterSpacing = 1.sp)
+        Line()
+        Spacer(Modifier.height(18.dp))
+        AppUpdateCard(english)
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Y/", color = B, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text("YEKI", color = I, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("INDEPENDENT CONNECTION", color = M, fontSize = 6.sp, letterSpacing = 1.sp)
+            }
+            Spacer(Modifier.weight(1f)); K("BUILT FOR YOU")
         }
     }
 }
 
 @Composable
 internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(NBg).padding(start = 13.dp, end = 13.dp, top = 7.dp, bottom = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        val entries = listOf(Triple(Tab.HOME, Icons.Default.Radar, nLabel(english, "خانه", "Home")),
-            Triple(Tab.SERVERS, Icons.Default.Explore, nLabel(english, "مقصدها", "Explore")),
-            Triple(Tab.SUBSCRIPTION, Icons.Default.Key, nLabel(english, "دسترسی", "Access")),
-            Triple(Tab.SETTINGS, Icons.Default.Tune, nLabel(english, "تنظیمات", "Settings")))
+    Row(Modifier.fillMaxWidth().background(P).border(.7.dp, L).padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val entries = listOf(Triple(Tab.HOME, Icons.Default.Home, nLabel(english, "خانه", "HOME")),
+            Triple(Tab.SERVERS, Icons.Default.Public, nLabel(english, "مقصدها", "ATLAS")),
+            Triple(Tab.SUBSCRIPTION, Icons.Default.Key, nLabel(english, "دسترسی", "ACCESS")),
+            Triple(Tab.SETTINGS, Icons.Default.Tune, nLabel(english, "تنظیمات", "SETUP")))
         entries.forEach { (tab, icon, label) ->
             val active = current == tab
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (active) NAccent else Color.Transparent)
-                .clickable { onSelect(tab) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(icon, null, tint = if (active) NBg else NMuted, modifier = Modifier.size(19.dp))
-                Text(label, color = if (active) NBg else NMuted, fontSize = 8.sp, fontWeight = if (active) FontWeight.Black else FontWeight.Medium)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(3.dp)).background(if (active) B else P)
+                .clickable { onSelect(tab) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(icon, null, tint = if (active) W else M, modifier = Modifier.size(17.dp))
+                Text(label, color = if (active) W else M, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp)
             }
         }
     }
@@ -417,23 +439,17 @@ internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    Box(Modifier.fillMaxSize().background(NBg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            Box(Modifier.size(102.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(NLine, style = Stroke(1.dp.toPx()))
-                    drawArc(NAccent, -90f, 250f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                }
-                Box(Modifier.size(66.dp).clip(RoundedCornerShape(20.dp)).background(NAccent), contentAlignment = Alignment.Center) {
-                    Text("Y", color = NBg, fontSize = 45.sp, fontWeight = FontWeight.Black)
-                }
+    Box(Modifier.fillMaxSize().background(P), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Y/", color = B, fontSize = 100.sp, lineHeight = 100.sp, fontWeight = FontWeight.Black, letterSpacing = (-12).sp)
+            Text("YEKI", color = I, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+            Text(nLabel(english, "اتصال مستقل. بدون مرز.", "INDEPENDENT CONNECTION. NO BORDERS."),
+                color = M, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(L)) {
+                Box(Modifier.fillMaxWidth(if (ready) 1f else .62f).fillMaxHeight().background(B))
             }
-            Text("YEKI", color = NText, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
-            Text(nLabel(english, "شبکهٔ خصوصی تو", "YOUR PRIVATE NETWORK"), color = NMuted, fontSize = 9.sp, letterSpacing = 1.6.sp)
-            Spacer(Modifier.height(5.dp))
-            Box(Modifier.width(45.dp).height(2.dp).clip(CircleShape).background(NPanel2)) {
-                Box(Modifier.fillMaxWidth(if (ready) 1f else .65f).fillMaxHeight().background(NAccent))
-            }
+            K("PRIVATE NETWORK / EST. 2026", B)
         }
     }
 }
