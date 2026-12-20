@@ -475,36 +475,20 @@ internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    val transition = rememberInfiniteTransition(label = "yeki-startup")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(3200), RepeatMode.Restart), label = "startup-orbit")
-    val pulse by transition.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "startup-pulse")
+    val pulse by rememberInfiniteTransition(label = "yeki-boot").animateFloat(.94f, 1.04f,
+        infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "boot-pulse")
     Box(Modifier.fillMaxSize().background(NBg), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val x = size.width * .5f
-            val y = size.height * .42f
-            for (i in 0..5) drawCircle(NLine.copy(alpha = .22f - i * .025f),
-                size.minDimension * (.12f + i * .065f), androidx.compose.ui.geometry.Offset(x, y), style = Stroke(1.dp.toPx()))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(126.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }, contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(NPanel, style = Stroke(1.dp.toPx()))
-                    drawArc(NAccent, -90f, 270f, false, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-                    rotate(angle) { drawCircle(NBlue, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(center.x, size.height * .035f)) }
-                }
-                Box(Modifier.size(78.dp).shadow(15.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(NAccent, Color(0xFF8CC65D)))),
-                    contentAlignment = Alignment.Center) {
-                    Text("Y", color = Color(0xFF111810), fontSize = 49.sp, fontWeight = FontWeight.Black)
-                }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(78.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(NAccent, Color(0xFF39B96B)))),
+                contentAlignment = Alignment.Center) {
+                Text("Y", color = Color(0xFF10251A), fontSize = 48.sp, fontWeight = FontWeight.Black)
             }
-            Spacer(Modifier.height(22.dp))
-            Text("YEKI VPN", color = NText, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            Spacer(Modifier.height(7.dp))
-            Text(nLabel(english, "شبکهٔ خصوصی تو در حال آماده‌سازی است", "YOUR PRIVATE NETWORK IS GETTING READY"),
-                color = NMuted, fontSize = 9.sp, letterSpacing = .5.sp)
-            Spacer(Modifier.height(20.dp))
-            LinearProgressIndicator(Modifier.width(145.dp).height(3.dp).clip(CircleShape), color = NAccent, trackColor = NLine)
+            Text("YEKI VPN", color = NText, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+            Text(nLabel(english, "شبکهٔ خصوصی تو", "YOUR PRIVATE NETWORK"), color = NMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(Modifier.width(130.dp).height(3.dp).clip(CircleShape), color = NAccent, trackColor = NLine)
+            Text(nLabel(english, "در حال آماده‌سازی اتصال امن", "Preparing secure connection"), color = NMuted, fontSize = 9.sp)
         }
     }
 }
