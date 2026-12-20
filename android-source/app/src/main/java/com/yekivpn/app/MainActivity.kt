@@ -285,6 +285,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
 private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) {
     Canvas(modifier) {
         val p = androidx.compose.ui.graphics.Path().apply {
@@ -300,6 +301,7 @@ private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) 
     }
 }
 
+@Composable
 private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
     val motion = rememberInfiniteTransition(label = "yeki-energy-engine")
     val orbitA by motion.animateFloat(0f, 360f, infiniteRepeatable(
