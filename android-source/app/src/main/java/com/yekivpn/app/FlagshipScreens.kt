@@ -45,13 +45,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val FlagBg = Color(0xFF080D10)
-private val FlagSurface = Color(0xFF111A1F)
-private val FlagInk = Color(0xFFF2F6F2)
-private val FlagMuted = Color(0xFF8C9BA0)
-private val FlagLine = Color(0xFF26373D)
-private val FlagLime = Color(0xFFC6F36A)
-private val FlagBlue = Color(0xFF64C9E8)
+private val FlagBg: Color get() = when (activeTheme) { "light" -> Color(0xFFF3F6F8); "forest" -> Color(0xFF0B1712); "midnight" -> Color(0xFF080817); else -> Color(0xFF080D10) }
+private val FlagSurface: Color get() = when (activeTheme) { "light" -> Color(0xFFFFFFFF); "forest" -> Color(0xFF102219); "midnight" -> Color(0xFF121226); else -> Color(0xFF111A1F) }
+private val FlagInk: Color get() = if (activeTheme == "light") Color(0xFF17232D) else Color(0xFFF2F6F2)
+private val FlagMuted: Color get() = if (activeTheme == "light") Color(0xFF657481) else Color(0xFF8C9BA0)
+private val FlagLine: Color get() = when (activeTheme) { "light" -> Color(0xFFD6E0E7); "forest" -> Color(0xFF254637); else -> Color(0xFF26373D) }
+private val FlagLime: Color get() = when (activeTheme) { "light" -> Color(0xFF087F9C); "forest" -> Color(0xFF78DDA5); else -> Color(0xFFC6F36A) }
+private val FlagBlue: Color get() = when (activeTheme) { "light" -> Color(0xFF087F9C); "forest" -> Color(0xFF7BE8B7); else -> Color(0xFF64C9E8) }
 private val FlagRed = Color(0xFFFF806B)
 
 @Composable
