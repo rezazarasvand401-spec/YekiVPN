@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitAll
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -424,7 +425,7 @@ private fun YekiApp() {
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
+                val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
                 val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
                 val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
                     fresh.copy(latencyMs = it.latencyMs, online = it.online)
@@ -521,7 +522,7 @@ private fun YekiApp() {
                                         try {
                                             val selected = activation ?: throw IllegalStateException("ابتدا اشتراک را فعال کن.")
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
-                                            val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
+                                            val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
                                             subscriptionUsage = payload.usage
                                             val cached = servers
                                             val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
@@ -549,10 +550,12 @@ private fun YekiApp() {
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                                             prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                                            val reachable = measured.count { it.online == true }
                                             message = when {
-                                                !canMeasurePing -> "فهرست سرورها با موفقیت دریافت شد؛ ${parsed.size} سرور. برای پینگ تازه، VPN را قطع کن."
-                                                pingWarning != null -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد، اما سنجش پینگ انجام نشد."
-                                                else -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
+                                                !canMeasurePing -> "فهرست سرورها با موفقیت دریافت شد؛ ${parsed.size} سرور. برای سنجش تازه، VPN را قطع کن."
+                                                pingWarning != null -> "فهرست دریافت شد؛ سنجش اتصال کامل نشد: ${pingWarning.take(100)}"
+                                                reachable == 0 -> "فهرست دریافت شد، اما هیچ‌کدام از ${parsed.size} پورت سرورها پاسخ TCP ندادند."
+                                                else -> "${parsed.size} سرور دریافت شد؛ ${reachable} سرور از نظر TCP در دسترس است."
                                             }
                                         } catch (e: Exception) {
                                             val detail = e.message?.take(180)?.ifBlank { null } ?: "خطای نامشخص"
