@@ -409,6 +409,7 @@ private fun YekiApp() {
     val activation = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     var servers by remember { mutableStateOf(activation?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()) }
     var refreshingServers by remember { mutableStateOf(false) }
+    var serverSyncError by remember { mutableStateOf<String?>(null) }
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
     var message by remember { mutableStateOf<String?>(null) }
     var startupReady by remember { mutableStateOf(false) }
@@ -464,7 +465,8 @@ private fun YekiApp() {
     LaunchedEffect(activation?.id, activation?.subscriptionUrl) {
         val selected = activation ?: return@LaunchedEffect
         val url = selected.subscriptionUrl
-        // Refresh on activation/app entry and periodically while the app is in use.
+        // Sync on activation/app entry. Retry failures quickly instead of sleeping for 15 minutes.
+        var consecutiveFailures = 0
         while (true) {
             refreshingServers = true
             try {
@@ -490,11 +492,15 @@ private fun YekiApp() {
                 if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
                 lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                 prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                serverSyncError = null
+                consecutiveFailures = 0
             } catch (e: Exception) {
-                if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                consecutiveFailures += 1
+                serverSyncError = e.message?.take(220) ?: "خطای نامشخص هنگام همگام‌سازی"
+                if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${serverSyncError}"
                 if (!startupReady) completeStartupInitialization()
             } finally { refreshingServers = false }
-            delay(15 * 60 * 1000L)
+            delay(if (consecutiveFailures > 0) (5000L * consecutiveFailures).coerceAtMost(60000L) else 15 * 60 * 1000L)
         }
     }
     LaunchedEffect(vpnState.status, vpnState.message) {
@@ -595,6 +601,7 @@ private fun YekiApp() {
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                                             prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                                            serverSyncError = null
                                             val reachable = measured.count { it.online == true }
                                             message = when {
                                                 !canMeasurePing -> "فهرست سرورها با موفقیت دریافت شد؛ ${parsed.size} سرور. برای سنجش تازه، VPN را قطع کن."
@@ -603,12 +610,14 @@ private fun YekiApp() {
                                                 else -> "${parsed.size} سرور دریافت شد؛ ${reachable} سرور از نظر TCP در دسترس است."
                                             }
                                         } catch (e: Exception) {
-                                            val detail = e.message?.take(180)?.ifBlank { null } ?: "خطای نامشخص"
+                                            val detail = e.message?.take(220)?.ifBlank { null } ?: "خطای نامشخص"
+                                            serverSyncError = detail
                                             message = "دریافت فهرست سرورها ناموفق بود: $detail"
                                         } finally { refreshingServers = false }
                                     }
                                 },
-                                onSelect = { selectedServer = it }
+                                onSelect = { selectedServer = it },
+                                syncError = serverSyncError
                             )
                             Tab.SUBSCRIPTION -> AtelierSubscriptionScreen(
                                 english = english,
