@@ -11,6 +11,7 @@ import org.json.JSONArray
 import libXray.LibXray
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -471,7 +472,7 @@ private fun YekiApp() {
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
-                val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
+                val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
                 val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
                 val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
                     fresh.copy(latencyMs = it.latencyMs, online = it.online)
@@ -493,6 +494,8 @@ private fun YekiApp() {
                 prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
                 serverSyncError = null
                 consecutiveFailures = 0
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 consecutiveFailures += 1
                 serverSyncError = e.message?.take(220) ?: "خطای نامشخص هنگام همگام‌سازی"
@@ -610,6 +613,8 @@ private fun YekiApp() {
                                                 reachable == 0 -> "فهرست دریافت شد، اما هیچ‌کدام از ${parsed.size} پورت سرورها پاسخ TCP ندادند."
                                                 else -> "${parsed.size} سرور دریافت شد؛ ${reachable} سرور از نظر TCP در دسترس است."
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             val detail = e.message?.take(220)?.ifBlank { null } ?: "خطای نامشخص"
                                             serverSyncError = detail
