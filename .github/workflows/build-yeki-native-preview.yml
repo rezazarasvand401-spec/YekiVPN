@@ -100,7 +100,17 @@ jobs:
       - name: Build native UI preview APK
         run: |
           set -euo pipefail
-          gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleDebug
+          for attempt in 1 2 3; do
+            if gradle --init-script /tmp/compose-compat.init.gradle --no-daemon -p android-source assembleDebug; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Gradle build failed after 3 attempts"
+              exit 1
+            fi
+            echo "Gradle dependency/build attempt $attempt failed; retrying after Maven Central cooldown"
+            sleep 25
+          done
           APK="android-source/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           ls -lh "$APK"
