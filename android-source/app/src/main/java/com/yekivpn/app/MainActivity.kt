@@ -165,28 +165,71 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
     )
 }
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
-    val req = JSONObject().put("apiVersion", 3).put("method", "convertShareLinksToXrayJson")
-        .put("payload", JSONObject().put("text", subscriptionText))
-    val response = JSONObject(LibXray.invoke(req.toString()))
-    if (!response.optBoolean("success", false)) throw IllegalStateException("تبدیل اشتراک ناموفق بود: ${response.optString("error")}")
-    val outbounds = response.optJSONObject("data")?.optJSONArray("outbounds")
-        ?: throw IllegalStateException("فهرست سرورها در اشتراک پیدا نشد.")
+    val clean = subscriptionText.trim().removePrefix("\uFEFF")
+    require(clean.isNotBlank()) { "متن اشتراک خالی است." }
+
+    fun invokeConverter(text: String): JSONObject {
+        val request = JSONObject().put("apiVersion", 3)
+            .put("method", "convertShareLinksToXrayJson")
+            .put("payload", JSONObject().put("text", text))
+        val response = JSONObject(LibXray.invoke(request.toString()))
+        if (!response.optBoolean("success", false)) {
+            throw IllegalStateException(response.optString("error").ifBlank { "موتور نتوانست لینک‌های اشتراک را تبدیل کند." })
+        }
+        return response.optJSONObject("data") ?: throw IllegalStateException("پاسخ موتور فاقد دادهٔ سرورهاست.")
+    }
+
+    val data = try {
+        if (clean.startsWith("{")) {
+            val root = JSONObject(clean)
+            root.optJSONObject("data") ?: root
+        } else invokeConverter(clean)
+    } catch (first: Exception) {
+        val decoded = runCatching {
+            String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8).trim().removePrefix("\uFEFF")
+        }.getOrNull()
+        if (decoded.isNullOrBlank() || decoded == clean) {
+            throw IllegalStateException("تبدیل فهرست سرورها ناموفق بود: " + (first.message ?: "خطای موتور"), first)
+        }
+        try {
+            if (decoded.startsWith("{")) {
+                val root = JSONObject(decoded)
+                root.optJSONObject("data") ?: root
+            } else invokeConverter(decoded)
+        } catch (second: Exception) {
+            throw IllegalStateException("خواندن فهرست سرورها ناموفق بود؛ قالب اشتراک قابل تبدیل نیست: " +
+                (second.message ?: first.message ?: "خطای موتور"), second)
+        }
+    }
+
+    val outbounds = data.optJSONArray("outbounds")
+        ?: throw IllegalStateException("پاسخ اشتراک فهرست outbounds ندارد؛ کلیدهای دریافتی: " +
+            data.keys().asSequence().take(8).joinToString())
     val result = mutableListOf<ServerEntry>()
     for (i in 0 until outbounds.length()) {
         val ob = outbounds.optJSONObject(i) ?: continue
-        val protocol = ob.optString("protocol")
-        if (protocol in setOf("freedom", "blackhole", "dns")) continue
-        val tag = ob.optString("tag").ifBlank { "yeki-node-$i" }
+        val protocol = ob.optString("protocol").ifBlank { "VPN" }
+        if (protocol.lowercase() in setOf("freedom", "blackhole", "dns")) continue
+        val tag = ob.optString("tag").ifBlank {
+            ob.optString("remarks").ifBlank { ob.optString("name").ifBlank { "yeki-node-$i" } }
+        }
         val settings = ob.optJSONObject("settings") ?: JSONObject()
         val vnext = settings.optJSONArray("vnext")?.optJSONObject(0)
         val server = settings.optJSONArray("servers")?.optJSONObject(0)
-        val host = vnext?.optString("address").orEmpty().ifBlank { server?.optString("address").orEmpty() }
-        val port = (vnext?.optInt("port") ?: 0).takeIf { it > 0 } ?: (server?.optInt("port") ?: 0)
+        val host = sequenceOf(
+            vnext?.optString("address"), server?.optString("address"),
+            settings.optString("address"), settings.optString("server"),
+            ob.optString("address"), ob.optString("server"), ob.optString("host")
+        ).filterNotNull().firstOrNull { it.isNotBlank() }.orEmpty()
+        val port = sequenceOf(
+            vnext?.optInt("port") ?: 0, server?.optInt("port") ?: 0,
+            settings.optInt("port"), ob.optInt("port")
+        ).firstOrNull { it in 1..65535 } ?: 0
         val normalized = JSONObject().put("outbounds", JSONArray().put(JSONObject(ob.toString())))
         result += ServerEntry(tag, tag, protocol.uppercase(), host, port, normalized.toString())
     }
     val unique = result.distinctBy { it.tag }
-    if (unique.isEmpty()) throw IllegalStateException("اشتراک هیچ سرور قابل استفاده‌ای ندارد؛ فهرست قبلی حفظ شد.")
+    if (unique.isEmpty()) throw IllegalStateException("اشتراک دریافت شد اما هیچ سرور قابل استفاده‌ای در آن پیدا نشد.")
     return unique
 }
 
