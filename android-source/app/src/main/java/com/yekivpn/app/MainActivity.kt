@@ -1091,7 +1091,7 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
-private var activeTheme by mutableStateOf("yeki")
+internal var activeTheme by mutableStateOf("yeki")
 private val RBg get() = when (activeTheme) { "light" -> Color(0xFFF3F6F8); "forest" -> Color(0xFF0B1712); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
 private val RInk get() = if (activeTheme == "light") Color(0xFF17232D) else Color(0xFFF3F7FA)
 private val RMuted get() = if (activeTheme == "light") Color(0xFF657481) else Color(0xFF81909E)
