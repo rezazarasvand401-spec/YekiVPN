@@ -2156,204 +2156,170 @@ private fun AetherHomeScreen(
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
     val failed = connectionStatus == "error"
-    val motion = rememberInfiniteTransition(label = "nebula-dashboard")
-    val drift by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(7200, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Reverse), label = "nebula-drift")
-    val status = when {
-        connected -> Color(0xFF6DFFD0)
-        connecting -> Color(0xFFFFC078)
-        failed -> Color(0xFFFF6D86)
-        else -> Color(0xFF7ADFFF)
-    }
-    Box(Modifier.fillMaxSize().background(Color(0xFF030712))) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF07152B), Color(0xFF030712), Color(0xFF050817))))
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF173B69).copy(alpha=.34f), Color.Transparent), Offset(w*.52f,h*.31f), w*.72f), w*.72f, Offset(w*.52f,h*.31f))
-            for (i in 0 until 76) {
-                val x = (i * 83.17f + drift * (i % 5 + 1) * 13f) % w
-                val y = (i * 47.31f + (1f-drift) * (i % 7 + 1) * 9f) % h
-                val alpha = .12f + (i % 5) * .075f
-                drawCircle(if(i%9==0) Color(0xFF72E9FF).copy(alpha=alpha) else Color.White.copy(alpha=alpha*.65f), (if(i%8==0)1.7f else .8f).dp.toPx(), Offset(x,y))
+    val accent = if (connected) Color(0xFFB7D6A1) else if (failed) Color(0xFFE28A7B) else Color(0xFFD8B879)
+    val motion = rememberInfiniteTransition(label = "editorial-home")
+    val breathe by motion.animateFloat(0.94f, 1f, infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "connect-breathe")
+    LazyColumn(
+        Modifier.fillMaxSize().background(Color(0xFF10100F)),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 30.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("YEKI  /  PRIVATE NETWORK", color = Color(0xFFD8B879), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+                    Text(if (english) "Good to have\nyou back." else "خوش آمدی؛\nاتصال در اختیار توست.", color = Color(0xFFF2EEE5), fontSize = 29.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("01 — 04", color = Color(0xFF766F62), fontSize = 9.sp, letterSpacing = 1.4.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
+                        Spacer(Modifier.width(7.dp))
+                        Text(when { connected -> if (english) "PROTECTED" else "محافظت فعال"; connecting -> if (english) "CONNECTING" else "در حال اتصال"; failed -> if (english) "ATTENTION" else "نیازمند بررسی"; else -> if (english) "STANDBY" else "آماده اتصال" }, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    }
+                }
             }
-            drawLine(Color(0xFF6FDFFF).copy(alpha=.045f), Offset(0f,h*.22f), Offset(w,h*.22f), 1.dp.toPx())
-            drawLine(Color(0xFF6FDFFF).copy(alpha=.035f), Offset(0f,h*.76f), Offset(w,h*.76f), 1.dp.toPx())
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start=20.dp,end=20.dp,top=18.dp,bottom=28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Text(if(english)"YEKI / COMMAND CENTER" else "YEKI / مرکز کنترل", color=Color(0xFF75DFFF), fontSize=9.sp, fontWeight=FontWeight.Black, letterSpacing=2.sp)
-                        Text(if(english)"Your world.\nWithout borders." else "دنیای تو؛\nبدون مرز.", color=Color(0xFFF2F7FF), fontSize=29.sp, lineHeight=34.sp, fontWeight=FontWeight.Black)
-                        Text(if(english)"A private route, engineered around you." else "یک مسیر خصوصی؛ با قدرتی فراتر از انتظار.", color=Color(0xFF91A9C8), fontSize=10.sp)
+        item {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF39352D)))
+        }
+        item {
+            Column(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (english) "THE PRIVATE LINE" else "خط ارتباط خصوصی", color = Color(0xFF8F8778), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
+                Spacer(Modifier.height(20.dp))
+                Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val r = size.minDimension * .39f
+                        drawCircle(Color(0xFF28251F), r, Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                        drawCircle(Color(0xFF3B3529), r * .78f, Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                        drawCircle(Color(0xFF1E1C18), r * .58f, Offset(cx, cy))
+                        drawLine(Color(0xFFD8B879).copy(alpha = .8f), Offset(cx-r*.52f, cy+r*.34f), Offset(cx, cy-r*.54f), 3.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(Color(0xFFD8B879).copy(alpha = .8f), Offset(cx, cy-r*.54f), Offset(cx+r*.52f, cy+r*.34f), 3.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(Color(0xFFD8B879).copy(alpha = .45f), Offset(cx-r*.28f, cy+r*.08f), Offset(cx+r*.28f, cy+r*.08f), 2.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(accent.copy(alpha = .9f), 3.dp.toPx(), Offset(cx+r*.91f, cy-r*.18f))
                     }
-                    Surface(color=status.copy(alpha=.10f), shape=RoundedCornerShape(30.dp), border=androidx.compose.foundation.BorderStroke(1.dp,status.copy(alpha=.35f))) {
-                        Row(Modifier.padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(status))
-                            Spacer(Modifier.width(6.dp))
-                            Text(when{connected->if(english)"LIVE"else"متصل";connecting->if(english)"LINKING"else"درحال اتصال";failed->if(english)"ALERT"else"خطا";else->if(english)"READY"else"آماده"},color=status,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.7.sp)
-                        }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (connected) "ON" else if (connecting) "..." else "Y", color = Color(0xFFF4EFE4), fontSize = 47.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp)
+                        Text(if (connected) (if (english) "SECURE LINE" else "مسیر امن فعال") else if (connecting) (if (english) "ESTABLISHING" else "در حال برقراری") else (if (english) "READY WHEN YOU ARE" else "هر وقت آماده‌ای"), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    onClick = onConnect,
+                    enabled = !connecting,
+                    modifier = Modifier.fillMaxWidth().height(58.dp).graphicsLayer { scaleX = breathe; scaleY = breathe },
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFD8B879)
+                ) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (connected) (if (english) "DISCONNECT" else "قطع اتصال") else if (connecting) (if (english) "CONNECTING" else "در حال اتصال") else (if (english) "ESTABLISH PRIVATE CONNECTION" else "برقراری اتصال خصوصی"), modifier = Modifier.weight(1f), color = Color(0xFF17140F), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                        Icon(if (connected) Icons.Default.PowerOff else Icons.Default.ArrowForward, null, tint = Color(0xFF17140F), modifier = Modifier.size(19.dp))
                     }
                 }
             }
-            item {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0D2543),Color(0xFF091426),Color(0xFF10102B))))
-                    .border(1.dp,Color(0xFF37618A).copy(alpha=.55f),RoundedCornerShape(30.dp))) {
-                    Canvas(Modifier.matchParentSize()) {
-                        val c=Offset(size.width*.5f,size.height*.52f)
-                        drawCircle(Color(0xFF39CFFF).copy(alpha=.06f),size.minDimension*.48f,c)
-                        drawCircle(Color(0xFF7A7BFF).copy(alpha=.045f),size.minDimension*.40f,c,style=Stroke(1.dp.toPx()))
-                    }
-                    Column(Modifier.fillMaxWidth().padding(top=15.dp,bottom=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(if(english)"QUANTUM TUNNEL / XRAY CORE" else "تونل کوانتومی / هسته XRAY",color=Color(0xFF83DFFF),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-                        CosmicConnectionCore(english,connected,connecting,failed,onConnect)
-                        Text(if(english)"ENCRYPTED • PRIVATE • UNRESTRICTED" else "رمزگذاری‌شده • خصوصی • بدون محدودیت",color=Color(0xFF7895B8),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
-                    }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                Column(Modifier.weight(1f).padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(serverCount.toString().padStart(2, '0'), color = Color(0xFFF1EBDD), fontSize = 26.sp, fontWeight = FontWeight.Light)
+                    Text(if (english) "AVAILABLE ROUTES" else "مسیرهای در دسترس", color = Color(0xFF8D8578), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
+                Box(Modifier.width(1.dp).height(48.dp).background(Color(0xFF39352D)))
+                Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(if (connected) "LIVE" else "AES", color = Color(0xFFF1EBDD), fontSize = 26.sp, fontWeight = FontWeight.Light)
+                    Text(if (english) "ENCRYPTION STATUS" else "وضعیت رمزگذاری", color = Color(0xFF8D8578), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
             }
-            item {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        Triple(serverCount.toString(),if(english)"ACTIVE NODES" else "سرورهای در دسترس",Color(0xFF66DFFF)),
-                        Triple("AES / TLS",if(english)"SECURITY LAYER" else "لایه امنیتی",Color(0xFFB39AFF))
-                    ).forEach { (value,label,accent) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(19.dp))
-                            .background(Color(0xFF0A1424).copy(alpha=.94f))
-                            .border(1.dp,Color(0xFF263D5A),RoundedCornerShape(19.dp)).padding(14.dp),
-                            verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.width(24.dp).height(3.dp).clip(CircleShape).background(accent))
-                            Text(value,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black)
-                            Text(label,color=Color(0xFF829BB9),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.7.sp)
-                        }
+        }
+        item {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF39352D)))
+        }
+        item {
+            Surface(onClick = onServers, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
+                Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (english) "YOUR DESTINATION" else "مقصد اتصال", color = Color(0xFF8D8578), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                        Text(server ?: if (english) "Smart route" else "مسیر هوشمند", color = Color(0xFFF1EBDD), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Icon(Icons.Default.ArrowOutward, null, tint = Color(0xFFD8B879), modifier = Modifier.size(20.dp))
                 }
             }
-            item {
-                Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xFF0B1728),
-                    shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2C4969))) {
-                    Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF153653)),contentAlignment=Alignment.Center) {
-                            Icon(Icons.Default.Public,null,tint=Color(0xFF72DFFF),modifier=Modifier.size(23.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Text(if(english)"CURRENT DESTINATION" else "مقصد فعلی",color=Color(0xFF7896B8),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.1.sp)
-                            Text(server ?: if(english)"Smart Route" else "مسیر هوشمند",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        }
-                        Icon(Icons.Default.ArrowForward,null,tint=Color(0xFF72DFFF),modifier=Modifier.size(19.dp))
+        }
+        item {
+            Surface(onClick = onActivate, modifier = Modifier.fillMaxWidth(), color = Color(0xFF1B1915), shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF39352D))) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Key, null, tint = Color(0xFFD8B879), modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (english) "MEMBERSHIP & ACCESS" else "اشتراک و دسترسی", color = Color(0xFFF1EBDD), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                        Text(if (english) "Manage your private key" else "مدیریت کلید اختصاصی", color = Color(0xFF8D8578), fontSize = 9.sp)
                     }
-                }
-            }
-            item {
-                Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color.Transparent,
-                    shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF6655A8))) {
-                    Row(Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF171A36),Color(0xFF10172B)))).padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Icons.Default.Key,null,tint=Color(0xFFB7A1FF),modifier=Modifier.size(22.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                            Text(if(english)"ACCESS & MEMBERSHIP" else "کلید و اشتراک",color=Color(0xFFC6B5FF),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.8.sp)
-                            Text(if(english)"Manage your Yeki access" else "مدیریت دسترسی اختصاصی Yeki",color=Color(0xFFCBD6E8),fontSize=10.sp)
-                        }
-                        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFFB7A1FF))
-                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = Color(0xFFD8B879))
                 }
             }
         }
     }
 }
 
-
-
-
 @Composable
 private fun YekiLoginPortal(english: Boolean, onActivate: () -> Unit) {
-    val motion = rememberInfiniteTransition(label = "nebula-login")
-    val orbit by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(26000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-orbit")
-    val reverse by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(19000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "earth-reverse")
-    val breathe by motion.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "earth-breathe")
-    val cyan = Color(0xFF68E8FF)
-    val violet = Color(0xFF8A78FF)
-    Box(Modifier.fillMaxSize().background(Color(0xFF030611))) {
+    val motion = rememberInfiniteTransition(label = "atelier-login")
+    val reveal by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Reverse), label = "light-reveal")
+    val gold = Color(0xFFD8B879)
+    Box(Modifier.fillMaxSize().background(Color(0xFF10100F))) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF081B36), Color(0xFF030611), Color(0xFF07091A))))
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF1B5A91).copy(alpha=.28f), Color.Transparent), Offset(w*.5f,h*.43f), w*.72f), w*.72f, Offset(w*.5f,h*.43f))
-            for (i in 0 until 95) {
-                val x = (i*71.7f + orbit*(i%4+1)*.025f) % w
-                val y = (i*43.9f + reverse*(i%5+1)*.018f) % h
-                drawCircle(if(i%11==0) cyan.copy(alpha=.65f) else Color.White.copy(alpha=.25f), (if(i%9==0)1.8f else .75f).dp.toPx(), Offset(x,y))
+            val w = size.width
+            val h = size.height
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF242019), Color(0xFF10100F), Color(0xFF090909))))
+            val x = w * (.12f + reveal * .76f)
+            drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = .12f), Color.Transparent), Offset(x, h * .38f), w * .72f), w * .72f, Offset(x, h * .38f))
+            for (i in 0..12) {
+                val y = h * (.12f + i * .058f)
+                drawLine(Color(0xFFD8B879).copy(alpha = .035f), Offset(0f, y), Offset(w, y + w * .11f), 1.dp.toPx())
             }
+            drawLine(gold.copy(alpha = .42f), Offset(w * .12f, h * .22f), Offset(w * .12f, h * .69f), 1.dp.toPx())
+            drawLine(gold.copy(alpha = .42f), Offset(w * .12f, h * .69f), Offset(w * .30f, h * .69f), 1.dp.toPx())
         }
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal=24.dp, vertical=18.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(cyan,Color(0xFF567DFF),violet))), contentAlignment=Alignment.Center) {
-                    YekiGlyph(Modifier.size(29.dp), Color(0xFF06101B))
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 25.dp, vertical = 22.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YEKI", color = Color(0xFFF2EEE5), fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+                    Text("PRIVATE NETWORK  /  EST. 2026", color = gold, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text("YEKI VPN", color=Color.White, fontSize=17.sp, fontWeight=FontWeight.Black, letterSpacing=2.8.sp)
-                    Text(if(english)"YOUR PRIVATE UNIVERSE" else "جهان خصوصی تو", color=Color(0xFF91B7D9), fontSize=8.sp, letterSpacing=1.6.sp)
-                }
-                Text("01 / SECURE", color=cyan.copy(alpha=.85f), fontSize=8.sp, fontWeight=FontWeight.Black)
+                Text("01", color = gold, fontSize = 12.sp, fontWeight = FontWeight.Light, letterSpacing = 2.sp)
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment=Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val c=Offset(size.width*.5f,size.height*.46f)
-                    val r=size.minDimension*.285f*breathe
-                    drawCircle(Color(0xFF38CFFF).copy(alpha=.08f),r*1.72f,c)
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFF2A80B6).copy(alpha=.55f),Color(0xFF102C55),Color(0xFF071329),Color(0xFF030A18)),c,r*1.12f),r*1.12f,c)
-                    drawCircle(Color(0xFF79DFFF).copy(alpha=.62f),r*1.12f,c,style=Stroke(1.2.dp.toPx()))
-                    rotate(orbit,c) {
-                        drawOval(Color(0xFF6ADFFF).copy(alpha=.40f),Offset(c.x-r*1.65f,c.y-r*.52f),androidx.compose.ui.geometry.Size(r*3.3f,r*1.04f),style=Stroke(1.2.dp.toPx()))
-                        drawArc(Brush.sweepGradient(listOf(Color.Transparent,cyan,violet,Color.Transparent)),210f,92f,false,Offset(c.x-r*1.65f,c.y-r*.52f),androidx.compose.ui.geometry.Size(r*3.3f,r*1.04f),style=Stroke(2.5.dp.toPx(),cap=StrokeCap.Round))
-                        drawCircle(Color.White,3.dp.toPx(),Offset(c.x+r*1.65f,c.y))
-                    }
-                    rotate(reverse,c) {
-                        drawOval(Color(0xFF9A8BFF).copy(alpha=.28f),Offset(c.x-r*1.38f,c.y-r*.95f),androidx.compose.ui.geometry.Size(r*2.76f,r*1.9f),style=Stroke(1.dp.toPx()))
-                        drawArc(Brush.sweepGradient(listOf(Color.Transparent,violet,cyan,Color.Transparent)),25f,65f,false,Offset(c.x-r*1.38f,c.y-r*.95f),androidx.compose.ui.geometry.Size(r*2.76f,r*1.9f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-                    }
-                    drawOval(Color(0xFF6DDCFF).copy(alpha=.30f),Offset(c.x-r*.90f,c.y-r*1.12f),androidx.compose.ui.geometry.Size(r*1.8f,r*2.24f),style=Stroke(1.dp.toPx()))
-                    drawOval(Color(0xFF6DDCFF).copy(alpha=.22f),Offset(c.x-r*.43f,c.y-r*1.12f),androidx.compose.ui.geometry.Size(r*.86f,r*2.24f),style=Stroke(1.dp.toPx()))
-                    drawOval(Color(0xFF6DDCFF).copy(alpha=.22f),Offset(c.x-r,c.y-r*.37f),androidx.compose.ui.geometry.Size(r*2f,r*.74f),style=Stroke(1.dp.toPx()))
-                    drawOval(Color(0xFF6DDCFF).copy(alpha=.15f),Offset(c.x-r,c.y-r*.72f),androidx.compose.ui.geometry.Size(r*2f,r*1.44f),style=Stroke(1.dp.toPx()))
-                    val land=Color(0xFF65C8B2).copy(alpha=.40f)
-                    drawOval(land,Offset(c.x-r*.55f,c.y-r*.45f),androidx.compose.ui.geometry.Size(r*.56f,r*.40f))
-                    drawOval(land,Offset(c.x+r*.05f,c.y-r*.20f),androidx.compose.ui.geometry.Size(r*.43f,r*.31f))
-                    drawOval(land,Offset(c.x-r*.17f,c.y+r*.18f),androidx.compose.ui.geometry.Size(r*.28f,r*.56f))
-                    drawLine(Brush.horizontalGradient(listOf(Color.Transparent,cyan.copy(alpha=.65f),Color.Transparent),startX=c.x-r,endX=c.x+r),Offset(c.x-r,c.y+r*.12f),Offset(c.x+r,c.y+r*.12f),1.3.dp.toPx())
-                }
-                listOf("🇩🇪","🇺🇸","🇹🇷","🇳🇱","🇫🇷").forEachIndexed { index, flag ->
-                    val angle=(orbit+index*72f)*Math.PI.toFloat()/180f
-                    Box(Modifier.align(Alignment.Center).offset(x=(kotlin.math.cos(angle)*104f).dp,y=(kotlin.math.sin(angle)*104f).dp).size(35.dp)
-                        .shadow(12.dp,CircleShape).clip(CircleShape).background(Color(0xFF132B47))
-                        .border(1.dp,cyan.copy(alpha=.45f),CircleShape),contentAlignment=Alignment.Center) {
-                        Text(flag,fontSize=17.sp)
-                    }
-                }
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom=8.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(if(english)"ONE WORLD. YOUR PRIVATE ROUTE." else "یک جهان؛ مسیر خصوصی خودت.",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"Connect beyond limits with Yeki's secure network." else "با شبکه امن Yeki، فراتر از محدودیت‌ها متصل شو.",color=Color(0xFF9AB1CE),fontSize=10.sp,textAlign=TextAlign.Center)
-                }
-            }
-            Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth().height(58.dp).shadow(18.dp,RoundedCornerShape(19.dp)),shape=RoundedCornerShape(19.dp),color=Color.Transparent) {
-                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFF7CEBFF),Color(0xFF6D9CFF),Color(0xFF9D82FF)))),contentAlignment=Alignment.Center) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Icon(Icons.Default.Key,null,tint=Color(0xFF061321),modifier=Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(if(english)"SIGN IN WITH ACCESS KEY" else "ورود با کلید اختصاصی",color=Color(0xFF061321),fontSize=12.sp,fontWeight=FontWeight.Black)
+            Spacer(Modifier.height(30.dp))
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Text(if (english) "YOUR WORLD.\nON YOUR TERMS." else "جهان تو؛\nبا انتخاب خودت.", color = Color(0xFFF2EEE5), fontSize = 39.sp, lineHeight = 47.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.2).sp)
+                    Box(Modifier.width(54.dp).height(2.dp).background(gold))
+                    Text(if (english) "A quieter, safer way to move online." else "راهی آرام‌تر، امن‌تر و آزادتر برای حضور آنلاین.", color = Color(0xFFAAA294), fontSize = 11.sp, lineHeight = 19.sp)
+                    Spacer(Modifier.height(22.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Y", color = gold.copy(alpha = .9f), fontSize = 118.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (-12).sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("PRIVATE", color = Color(0xFFF2EEE5), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.3.sp)
+                            Text("BY DESIGN", color = gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            Text(if (english) "No noise. Just connection." else "بدون شلوغی؛ فقط اتصال.", color = Color(0xFF817A6E), fontSize = 8.sp)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    Icon(Icons.Default.Shield,null,tint=Color(0xFF6DE6C3),modifier=Modifier.size(13.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if(english)"PRIVATE ACCESS • ENCRYPTED CONNECTION" else "دسترسی اختصاصی • اتصال رمزگذاری‌شده",color=Color(0xFF7795B8),fontSize=8.sp,fontWeight=FontWeight.Bold)
+                Text("01 / 04     SECURE ACCESS", Modifier.align(Alignment.BottomStart), color = Color(0xFF817A6E), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Surface(onClick = onActivate, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(7.dp), color = gold) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (english) "ENTER WITH ACCESS KEY" else "ورود با کلید اختصاصی", modifier = Modifier.weight(1f), color = Color(0xFF17140F), fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = .9.sp)
+                        Icon(Icons.Default.ArrowOutward, null, tint = Color(0xFF17140F), modifier = Modifier.size(20.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Shield, null, tint = gold, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text(if (english) "ENCRYPTED ACCESS  ·  YEKI NETWORK" else "دسترسی رمزگذاری‌شده  ·  شبکه YEKI", color = Color(0xFF817A6E), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                 }
             }
         }
