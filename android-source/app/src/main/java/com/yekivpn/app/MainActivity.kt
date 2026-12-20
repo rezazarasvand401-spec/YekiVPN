@@ -406,8 +406,8 @@ private fun YekiApp() {
         if (startupMinimumElapsed) startupReady = true
     }
     LaunchedEffect(Unit) {
-        // Keep the cinematic boot sequence visible for a deliberate minimum duration.
-        delay(6800)
+        // Keep only a brief transition; never add a multi-second artificial startup wait.
+        delay(850)
         startupMinimumElapsed = true
         if (startupInitializationFinished) startupReady = true
     }
