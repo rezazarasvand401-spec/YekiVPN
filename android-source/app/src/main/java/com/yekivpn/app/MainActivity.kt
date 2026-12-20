@@ -114,10 +114,8 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
                 instanceFollowRedirects = true
                 requestMethod = "GET"
                 setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
-                setRequestProperty("Accept-Encoding", "identity")
                 setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("Connection", "close")
-                setRequestProperty("User-Agent", "YekiVPN-Android/0.9.7")
+                setRequestProperty("User-Agent", "YekiVPN-Android/0.5.0")
             }
             try {
                 val code = c.responseCode
@@ -136,7 +134,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
                         val n = input.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > 2 * 1024 * 1024) throw IllegalStateException("حجم اشتراک بیش از حد مجاز است.")
+                        if (total > 4 * 1024 * 1024) throw IllegalStateException("حجم فایل اشتراک بیش از حد مجاز است.")
                         out.write(buf, 0, n)
                     }
                     out.toByteArray()
@@ -465,6 +463,7 @@ private fun YekiApp() {
     LaunchedEffect(activation?.id, activation?.subscriptionUrl) {
         val selected = activation ?: return@LaunchedEffect
         val url = selected.subscriptionUrl
+        serverSyncError = null
         // Sync on activation/app entry. Retry failures quickly instead of sleeping for 15 minutes.
         var consecutiveFailures = 0
         while (true) {
