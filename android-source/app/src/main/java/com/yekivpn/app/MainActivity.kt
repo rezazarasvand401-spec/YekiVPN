@@ -1938,6 +1938,49 @@ private fun YekiFlagRibbon(
 }
 
 @Composable
+private fun YekiFlagPosterTile(
+    item: Pair<String, String>,
+    modifier: Modifier = Modifier,
+    accent: Color
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier.shadow(18.dp, shape)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(
+                Color(0xFF18283B).copy(alpha = .99f),
+                Color(0xFF091321).copy(alpha = .99f),
+                Color(0xFF171B35).copy(alpha = .99f)
+            )))
+            .border(1.dp, Color(0xFFB6D7EF).copy(alpha = .30f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(listOf(accent.copy(alpha = .12f), Color.Transparent))
+            )
+        )
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Text(item.first, fontSize = 42.sp, maxLines = 1)
+            Text(
+                item.second,
+                color = Color(0xFFE0E8F4),
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = .8.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Clip
+            )
+            Box(Modifier.width(34.dp).height(3.dp).clip(CircleShape).background(accent))
+        }
+    }
+}
+
+@Composable
 private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
     val motion = rememberInfiniteTransition(label = "yeki-fullscreen-flag-cinema")
     val d1 by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(42000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "ribbon-1")
@@ -1977,22 +2020,41 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
     Box(Modifier.fillMaxSize().background(Color(0xFF02040B))) {
         BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
             val ribbonWidth = maxWidth
-            // Edge-to-edge poster mosaic: compact staggered cards, no separated horizontal bands.
-            Column(
-                Modifier.fillMaxSize().align(Alignment.Center).graphicsLayer { alpha = .94f },
-                verticalArrangement = Arrangement.spacedBy((-46).dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                YekiFlagRibbon(flagsC, d1, false, -12f, ribbonWidth, .94f)
-                YekiFlagRibbon(flagsA, d2, true, 10f, ribbonWidth, .96f)
-                YekiFlagRibbon(flagsB, d3, false, -14f, ribbonWidth, .92f)
-                YekiFlagRibbon(flagsC, d4, true, 13f, ribbonWidth, .95f)
-                YekiFlagRibbon(flagsA, d5, false, -11f, ribbonWidth, .93f)
-                YekiFlagRibbon(flagsB, d6, true, 12f, ribbonWidth, .96f)
-                YekiFlagRibbon(flagsC, d3, false, -13f, ribbonWidth, .94f)
-                YekiFlagRibbon(flagsA, d4, true, 11f, ribbonWidth, .95f)
-                YekiFlagRibbon(flagsB, d5, false, -12f, ribbonWidth, .93f)
-                YekiFlagRibbon(flagsC, d6, true, 14f, ribbonWidth, .96f)
+            // Full-bleed cinematic poster wall: staggered, overlapping tiles with varied scale and angle.
+            val posterW = maxWidth * .355f
+            val posterH = maxHeight * .205f
+            val posterFlags = listOf(flagsA, flagsB, flagsC, flagsB, flagsA, flagsC, flagsB)
+            val posterMotion = listOf(d1, d2, d3, d4, d5, d6, d2)
+            val posterAngles = listOf(-13f, 9f, -7f, 14f, -10f, 7f, -12f)
+            for (row in 0 until 8) {
+                for (col in 0 until 5) {
+                    val seed = (row * 3 + col * 2) % 6
+                    val flagSet = posterFlags[(row + col) % posterFlags.size]
+                    val item = flagSet[(seed + row) % flagSet.size]
+                    val motionValue = posterMotion[(col + row) % posterMotion.size]
+                    val baseX = maxWidth * (col * .255f - .17f) + maxWidth * .045f * (row % 2)
+                    val baseY = maxHeight * (row * .145f - .13f)
+                    val driftX = maxWidth * .055f * (motionValue - .5f) * if (col % 2 == 0) 1f else -1f
+                    val driftY = maxHeight * .012f * (motionValue - .5f) * if (row % 2 == 0) 1f else -1f
+                    val sizeFactor = when ((row + col) % 4) {
+                        0 -> 1.08f
+                        1 -> .92f
+                        2 -> 1.0f
+                        else -> .96f
+                    }
+                    YekiFlagPosterTile(
+                        item = item,
+                        modifier = Modifier.offset(x = baseX + driftX, y = baseY + driftY)
+                            .width(posterW * sizeFactor)
+                            .height(posterH * sizeFactor)
+                            .graphicsLayer {
+                                rotationZ = posterAngles[(row + col) % posterAngles.size] +
+                                    if (row % 2 == 0) 1.5f * (motionValue - .5f) else -1.5f * (motionValue - .5f)
+                                alpha = .90f
+                            },
+                        accent = if ((row + col) % 2 == 0) Color(0xFF9B83FF) else Color(0xFF64E9D1)
+                    )
+                }
             }
             // Cinematic vignette keeps the flag wall visible while protecting text contrast.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
