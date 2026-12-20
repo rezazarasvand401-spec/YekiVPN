@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -196,9 +198,9 @@ private suspend fun pingServerCatalog(
     // Probe TCP endpoints directly; avoid libXray's temporary ping tunnel.
     for (start in servers.indices step 8) {
         val batch = servers.drop(start).take(8)
-        val measured = kotlinx.coroutines.coroutineScope {
+        val measured = coroutineScope {
             batch.map { item ->
-                kotlinx.coroutines.async(Dispatchers.IO) {
+                async(Dispatchers.IO) {
                     if (item.host.isBlank() || item.port !in 1..65535) {
                         item.copy(latencyMs = null, online = false)
                     } else {
