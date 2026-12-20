@@ -46,6 +46,26 @@ private val NRed = Color(0xFFFF777D)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 
+private fun nFlag(value: String): String {
+    val n = value.lowercase(java.util.Locale.ROOT)
+    return when {
+        "turkey" in n || "turkiye" in n || "ترکیه" in n -> "🇹🇷"
+        "usa" in n || "united states" in n || "america" in n || "آمریکا" in n -> "🇺🇸"
+        "germany" in n || "آلمان" in n -> "🇩🇪"
+        "netherlands" in n || "هلند" in n -> "🇳🇱"
+        "france" in n || "فرانسه" in n -> "🇫🇷"
+        "uk" in n || "britain" in n || "انگلیس" in n -> "🇬🇧"
+        "canada" in n || "کانادا" in n -> "🇨🇦"
+        "poland" in n || "لهستان" in n -> "🇵🇱"
+        "sweden" in n || "سوئد" in n -> "🇸🇪"
+        "finland" in n || "فنلاند" in n -> "🇫🇮"
+        "uae" in n || "emirates" in n || "امارات" in n -> "🇦🇪"
+        "japan" in n || "ژاپن" in n -> "🇯🇵"
+        "singapore" in n || "سنگاپور" in n -> "🇸🇬"
+        else -> "🌐"
+    }
+}
+
 @Composable
 private fun NTitle(text: String, sub: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -135,7 +155,7 @@ internal fun AtelierHomeScreen(
                         Row(Modifier.fillMaxWidth().background(if (server == item.name) Color(0xFF203D32) else NPanel)
                             .clickable { onSelectServer(item.tag) }.padding(horizontal = 11.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Public, null, tint = if (server == item.name) NAccent else NBlue, modifier = Modifier.size(20.dp))
+                            Text(nFlag(item.name + " " + item.tag), fontSize = 20.sp)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(item.name, color = NText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
@@ -256,7 +276,7 @@ internal fun AtelierServersScreen(
                     val chosen = selected == item.tag
                     Row(Modifier.fillMaxWidth().background(if (chosen) Color(0xFF203D32) else NPanel).clickable { onSelect(item.tag) }
                         .padding(horizontal = 11.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Public, null, tint = if (chosen) NAccent else NBlue, modifier = Modifier.size(21.dp))
+                        Text(nFlag(item.name + " " + item.tag), fontSize = 21.sp)
                         Spacer(Modifier.width(11.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(item.name, color = NText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
