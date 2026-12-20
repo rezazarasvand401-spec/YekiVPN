@@ -474,6 +474,12 @@ private fun YekiApp() {
     LaunchedEffect(activation?.id) {
         if (activation == null) completeStartupInitialization()
     }
+    LaunchedEffect(freeServers) {
+        if (selectedFreeServer.isBlank() && freeServers.isNotEmpty()) {
+            selectedFreeServer = bestServer(freeServers)?.tag ?: freeServers.first().tag
+            prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
+        }
+    }
     LaunchedEffect(Unit) {
         if (freeServers.isEmpty()) {
             refreshingFreeServers = true
