@@ -107,7 +107,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
     var lastIo: java.io.IOException? = null
-    for (attempt in 1..3) {
+    for (attempt in 1..5) {
         try {
             val c = (parsed.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
@@ -155,7 +155,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
             }
         } catch (e: java.io.IOException) {
             lastIo = e
-            if (attempt < 3) delay(650L * attempt)
+            if (attempt < 5) delay(1000L * attempt)
         }
     }
     throw IllegalStateException(
@@ -178,26 +178,29 @@ private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
         return response.optJSONObject("data") ?: throw IllegalStateException("پاسخ موتور فاقد دادهٔ سرورهاست.")
     }
 
+    // Use the same LibXray conversion path as YekiVpnService for every
+    // subscription format, including JSON and base64-wrapped payloads.
     val data = try {
-        if (clean.startsWith("{")) {
-            val root = JSONObject(clean)
-            root.optJSONObject("data") ?: root
-        } else invokeConverter(clean)
+        invokeConverter(clean)
     } catch (first: Exception) {
         val decoded = runCatching {
-            String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8).trim().removePrefix("\uFEFF")
+            String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8)
+                .trim().removePrefix("\uFEFF")
         }.getOrNull()
         if (decoded.isNullOrBlank() || decoded == clean) {
-            throw IllegalStateException("تبدیل فهرست سرورها ناموفق بود: " + (first.message ?: "خطای موتور"), first)
+            throw IllegalStateException(
+                "تبدیل فهرست سرورها ناموفق بود: " + (first.message ?: "خطای موتور"),
+                first
+            )
         }
         try {
-            if (decoded.startsWith("{")) {
-                val root = JSONObject(decoded)
-                root.optJSONObject("data") ?: root
-            } else invokeConverter(decoded)
+            invokeConverter(decoded)
         } catch (second: Exception) {
-            throw IllegalStateException("خواندن فهرست سرورها ناموفق بود؛ قالب اشتراک قابل تبدیل نیست: " +
-                (second.message ?: first.message ?: "خطای موتور"), second)
+            throw IllegalStateException(
+                "خواندن فهرست سرورها ناموفق بود؛ قالب اشتراک قابل تبدیل نیست: " +
+                    (second.message ?: first.message ?: "خطای موتور"),
+                second
+            )
         }
     }
 
@@ -254,6 +257,8 @@ private suspend fun pingServerCatalog(
                             }
                             val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
                             item.copy(latencyMs = elapsed, online = true)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             item.copy(latencyMs = null, online = false)
                         }
@@ -595,6 +600,8 @@ private fun YekiApp() {
                                                         servers = progress
                                                         prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
                                                     }
+                                                } catch (e: CancellationException) {
+                                                    throw e
                                                 } catch (pingError: Exception) {
                                                     pingWarning = pingError.message
                                                     initial
