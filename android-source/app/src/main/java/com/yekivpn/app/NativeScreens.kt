@@ -1,6 +1,5 @@
 package com.yekivpn.app
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,63 +22,52 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val NBg = Color(0xFF080D12)
-private val NSurface = Color(0xFF111A22)
-private val NSurface2 = Color(0xFF18242E)
-private val NLine = Color(0xFF263642)
-private val NText = Color(0xFFF3F7FA)
-private val NMuted = Color(0xFF91A2AE)
-private val NAccent = Color(0xFF4DE0B2)
-private val NBlue = Color(0xFF63B8FF)
-private val NOrange = Color(0xFFFFB45C)
+private val NBg = Color(0xFF0B1118)
+private val NSurface = Color(0xFF141E28)
+private val NLine = Color(0xFF293744)
+private val NText = Color(0xFFF4F7FA)
+private val NMuted = Color(0xFF91A0AD)
+private val NAccent = Color(0xFF67E0B8)
+private val NBlue = Color(0xFF75BFFF)
+private val NOrange = Color(0xFFFFB86B)
+
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 
 @Composable
 private fun NTitle(text: String, sub: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(text, color = NText, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.5).sp)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(text, color = NText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         if (sub != null) Text(sub, color = NMuted, fontSize = 12.sp)
     }
-}
-@Composable
-private fun NSection(text: String) {
-    Text(text, color = NMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-}
-@Composable
-private fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(NSurface).border(1.dp, NLine.copy(alpha = .8f), RoundedCornerShape(22.dp))
-        .padding(16.dp), content = content)
 }
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
-    Row(Modifier.fillMaxWidth().background(NBg).padding(horizontal = 20.dp, vertical = 13.dp),
+    Row(Modifier.fillMaxWidth().background(NBg).padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp))
-            .background(Brush.linearGradient(listOf(NAccent, NBlue))), contentAlignment = Alignment.Center) {
-            Text("Y", color = NBg, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(NAccent),
+            contentAlignment = Alignment.Center) {
+            Text("Y", color = NBg, fontSize = 22.sp, fontWeight = FontWeight.Black)
         }
-        Spacer(Modifier.width(11.dp))
-        Column {
-            Text("YEKI VPN", color = NText, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp)
-            Text(nLabel(english, "اتصال خصوصی و امن", "PRIVATE CONNECTION"), color = NMuted, fontSize = 9.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.width(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("YekiVPN", color = NText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(nLabel(english, "اتصال خصوصی", "PRIVATE NETWORK"), color = NMuted, fontSize = 9.sp)
         }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(9.dp).clip(CircleShape).background(NAccent))
-        Spacer(Modifier.width(7.dp))
-        Text("SECURE", color = NMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Icon(Icons.Default.Shield, null, tint = NAccent, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -90,103 +78,90 @@ internal fun AtelierHomeScreen(
 ) {
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
-    val pulse = rememberInfiniteTransition(label = "native-pulse")
-    val rotation by pulse.animateFloat(0f, 360f, infiniteRepeatable(tween(16000), RepeatMode.Restart), label = "ring")
+    val transition = rememberInfiniteTransition(label = "connect-control")
+    val rotation by transition.animateFloat(0f, 360f,
+        infiniteRepeatable(tween(18000), RepeatMode.Restart), label = "connect-ring")
+    val pulse by transition.animateFloat(.97f, 1.03f,
+        infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "connect-pulse")
+
     LazyColumn(Modifier.fillMaxSize().background(NBg),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 13.dp, bottom = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(19.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(nLabel(english, "سلام، خوش اومدی", "WELCOME BACK"), color = NAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "آماده‌ای وصل شی؟", "Ready to connect?"), color = NText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Icon(Icons.Default.Shield, null, tint = NAccent, modifier = Modifier.size(27.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(nLabel(english, "شبکهٔ خصوصی تو", "YOUR PRIVATE NETWORK"),
+                    color = NAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(nLabel(english, "همیشه متصل بمان.", "Stay connected."),
+                    color = NText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             }
         }
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF142D35), Color(0xFF10202B), Color(0xFF111A22))))
-                .border(1.dp, Color(0xFF31505A), RoundedCornerShape(28.dp)).padding(vertical = 22.dp),
-                contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(222.dp), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize().rotate(rotation)) {
-                            drawCircle(NLine, style = Stroke(1.dp.toPx()))
+            Column(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(236.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(NLine, style = Stroke(1.dp.toPx()))
+                        drawCircle(NLine.copy(alpha = .45f), radius = size.minDimension * .39f,
+                            style = Stroke(1.dp.toPx()))
+                    }
+                    Canvas(Modifier.size(218.dp)) {
+                        rotate(rotation) {
                             drawArc(Brush.sweepGradient(listOf(Color.Transparent, NAccent, NBlue, Color.Transparent)),
-                                -75f, 110f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                            for (i in 0 until 36) {
-                                val angle = Math.toRadians(i * 10.0)
-                                val radius = size.minDimension * .47f
-                                val x = center.x + kotlin.math.cos(angle).toFloat() * radius
-                                val y = center.y + kotlin.math.sin(angle).toFloat() * radius
-                                drawCircle(if (i % 3 == 0) NAccent else NMuted.copy(alpha = .3f),
-                                    if (i % 3 == 0) 2.dp.toPx() else 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x,y))
-                            }
-                        }
-                        Box(Modifier.size(164.dp).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(0xFF263F4B), Color(0xFF101A22))))
-                            .border(1.dp, NAccent.copy(alpha = .6f), CircleShape)
-                            .clickable(onClick = onConnect), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(if (connected) Icons.Default.Check else Icons.Default.PowerSettingsNew, null,
-                                    tint = if (connected) NAccent else NText, modifier = Modifier.size(38.dp))
-                                Text(when {
-                                    connected -> nLabel(english, "متصل", "CONNECTED")
-                                    connecting -> nLabel(english, "در حال اتصال", "CONNECTING")
-                                    connectionStatus == "error" -> nLabel(english, "تلاش دوباره", "RETRY")
-                                    else -> nLabel(english, "اتصال", "CONNECT")
-                                }, color = NText, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                                -75f, 105f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
                         }
                     }
-                    Spacer(Modifier.height(9.dp))
-                    Text(when {
-                        connected -> nLabel(english, "اتصال امن برقرار است", "YOUR CONNECTION IS PROTECTED")
-                        connecting -> nLabel(english, "در حال برقراری تونل امن", "ESTABLISHING SECURE TUNNEL")
-                        else -> nLabel(english, "برای شروع، دکمه را لمس کن", "TAP THE BUTTON TO GET STARTED")
-                    }, color = NMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-        item {
-            NCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(NSurface2), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Public, null, tint = NBlue)
+                    Box(Modifier.size(158.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(Color(0xFF233B43), Color(0xFF14212A))))
+                        .border(1.dp, if (connected) NAccent else NLine, CircleShape)
+                        .clickable(onClick = onConnect), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(when {
+                                connected -> Icons.Default.Check
+                                connecting -> Icons.Default.Sync
+                                else -> Icons.Default.PowerSettingsNew
+                            }, null, tint = if (connected) NAccent else NText, modifier = Modifier.size(34.dp))
+                            Text(when {
+                                connected -> nLabel(english, "متصل", "CONNECTED")
+                                connecting -> nLabel(english, "در حال اتصال", "CONNECTING")
+                                else -> nLabel(english, "اتصال", "CONNECT")
+                            }, color = NText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        NSection(nLabel(english, "سرور انتخاب‌شده", "SELECTED SERVER"))
-                        Text(server ?: nLabel(english, "اتصال هوشمند", "Smart connect"), color = NText,
-                            fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    TextButton(onClick = onServers) { Text(nLabel(english, "تغییر", "CHANGE"), color = NAccent) }
                 }
+                Spacer(Modifier.height(9.dp))
+                Text(when {
+                    connected -> nLabel(english, "اتصال امن برقرار است", "YOUR CONNECTION IS PROTECTED")
+                    connecting -> nLabel(english, "در حال ساخت تونل امن", "ESTABLISHING SECURE TUNNEL")
+                    connectionStatus == "error" -> nLabel(english, "اتصال برقرار نشد", "CONNECTION FAILED")
+                    else -> nLabel(english, "برای اتصال، دکمه را لمس کن", "TAP TO CONNECT")
+                }, color = NMuted, fontSize = 10.sp)
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                NCard(Modifier.weight(1f)) {
-                    Icon(Icons.Default.Dns, null, tint = NBlue, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(serverCount.toString(), color = NText, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(nLabel(english, "سرور در دسترس", "AVAILABLE SERVERS"), color = NMuted, fontSize = 10.sp)
-                }
-                NCard(Modifier.weight(1f)) {
-                    Icon(Icons.Default.Lock, null, tint = NAccent, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(nLabel(english, "فعال", "ACTIVE"), color = NText, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(nLabel(english, "حفاظت اتصال", "CONNECTION PRIVACY"), color = NMuted, fontSize = 10.sp)
-                }
-            }
+            HorizontalDivider(color = NLine)
+            ListItem(
+                headlineContent = { Text(nLabel(english, "سرور انتخاب‌شده", "SELECTED SERVER"), color = NMuted, fontSize = 11.sp) },
+                supportingContent = { Text(server ?: nLabel(english, "اتصال هوشمند", "Smart connect"),
+                    color = NText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingContent = { Icon(Icons.Default.Public, null, tint = NBlue) },
+                trailingContent = { TextButton(onClick = onServers) { Text(nLabel(english, "تغییر", "CHANGE"), color = NAccent) } },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+            HorizontalDivider(color = NLine)
         }
         item {
-            OutlinedButton(onClick = onActivate, modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, NLine)) {
-                Icon(Icons.Default.VpnKey, null, tint = NAccent)
-                Spacer(Modifier.width(9.dp))
-                Text(nLabel(english, "مدیریت اشتراک و کلید فعال‌سازی", "MANAGE SUBSCRIPTION & KEY"), color = NText, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("$serverCount", color = NText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text(nLabel(english, "سرور در اشتراک", "SERVERS IN PLAN"), color = NMuted, fontSize = 10.sp)
+                }
+                TextButton(onClick = onActivate) {
+                    Icon(Icons.Default.VpnKey, null, tint = NAccent)
+                    Spacer(Modifier.width(6.dp))
+                    Text(nLabel(english, "اشتراک من", "MY SUBSCRIPTION"), color = NAccent)
+                }
             }
         }
     }
@@ -195,75 +170,82 @@ internal fun AtelierHomeScreen(
 @Composable
 internal fun AtelierServersScreen(
     english: Boolean, selected: String, servers: List<ServerEntry>, refreshing: Boolean, lastSync: String?,
-    vpnStatus: String, favorites: Set<String>, onToggleFavorite: (String) -> Unit, onRefresh: () -> Unit, onSelect: (String) -> Unit
+    vpnStatus: String, favorites: Set<String>, onToggleFavorite: (String) -> Unit,
+    onRefresh: () -> Unit, onSelect: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(NBg).padding(horizontal = 18.dp)) {
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                NTitle(nLabel(english, "انتخاب سرور", "Choose server"), nLabel(english, "نزدیک‌ترین مسیر را انتخاب کن", "Pick the route that works best"))
+    Column(Modifier.fillMaxSize().background(NBg)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                NTitle(nLabel(english, "سرورها", "Servers"))
+                Text(lastSync?.let { nLabel(english, "آخرین همگام‌سازی $it", "Last synced $it") }
+                    ?: nLabel(english, "فهرست سرورها", "Your server list"), color = NMuted, fontSize = 10.sp)
             }
             IconButton(onClick = onRefresh, enabled = !refreshing) {
-                if (refreshing) CircularProgressIndicator(Modifier.size(22.dp), color = NAccent, strokeWidth = 2.dp)
-                else Icon(Icons.Default.Refresh, null, tint = NAccent)
+                if (refreshing) CircularProgressIndicator(Modifier.size(21.dp), color = NAccent, strokeWidth = 2.dp)
+                else Icon(Icons.Default.Refresh, nLabel(english, "تازه‌سازی", "Refresh"), tint = NAccent)
             }
         }
-        Spacer(Modifier.height(14.dp))
-        NCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, null, tint = NAccent, modifier = Modifier.size(23.dp))
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(nLabel(english, "انتخاب هوشمند", "Smart selection"), color = NText, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "بهترین سرور بر اساس پینگ", "Best available latency"), color = NMuted, fontSize = 11.sp)
-                }
-                RadioButton(selected == "smart", onClick = { onSelect("smart") }, colors = RadioButtonDefaults.colors(selectedColor = NAccent))
-            }
+        if (vpnStatus == "connected" || vpnStatus == "connecting") {
+            Text(nLabel(english, "برای تست پینگ تازه، اتصال را قطع کن.", "Disconnect to measure fresh latency."),
+                color = NOrange, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp))
         }
-        Spacer(Modifier.height(13.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NSection(nLabel(english, "همه سرورها", "ALL SERVERS"))
+        ListItem(
+            modifier = Modifier.clickable { onSelect("smart") },
+            headlineContent = { Text(nLabel(english, "اتصال هوشمند", "Smart connect"), color = NText, fontWeight = FontWeight.SemiBold) },
+            supportingContent = { Text(nLabel(english, "انتخاب خودکار بهترین سرور", "Automatically choose the best server"), color = NMuted, fontSize = 11.sp) },
+            leadingContent = { Icon(Icons.Default.AutoAwesome, null, tint = NAccent) },
+            trailingContent = { RadioButton(selected == "smart", onClick = { onSelect("smart") }) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        HorizontalDivider(color = NLine)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(nLabel(english, "همهٔ موقعیت‌ها", "ALL LOCATIONS"), color = NMuted,
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
             Spacer(Modifier.weight(1f))
-            Text("${servers.size}  •  ${nLabel(english, "سرور", "NODES")}", color = NMuted, fontSize = 10.sp)
+            Text("${servers.size}", color = NAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(8.dp))
         if (servers.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.Dns, null, tint = NMuted, modifier = Modifier.size(42.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(nLabel(english, "هنوز سروری دریافت نشده", "No servers loaded yet"), color = NText, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "اشتراک را فعال و فهرست را تازه‌سازی کن", "Activate a subscription and refresh"), color = NMuted, fontSize = 11.sp)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Dns, null, tint = NMuted, modifier = Modifier.size(36.dp))
+                    Text(nLabel(english, "هنوز سروری دریافت نشده", "No servers yet"), color = NText, fontWeight = FontWeight.SemiBold)
+                    Text(nLabel(english, "برای دریافت فهرست، تازه‌سازی را بزن.", "Tap refresh to load your servers."),
+                        color = NMuted, fontSize = 11.sp)
                 }
             }
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(servers, key = { it.tag }) { item ->
                     val chosen = selected == item.tag
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(if (chosen) Color(0xFF15352F) else NSurface)
-                        .border(1.dp, if (chosen) NAccent.copy(alpha = .65f) else NLine, RoundedCornerShape(18.dp))
-                        .clickable { onSelect(item.tag) }.padding(horizontal = 13.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(NSurface2), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Public, null, tint = if (chosen) NAccent else NBlue)
-                        }
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(item.name, color = NText, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.protocol, color = NMuted, fontSize = 10.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(item.latencyMs?.let { "${it} ms" } ?: if (item.online == false) "—" else "…",
-                                color = when { item.online == false -> NOrange; (item.latencyMs ?: 9999) < 180 -> NAccent; else -> NBlue },
-                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(when (item.online) { true -> nLabel(english, "آنلاین", "ONLINE"); false -> nLabel(english, "آفلاین", "OFFLINE"); null -> nLabel(english, "نامشخص", "UNKNOWN") }, color = NMuted, fontSize = 9.sp)
-                        }
-                        IconButton(onClick = { onToggleFavorite(item.tag) }) {
-                            Icon(if (item.tag in favorites) Icons.Default.Star else Icons.Default.StarBorder, null,
-                                tint = if (item.tag in favorites) NOrange else NMuted)
-                        }
-                    }
+                    ListItem(
+                        modifier = Modifier.clickable { onSelect(item.tag) },
+                        headlineContent = { Text(item.name, color = NText, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(item.protocol, color = NMuted, fontSize = 10.sp) },
+                        leadingContent = { Icon(Icons.Default.Public, null, tint = if (chosen) NAccent else NBlue) },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(item.latencyMs?.let { "$it ms" } ?: if (item.online == false) "—" else "…",
+                                        color = when { item.online == false -> NOrange; (item.latencyMs ?: 9999) < 180 -> NAccent; else -> NBlue },
+                                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(when (item.online) {
+                                        true -> nLabel(english, "آنلاین", "ONLINE")
+                                        false -> nLabel(english, "آفلاین", "OFFLINE")
+                                        null -> nLabel(english, "نامشخص", "UNKNOWN")
+                                    }, color = NMuted, fontSize = 9.sp)
+                                }
+                                RadioButton(chosen, onClick = { onSelect(item.tag) })
+                                IconButton(onClick = { onToggleFavorite(item.tag) }) {
+                                    Icon(if (item.tag in favorites) Icons.Default.Star else Icons.Default.StarBorder,
+                                        null, tint = if (item.tag in favorites) NOrange else NMuted)
+                                }
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    )
+                    HorizontalDivider(color = NLine.copy(alpha = .55f), modifier = Modifier.padding(start = 54.dp))
                 }
             }
         }
@@ -277,84 +259,89 @@ internal fun AtelierSubscriptionScreen(
     usage: SubscriptionUsage?, activating: Boolean, activationError: String?, onKey: (String) -> Unit,
     onActivate: () -> Unit, onClear: () -> Unit
 ) {
-    LazyColumn(Modifier.fillMaxSize().background(NBg), contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { NTitle(nLabel(english, "اشتراک من", "My subscription"), nLabel(english, "کلید خریداری‌شده را وارد و فعال کن", "Activate your purchased Yeki key")) }
+    LazyColumn(Modifier.fillMaxSize().background(NBg),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 15.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { NTitle(nLabel(english, "اشتراک", "Subscription"),
+            nLabel(english, "کلید Yeki خود را مدیریت کن", "Manage your Yeki access key")) }
         item {
-            NCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VpnKey, null, tint = NAccent, modifier = Modifier.size(25.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(nLabel(english, "فعال‌سازی با کلید Yeki", "Activate with Yeki key"), color = NText, fontWeight = FontWeight.Bold)
-                        Text(nLabel(english, "کلید را از ربات تلگرام دریافت کن", "Get your key from the Telegram bot"), color = NMuted, fontSize = 11.sp)
-                    }
-                }
-                Spacer(Modifier.height(15.dp))
-                OutlinedTextField(value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = NMuted) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    shape = RoundedCornerShape(15.dp), colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = NText, unfocusedTextColor = NText, focusedBorderColor = NAccent,
-                        unfocusedBorderColor = NLine, cursorColor = NAccent))
-                if (activationError != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(activationError, color = Color(0xFFFF8C83), fontSize = 11.sp)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onActivate, enabled = !activating && key.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(51.dp), shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NAccent, contentColor = NBg)) {
-                    if (activating) CircularProgressIndicator(Modifier.size(20.dp), color = NBg, strokeWidth = 2.dp)
-                    else {
-                        Icon(Icons.Default.LockOpen, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(nLabel(english, "فعال‌سازی اشتراک", "ACTIVATE SUBSCRIPTION"), fontWeight = FontWeight.ExtraBold)
-                    }
+            OutlinedTextField(
+                value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = NMuted) },
+                label = { Text(nLabel(english, "کلید فعال‌سازی", "Activation key")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = NText, unfocusedTextColor = NText,
+                    focusedBorderColor = NAccent, unfocusedBorderColor = NLine,
+                    focusedLabelColor = NAccent, unfocusedLabelColor = NMuted, cursorColor = NAccent
+                )
+            )
+            if (activationError != null) {
+                Spacer(Modifier.height(7.dp))
+                Text(activationError, color = Color(0xFFFF8B83), fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onActivate, enabled = !activating && key.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NAccent, contentColor = NBg)) {
+                if (activating) CircularProgressIndicator(Modifier.size(19.dp), color = NBg, strokeWidth = 2.dp)
+                else {
+                    Icon(Icons.Default.VpnKey, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(nLabel(english, "بررسی و فعال‌سازی", "VERIFY & ACTIVATE"), fontWeight = FontWeight.Bold)
                 }
             }
         }
         item {
-            NSection(nLabel(english, "اشتراک‌های ذخیره‌شده", "SAVED SUBSCRIPTIONS"))
+            HorizontalDivider(color = NLine)
+            Text(nLabel(english, "اشتراک‌های ذخیره‌شده", "SAVED SUBSCRIPTIONS"),
+                color = NMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
         }
         if (subscriptions.isEmpty()) {
-            item {
-                NCard {
-                    Text(nLabel(english, "هنوز اشتراکی اضافه نکردی", "No subscription added yet"), color = NText, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "بعد از فعال‌سازی، اطلاعات اشتراک اینجا نمایش داده می‌شود.", "Your subscription details will appear here after activation."), color = NMuted, fontSize = 11.sp)
-                }
-            }
+            item { Text(nLabel(english, "هنوز اشتراکی اضافه نشده.", "No subscription added yet."),
+                color = NMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 14.dp)) }
         } else {
             items(subscriptions, key = { it.id }) { item ->
-                val isSelected = selectedSubscriptionId == item.id
-                NCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.VerifiedUser, null, tint = if (isSelected) NAccent else NBlue)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.serviceName, color = NText, fontWeight = FontWeight.Bold)
-                            Text("${item.trafficGb} GB", color = NMuted, fontSize = 11.sp)
+                val chosen = selectedSubscriptionId == item.id
+                ListItem(
+                    modifier = Modifier.clickable { if (!chosen) onSelectSubscription(item.id) },
+                    headlineContent = { Text(item.serviceName, color = NText, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("$${item.trafficGb} GB", color = NMuted, fontSize = 10.sp)
+                            if (chosen && usage != null) {
+                                val fraction = (usage.used.toFloat() / usage.total.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth().height(5.dp),
+                                    color = NAccent, trackColor = NLine)
+                                Text("${String.format("%.1f", usage.remaining / 1073741824.0)} GB " +
+                                    nLabel(english, "باقی‌مانده", "remaining"), color = NAccent, fontSize = 10.sp)
+                            }
                         }
-                        if (!isSelected) TextButton(onClick = { onSelectSubscription(item.id) }) { Text(nLabel(english, "انتخاب", "SELECT"), color = NAccent) }
-                        IconButton(onClick = { onRemoveSubscription(item.id) }) { Icon(Icons.Default.DeleteOutline, null, tint = NMuted) }
-                    }
-                    if (isSelected && usage != null) {
-                        Spacer(Modifier.height(12.dp))
-                        val fraction = (usage.used.toFloat() / usage.total.coerceAtLeast(1L)).coerceIn(0f,1f)
-                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                            color = NAccent, trackColor = NSurface2)
-                        Spacer(Modifier.height(7.dp))
-                        Text("${String.format("%.1f", usage.remaining / 1073741824.0)} GB  ${nLabel(english, "باقی‌مانده", "remaining")}",
-                            color = NAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                    },
+                    leadingContent = { Icon(Icons.Default.VerifiedUser, null, tint = if (chosen) NAccent else NBlue) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (chosen) Icon(Icons.Default.CheckCircle, null, tint = NAccent)
+                            else TextButton(onClick = { onSelectSubscription(item.id) }) {
+                                Text(nLabel(english, "انتخاب", "SELECT"), color = NAccent)
+                            }
+                            IconButton(onClick = { onRemoveSubscription(item.id) }) {
+                                Icon(Icons.Default.DeleteOutline, null, tint = NMuted)
+                            }
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+                HorizontalDivider(color = NLine.copy(alpha = .55f))
             }
         }
         if (activation != null) {
             item {
-                OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, NLine)) {
-                    Text(nLabel(english, "پاک کردن کلید واردشده", "CLEAR KEY"), color = NMuted)
+                TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
+                    Text(nLabel(english, "حذف اشتراک انتخاب‌شده از این دستگاه", "REMOVE SELECTED SUBSCRIPTION"),
+                        color = Color(0xFFFF8B83))
                 }
             }
         }
@@ -362,97 +349,92 @@ internal fun AtelierSubscriptionScreen(
 }
 
 @Composable
-internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().background(NBg).padding(18.dp)) {
-        NTitle(nLabel(english, "تنظیمات", "Settings"), nLabel(english, "شخصی‌سازی تجربه YekiVPN", "Customize your YekiVPN experience"))
-        Spacer(Modifier.height(18.dp))
-        NCard {
-            NSection(nLabel(english, "عمومی", "GENERAL"))
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().clickable(onClick = onLanguage).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Language, null, tint = NBlue)
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(nLabel(english, "زبان برنامه", "App language"), color = NText, fontWeight = FontWeight.Bold)
-                    Text(if (english) "English" else "فارسی", color = NMuted, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.ChevronRight, null, tint = NMuted)
-            }
-            Divider(color = NLine)
-            Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Palette, null, tint = NAccent)
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(nLabel(english, "ظاهر برنامه", "Appearance"), color = NText, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "پوستهٔ تیره", "Dark theme"), color = NMuted, fontSize = 11.sp)
-                }
-                Switch(checked = selectedTheme == "light", onCheckedChange = { onTheme(if (it) "light" else "yeki") },
-                    colors = SwitchDefaults.colors(checkedThumbColor = NBg, checkedTrackColor = NAccent))
-            }
-        }
-        Spacer(Modifier.height(13.dp))
-        NCard {
-            NSection(nLabel(english, "درباره برنامه", "ABOUT"))
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(NSurface2), contentAlignment = Alignment.Center) {
-                    Text("Y", color = NAccent, fontWeight = FontWeight.Black, fontSize = 23.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("YekiVPN", color = NText, fontWeight = FontWeight.Bold)
-                    Text(nLabel(english, "نسخهٔ اندروید", "Android application"), color = NMuted, fontSize = 11.sp)
-                }
-                Spacer(Modifier.weight(1f))
-                Text("0.9.6", color = NMuted, fontSize = 11.sp)
-            }
-        }
+internal fun AtelierSettingsScreen(
+    english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(NBg).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        NTitle(nLabel(english, "تنظیمات", "Settings"),
+            nLabel(english, "تنظیمات برنامه و حساب", "App and account preferences"))
+        Spacer(Modifier.height(16.dp))
+        ListItem(
+            modifier = Modifier.clickable(onClick = onLanguage),
+            headlineContent = { Text(nLabel(english, "زبان برنامه", "App language"), color = NText) },
+            supportingContent = { Text(if (english) "English" else "فارسی", color = NMuted, fontSize = 11.sp) },
+            leadingContent = { Icon(Icons.Default.Language, null, tint = NBlue) },
+            trailingContent = { Icon(Icons.Default.ChevronRight, null, tint = NMuted) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        HorizontalDivider(color = NLine)
+        ListItem(
+            headlineContent = { Text(nLabel(english, "پوستهٔ روشن", "Light appearance"), color = NText) },
+            supportingContent = { Text(nLabel(english, "تغییر حالت نمایش برنامه", "Change app appearance"), color = NMuted, fontSize = 11.sp) },
+            leadingContent = { Icon(Icons.Default.Palette, null, tint = NAccent) },
+            trailingContent = { Switch(checked = selectedTheme == "light",
+                onCheckedChange = { onTheme(if (it) "light" else "yeki") }) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        HorizontalDivider(color = NLine)
+        ListItem(
+            headlineContent = { Text(nLabel(english, "پشتیبانی", "Support"), color = NText) },
+            supportingContent = { Text("@AJIBMASTM", color = NMuted, fontSize = 11.sp) },
+            leadingContent = { Icon(Icons.Default.SupportAgent, null, tint = NBlue) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        Spacer(Modifier.weight(1f))
+        Text("YekiVPN  •  Android", color = NMuted, fontSize = 10.sp,
+            modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
 internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    NavigationBar(containerColor = Color(0xFF0D151C), contentColor = NText,
-        tonalElevation = 0.dp, modifier = Modifier.border(width = 1.dp, color = NLine.copy(alpha = .7f))) {
+    NavigationBar(containerColor = NBg, contentColor = NText, tonalElevation = 0.dp) {
         val entries = listOf(
             Triple(Tab.HOME, Icons.Default.Home, nLabel(english, "خانه", "Home")),
             Triple(Tab.SERVERS, Icons.Default.Dns, nLabel(english, "سرورها", "Servers")),
-            Triple(Tab.SUBSCRIPTION, Icons.Default.CreditCard, nLabel(english, "اشتراک", "Plan")),
+            Triple(Tab.SUBSCRIPTION, Icons.Default.VpnKey, nLabel(english, "اشتراک", "Plan")),
             Triple(Tab.SETTINGS, Icons.Default.Settings, nLabel(english, "تنظیمات", "Settings"))
         )
         entries.forEach { (tab, icon, label) ->
-            NavigationBarItem(selected = current == tab, onClick = { onSelect(tab) }, icon = { Icon(icon, null) },
-                label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = NAccent, selectedTextColor = NAccent,
-                    indicatorColor = Color(0xFF1A3934), unselectedIconColor = NMuted, unselectedTextColor = NMuted))
+            NavigationBarItem(selected = current == tab, onClick = { onSelect(tab) },
+                icon = { Icon(icon, null) }, label = { Text(label, fontSize = 10.sp) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = NAccent, selectedTextColor = NAccent,
+                    indicatorColor = Color(0xFF1D3935),
+                    unselectedIconColor = NMuted, unselectedTextColor = NMuted))
         }
     }
 }
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    val transition = rememberInfiniteTransition(label = "startup")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(2400), RepeatMode.Restart), label = "startup-ring")
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF10242B), NBg, NBg))),
-        contentAlignment = Alignment.Center) {
+    val transition = rememberInfiniteTransition(label = "native-startup")
+    val angle by transition.animateFloat(0f, 360f,
+        infiniteRepeatable(tween(2600), RepeatMode.Restart), label = "startup-ring")
+    Box(Modifier.fillMaxSize().background(NBg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(118.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize().rotate(angle)) {
+            Box(Modifier.size(94.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
                     drawCircle(NLine, style = Stroke(2.dp.toPx()))
-                    drawArc(NAccent, -80f, 100f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                    drawCircle(NBlue, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(center.x, center.y-size.minDimension*.48f))
+                    drawArc(NAccent, -90f, 115f, false, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
                 }
-                Box(Modifier.size(82.dp).clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(NAccent,NBlue))),
+                Canvas(Modifier.size(94.dp)) {
+                    rotate(angle) {
+                        drawCircle(NBlue, 3.dp.toPx(),
+                            androidx.compose.ui.geometry.Offset(center.x, size.minDimension * .05f))
+                    }
+                }
+                Box(Modifier.size(62.dp).clip(RoundedCornerShape(19.dp)).background(NAccent),
                     contentAlignment = Alignment.Center) {
-                    Text("Y", color = NBg, fontSize = 48.sp, fontWeight = FontWeight.Black)
+                    Text("Y", color = NBg, fontSize = 36.sp, fontWeight = FontWeight.Black)
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Text("YEKI VPN", color = NText, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Spacer(Modifier.height(7.dp))
-            Text(nLabel(english, "در حال آماده‌سازی اتصال امن", "PREPARING YOUR SECURE CONNECTION"), color = NMuted, fontSize = 10.sp, letterSpacing = .8.sp)
-            Spacer(Modifier.height(22.dp))
-            LinearProgressIndicator(modifier = Modifier.width(150.dp).height(3.dp).clip(CircleShape),
+            Spacer(Modifier.height(21.dp))
+            Text("YekiVPN", color = NText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(nLabel(english, "در حال آماده‌سازی", "GETTING THINGS READY"), color = NMuted, fontSize = 10.sp)
+            Spacer(Modifier.height(20.dp))
+            LinearProgressIndicator(Modifier.width(132.dp).height(3.dp).clip(CircleShape),
                 color = NAccent, trackColor = NLine)
         }
     }
