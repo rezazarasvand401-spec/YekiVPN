@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - design/yeki-native-mobile-preview
+      - design/yeki-native-app-refresh-fix
     paths:
       - "android-source/**"
       - ".github/workflows/build-yeki-native-preview.yml"
@@ -23,7 +24,7 @@ jobs:
       - name: Checkout isolated native UI preview
         uses: actions/checkout@v4
         with:
-          ref: design/yeki-native-mobile-preview
+          ref: ${{ github.ref }}
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
