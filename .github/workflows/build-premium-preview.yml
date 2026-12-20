@@ -1,9 +1,9 @@
-name: Build YekiVPN 0.9.6 full UI integration preview
+name: Build YekiVPN 0.9.6 production source preview
 
 on:
   push:
     branches:
-      - production/full-cosmic-ui-0.9.6
+      - recovery/premium-update-v080-20261219
     paths:
       - "android-source/**"
       - ".github/workflows/build-premium-preview.yml"
@@ -20,10 +20,10 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout premium update branch
+      - name: Checkout production source branch
         uses: actions/checkout@v4
         with:
-          ref: production/full-cosmic-ui-0.9.6
+          ref: recovery/premium-update-v080-20261219
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
@@ -97,10 +97,10 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload YekiVPN v0.8.0 preview
+      - name: Upload YekiVPN 0.9.6 production source preview
         uses: actions/upload-artifact@v4
         with:
-          name: YekiVPN-0.9.6-full-ui-preview
+          name: YekiVPN-0.9.6-production-source-preview
           path: android-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
