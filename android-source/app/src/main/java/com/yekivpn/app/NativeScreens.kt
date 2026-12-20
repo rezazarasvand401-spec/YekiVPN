@@ -248,11 +248,13 @@ internal fun AtelierServersScreen(
         }
         if (vpnStatus == "connected" || vpnStatus == "connecting") Text(nLabel(english, "برای سنجش تأخیر تازه، ابتدا VPN را قطع کن.", "Disconnect VPN to measure fresh latency."),
             color = NOrange, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp))
-        if (syncError != null && servers.isEmpty()) {
+        if (syncError != null) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp).clip(RoundedCornerShape(11.dp))
                 .background(Color(0xFF3B252B)).border(1.dp, NRed.copy(alpha = .4f), RoundedCornerShape(11.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(nLabel(english, "همگام‌سازی سرورها ناموفق بود", "Server sync failed"), color = NRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (servers.isEmpty()) nLabel(english, "همگام‌سازی سرورها ناموفق بود", "Server sync failed")
+                    else nLabel(english, "به‌روزرسانی انجام نشد؛ فهرست قبلی حفظ شده", "Refresh failed; saved locations are kept"),
+                    color = NRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(syncError, color = NText, fontSize = 9.sp)
                 TextButton(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "تلاش دوباره", "Try again"), color = NAccent) }
             }
