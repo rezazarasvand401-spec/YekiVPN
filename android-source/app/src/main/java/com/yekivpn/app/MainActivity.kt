@@ -495,8 +495,7 @@ private fun YekiApp() {
                                         try {
                                             val selected = activation ?: throw IllegalStateException("ابتدا اشتراک را فعال کن.")
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
-                subscriptionUsage = payload.usage
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
+                                            val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
                                             subscriptionUsage = payload.usage
                                             val cached = servers
                                             val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
@@ -529,8 +528,10 @@ private fun YekiApp() {
                                                 pingWarning != null -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد، اما سنجش پینگ انجام نشد."
                                                 else -> "فهرست سرورها به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
                                             }
-                                        } 
-                                        finally { refreshingServers = false }
+                                        } catch (e: Exception) {
+                                            val detail = e.message?.take(180)?.ifBlank { null } ?: "خطای نامشخص"
+                                            message = "دریافت فهرست سرورها ناموفق بود: $detail"
+                                        } finally { refreshingServers = false }
                                     }
                                 },
                                 onSelect = { selectedServer = it }
