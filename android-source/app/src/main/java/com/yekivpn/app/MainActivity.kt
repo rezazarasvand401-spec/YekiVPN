@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -357,6 +358,44 @@ private fun YekiApp() {
     var activationError by remember { mutableStateOf<String?>(null) }
     var activating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val activateFromWelcome: () -> Unit = {
+        if (key.isBlank()) {
+            activationError = tx(english, "ابتدا کلید فعال‌سازی را وارد کن.", "Enter your activation key first.")
+        } else if (!activating) {
+            scope.launch {
+                activating = true
+                activationError = null
+                try {
+                    val activated = activateAppKey(key)
+                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                    }
+                    val existingIndex = subscriptions.indexOfFirst { it.id == activated.id }
+                    subscriptions = if (existingIndex >= 0) subscriptions.map { if (it.id == activated.id) activated else it }
+                        else subscriptions + activated
+                    selectedSubscriptionId = activated.id
+                    servers = decodeServerCache(prefs.getString("server_catalog_" + activated.id, null))
+                    selectedServer = "smart"
+                    lastServerSync = prefs.getString("last_server_sync_" + activated.id, null)
+                    prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
+                        .putString("selected_subscription_id", activated.id).apply()
+                    key = ""
+                    startupReady = true
+                } catch (e: ActivationException) {
+                    activationError = when (e.httpCode) {
+                        401 -> tx(english, "کلید نامعتبر است یا غیرفعال شده.", "This key is invalid or inactive.")
+                        403 -> tx(english, "سرویس VPN این کلید فعال نیست یا اعتبارش تمام شده.", "The VPN service is inactive or expired.")
+                        503 -> tx(english, "فعلاً امکان بررسی سرویس وجود ندارد. کمی بعد دوباره تلاش کن.", "Service verification is temporarily unavailable. Try again shortly.")
+                        else -> tx(english, "خطا در فعال‌سازی (HTTP " + e.httpCode + ").", "Activation failed (HTTP " + e.httpCode + ").")
+                    }
+                } catch (_: Exception) {
+                    activationError = tx(english, "ارتباط با سرور برقرار نشد. اینترنت و اتصال را بررسی کن.", "Could not reach the server. Check your internet connection.")
+                } finally {
+                    activating = false
+                }
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         try {
             val latest = fetchLatestYekiRelease()
@@ -434,11 +473,27 @@ private fun YekiApp() {
         )) {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
-                if (!startupReady) {
+                if (activation == null) {
+                    YekiAtelierWelcomeScreen(
+                        english = english,
+                        key = key,
+                        activating = activating,
+                        activationError = activationError,
+                        onKey = { key = it; activationError = null },
+                        onActivate = activateFromWelcome,
+                        onLanguage = {
+                            english = !english
+                            prefs.edit().putBoolean("app_language_english", english).apply()
+                        }
+                    )
+                } else if (!startupReady) {
                     YekiStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english)
+                    YekiAtelierTopHeader(english) {
+                        english = !english
+                        prefs.edit().putBoolean("app_language_english", english).apply()
+                    }
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -446,7 +501,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> AetherHomeScreen(
+                            Tab.HOME -> YekiAtelierHomeScreen(
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
@@ -621,7 +676,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    AetherBottomNavigation(tab, english) { tab = it }
+                    YekiAtelierBottomNavigation(tab, english) { tab = it }
                 }
                 }
                 message?.let { msg ->
@@ -2185,3 +2240,318 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
     }
 }
 
+
+
+private val AtelierBackground = Color(0xFF10110F)
+private val AtelierPaper = Color(0xFFF2EFE7)
+private val AtelierMuted = Color(0xFF9A9A91)
+private val AtelierOrange = Color(0xFFFF6038)
+private val AtelierLine = Color(0xFF343630)
+private val AtelierBlue = Color(0xFF8DA8FF)
+
+@Composable
+private fun YekiAtelierWelcomeScreen(
+    english: Boolean,
+    key: String,
+    activating: Boolean,
+    activationError: String?,
+    onKey: (String) -> Unit,
+    onActivate: () -> Unit,
+    onLanguage: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "atelier-welcome-flow")
+    val drift by motion.animateFloat(
+        -0.10f, 0.10f,
+        infiniteRepeatable(tween(4200, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "atelier-flow-drift"
+    )
+    Box(Modifier.fillMaxSize().background(AtelierBackground)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawRect(AtelierBackground)
+            for (i in 0..7) {
+                val path = Path().apply {
+                    moveTo(-w * .12f, h * (.47f + i * .052f))
+                    cubicTo(
+                        w * (.18f + drift), h * (.33f + i * .052f),
+                        w * (.56f - drift), h * (.65f + i * .045f),
+                        w * 1.12f, h * (.40f + i * .052f)
+                    )
+                }
+                val alpha = if (i == 3) .88f else .20f + (i % 3) * .06f
+                drawPath(
+                    path,
+                    Brush.linearGradient(listOf(AtelierOrange.copy(alpha = alpha), AtelierPaper.copy(alpha = alpha * .62f), AtelierBlue.copy(alpha = alpha * .72f))),
+                    style = Stroke(width = (if (i == 3) 15f else 1.15f).dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            drawRect(AtelierOrange, Offset(w * .075f, h * .665f), androidx.compose.ui.geometry.Size(3.dp.toPx(), h * .115f))
+            drawLine(AtelierLine.copy(alpha = .8f), Offset(w * .075f, h * .80f), Offset(w * .925f, h * .80f), 1.dp.toPx())
+        }
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 25.dp, vertical = 17.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("YEKI", color = AtelierPaper, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+                    Text("PRIVATE NETWORK", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+                }
+                Surface(
+                    onClick = onLanguage,
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(30.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AtelierLine)
+                ) {
+                    Text(if (english) "FA  /  EN" else "EN  /  FA", color = AtelierPaper, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
+                }
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Text(
+                    if (english) "01  /  PRIVATE ACCESS" else "۰۱  /  دسترسی خصوصی",
+                    color = AtelierOrange, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp
+                )
+                Text(
+                    if (english) "Your world.\\nYour connection." else "جهانِ تو.\\nاتصالِ بی‌مرز.",
+                    color = AtelierPaper, fontSize = 39.sp, lineHeight = 48.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = (-1.1).sp
+                )
+                Text(
+                    if (english) "A private network, designed around you." else "شبکه‌ای خصوصی؛ دقیق، سریع و برای خودت.",
+                    color = AtelierMuted, fontSize = 12.sp, lineHeight = 19.sp
+                )
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text(
+                    if (english) "ACTIVATE YOUR ACCESS KEY" else "کلید اختصاصی خودت را وارد کن",
+                    color = AtelierPaper, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp
+                )
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = onKey,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("YEKI-XXXX-XXXX", color = AtelierMuted) },
+                    leadingIcon = { Icon(Icons.Default.Key, null, tint = AtelierOrange) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    shape = RoundedCornerShape(17.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AtelierOrange,
+                        unfocusedBorderColor = AtelierLine,
+                        focusedTextColor = AtelierPaper,
+                        unfocusedTextColor = AtelierPaper,
+                        cursorColor = AtelierOrange,
+                        focusedContainerColor = Color(0xFF171915),
+                        unfocusedContainerColor = Color(0xFF171915)
+                    )
+                )
+                Button(
+                    onClick = onActivate,
+                    enabled = !activating,
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    shape = RoundedCornerShape(17.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AtelierOrange, contentColor = AtelierBackground)
+                ) {
+                    if (activating) CircularProgressIndicator(Modifier.size(19.dp), color = AtelierBackground, strokeWidth = 2.dp)
+                    else Icon(Icons.Default.ArrowForward, null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (activating) (if (english) "VERIFYING KEY" else "در حال بررسی کلید") else (if (english) "ENTER YEKI" else "ورود به Yeki"),
+                        fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = .7.sp
+                    )
+                }
+                if (activationError != null) {
+                    Text(activationError, color = Color(0xFFFF9078), fontSize = 10.sp, lineHeight = 16.sp)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(Icons.Default.Lock, null, tint = AtelierMuted, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (english) "YOUR KEY IS VERIFIED SECURELY" else "کلید شما به‌صورت امن اعتبارسنجی می‌شود",
+                        color = AtelierMuted, fontSize = 8.sp, letterSpacing = .5.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YekiAtelierTopHeader(english: Boolean, onLanguage: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(AtelierBackground).padding(horizontal = 22.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("YEKI", color = AtelierPaper, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 3.5.sp)
+            Text(if (english) "PRIVATE NETWORK" else "شبکه خصوصی", color = AtelierMuted, fontSize = 7.sp, letterSpacing = 1.7.sp)
+        }
+        Box(Modifier.width(5.dp).height(5.dp).clip(CircleShape).background(AtelierOrange))
+        Spacer(Modifier.width(8.dp))
+        Text(if (english) "SECURE" else "امن", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Spacer(Modifier.width(14.dp))
+        Surface(onClick = onLanguage, color = Color.Transparent, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AtelierLine)) {
+            Text(if (english) "FA" else "EN", color = AtelierPaper, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun YekiAtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(AtelierBackground)) {
+        HorizontalDivider(color = AtelierLine, thickness = 1.dp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val entries = listOf(
+                Triple(Tab.HOME, Icons.Default.Home, if (english) "HOME" else "خانه"),
+                Triple(Tab.SERVERS, Icons.Default.Public, if (english) "ROUTES" else "سرورها"),
+                Triple(Tab.SUBSCRIPTION, Icons.Default.Key, if (english) "ACCESS" else "اشتراک"),
+                Triple(Tab.SETTINGS, Icons.Default.Tune, if (english) "SETTINGS" else "تنظیمات")
+            )
+            entries.forEach { (tab, icon, label) ->
+                val selected = current == tab
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onSelect(tab) }.padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(Modifier.width(23.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) AtelierOrange else Color.Transparent))
+                    Icon(icon, null, tint = if (selected) AtelierOrange else AtelierMuted, modifier = Modifier.size(18.dp))
+                    Text(label, color = if (selected) AtelierPaper else AtelierMuted, fontSize = 8.sp, fontWeight = if (selected) FontWeight.Black else FontWeight.Medium, letterSpacing = .4.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YekiAtelierHomeScreen(
+    english: Boolean,
+    server: String?,
+    serverCount: Int,
+    connectionStatus: String,
+    onServers: () -> Unit,
+    onActivate: () -> Unit,
+    onConnect: () -> Unit
+) {
+    val connected = connectionStatus == "connected"
+    val connecting = connectionStatus == "connecting"
+    val failed = connectionStatus == "error"
+    val accent = when {
+        connected -> Color(0xFF83D7A7)
+        connecting -> Color(0xFFFFB45C)
+        failed -> Color(0xFFFF806B)
+        else -> AtelierOrange
+    }
+    val motion = rememberInfiniteTransition(label = "atelier-home-motion")
+    val pulse by motion.animateFloat(1f, 1.035f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "atelier-connect-pulse")
+    val drift by motion.animateFloat(-.08f, .08f, infiniteRepeatable(tween(5000), RepeatMode.Reverse), label = "atelier-home-flow")
+    LazyColumn(
+        Modifier.fillMaxSize().background(AtelierBackground),
+        contentPadding = PaddingValues(start = 23.dp, end = 23.dp, top = 9.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        item {
+            Text(if (english) "CONTROL YOUR CONNECTION" else "کنترل اتصال، در اختیار تو", color = AtelierOrange, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+            Spacer(Modifier.height(9.dp))
+            Text(if (english) "Freedom,\\non your terms." else "آزادانه؛\\nبا انتخاب تو.", color = AtelierPaper, fontSize = 34.sp, lineHeight = 42.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
+            Spacer(Modifier.height(8.dp))
+            Text(if (english) "Your private route is one tap away." else "مسیر خصوصی تو، فقط با یک لمس فاصله دارد.", color = AtelierMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(19.dp))
+        }
+        item {
+            Box(Modifier.fillMaxWidth().height(276.dp)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    for (i in 0..8) {
+                        val path = Path().apply {
+                            moveTo(-w * .1f, h * (.55f + i * .047f))
+                            cubicTo(w * (.22f + drift), h * (.22f + i * .047f), w * (.58f - drift), h * (.83f + i * .027f), w * 1.1f, h * (.34f + i * .047f))
+                        }
+                        drawPath(
+                            path,
+                            Brush.linearGradient(listOf(accent.copy(alpha = if (i == 4) .72f else .12f), AtelierBlue.copy(alpha = .24f), AtelierPaper.copy(alpha = .08f))),
+                            style = Stroke(width = (if (i == 4) 12f else 1f).dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                    drawLine(AtelierLine, Offset(0f, h * .93f), Offset(w, h * .93f), 1.dp.toPx())
+                }
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Text(
+                        when {
+                            connected -> if (english) "CONNECTION ACTIVE" else "اتصال برقرار است"
+                            connecting -> if (english) "CONNECTING" else "در حال اتصال"
+                            failed -> if (english) "CONNECTION ISSUE" else "خطا در اتصال"
+                            else -> if (english) "READY WHEN YOU ARE" else "آماده‌ای؟"
+                        },
+                        color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.3.sp
+                    )
+                    Surface(
+                        onClick = onConnect,
+                        enabled = !connecting,
+                        modifier = Modifier.size(116.dp).graphicsLayer { scaleX = pulse; scaleY = pulse },
+                        shape = RoundedCornerShape(28.dp),
+                        color = accent,
+                        shadowElevation = 18.dp
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(if (connected) Icons.Default.PowerOff else Icons.Default.FlashOn, null, tint = AtelierBackground, modifier = Modifier.size(43.dp))
+                        }
+                    }
+                    Text(
+                        if (connected) (if (english) "DISCONNECT" else "قطع اتصال") else if (connecting) (if (english) "PLEASE WAIT" else "لطفاً صبر کن") else (if (english) "TAP TO CONNECT" else "برای اتصال لمس کن"),
+                        color = AtelierPaper, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp
+                    )
+                }
+                Text(if (english) "YEKI / CORE 01" else "YEKI / هسته ۰۱", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 2.dp))
+                Text(if (english) "PRIVATE BY DESIGN" else "طراحی‌شده برای حریم خصوصی", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (english) "AVAILABLE ROUTES" else "مسیرهای در دسترس", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(serverCount.toString(), color = AtelierPaper, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                }
+                Box(Modifier.width(1.dp).height(35.dp).background(AtelierLine))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (english) "ENGINE" else "موتور اتصال", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("XRAY", color = AtelierPaper, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                }
+                Box(Modifier.width(1.dp).height(35.dp).background(AtelierLine))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (english) "TUNNEL" else "تونل", color = AtelierMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (connected) (if (english) "LIVE" else "فعال") else (if (english) "READY" else "آماده"), color = accent, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            HorizontalDivider(color = AtelierLine)
+        }
+        item {
+            Surface(onClick = onServers, color = Color.Transparent, shape = RoundedCornerShape(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (english) "CURRENT ROUTE" else "مسیر انتخاب‌شده", color = AtelierOrange, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(server ?: if (english) "Smart route" else "مسیر هوشمند", color = AtelierPaper, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (english) "Choose a destination" else "برای انتخاب مقصد، لمس کن", color = AtelierMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ArrowOutward, null, tint = AtelierOrange, modifier = Modifier.size(20.dp))
+                }
+            }
+            HorizontalDivider(color = AtelierLine)
+        }
+        item {
+            Surface(onClick = onActivate, color = Color.Transparent, shape = RoundedCornerShape(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(if (english) "MEMBERSHIP" else "اشتراک و دسترسی", color = AtelierOrange, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(if (english) "Manage your Yeki access" else "مدیریت کلید و اشتراک Yeki", color = AtelierPaper, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Icon(Icons.Default.ArrowOutward, null, tint = AtelierMuted, modifier = Modifier.size(19.dp))
+                }
+            }
+            HorizontalDivider(color = AtelierLine)
+        }
+    }
+}
