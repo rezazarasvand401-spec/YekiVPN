@@ -114,6 +114,7 @@ private fun AtelierHeader(english: Boolean) {
 
 @Composable
 private fun AtelierPowerDial(
+    english: Boolean,
     connected: Boolean,
     connecting: Boolean,
     failed: Boolean,
@@ -178,10 +179,10 @@ private fun AtelierPowerDial(
             Icon(if (connected) Icons.Default.Check else Icons.Default.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(25.dp))
             Text(
                 when {
-                    connected -> atelierText(false, "متصل", "CONNECTED")
-                    connecting -> atelierText(false, "در حال اتصال", "CONNECTING")
-                    failed -> atelierText(false, "تلاش دوباره", "RETRY")
-                    else -> atelierText(false, "اتصال", "CONNECT")
+                    connected -> atelierText(english, "متصل", "CONNECTED")
+                    connecting -> atelierText(english, "در حال اتصال", "CONNECTING")
+                    failed -> atelierText(english, "تلاش دوباره", "RETRY")
+                    else -> atelierText(english, "اتصال", "CONNECT")
                 },
                 color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp
             )
@@ -257,7 +258,7 @@ private fun AtelierHomeScreen(
                                 color = Color(0xFFB7BFBB), fontSize = 9.sp, lineHeight = 13.sp
                             )
                         }
-                        AtelierPowerDial(connected, connecting, failed, onConnect, Modifier.size(154.dp))
+                        AtelierPowerDial(english, connected, connecting, failed, onConnect, Modifier.size(154.dp))
                     }
                     AtelierRule(Modifier.padding(vertical = 1.dp).background(Color(0xFF3B4445)))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -330,8 +331,8 @@ private fun AtelierHomeScreen(
 }
 
 @Composable
-private fun AtelierStat(value: String, label: String, tint: Color = AtelierOrange) {
-    Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun AtelierStat(value: String, label: String, tint: Color = AtelierOrange, modifier: Modifier = Modifier) {
+    Column(modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(value, color = tint, fontSize = 22.sp, fontWeight = FontWeight.Black)
         AtelierEyebrow(label)
     }
@@ -395,9 +396,9 @@ private fun AtelierServersScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().background(Color(0xFF343B3D)), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                    AtelierStat(online.toString().padStart(2, '0'), atelierText(english, "پاسخ‌گو", "ONLINE"), AtelierLime)
-                    AtelierStat(pending.toString().padStart(2, '0'), atelierText(english, "در انتظار", "PENDING"), Color(0xFFFFB45C))
-                    AtelierStat(offline.toString().padStart(2, '0'), atelierText(english, "بی‌پاسخ", "OFFLINE"), Color(0xFFFF8175))
+                    AtelierStat(online.toString().padStart(2, '0'), atelierText(english, "پاسخ‌گو", "ONLINE"), AtelierLime, Modifier.weight(1f))
+                    AtelierStat(pending.toString().padStart(2, '0'), atelierText(english, "در انتظار", "PENDING"), Color(0xFFFFB45C), Modifier.weight(1f))
+                    AtelierStat(offline.toString().padStart(2, '0'), atelierText(english, "بی‌پاسخ", "OFFLINE"), Color(0xFFFF8175), Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(atelierText(english, "سریع‌ترین مسیر", "FASTEST ROUTE"), color = Color(0xFFAEB6B0), fontSize = 8.sp, fontWeight = FontWeight.Bold)
