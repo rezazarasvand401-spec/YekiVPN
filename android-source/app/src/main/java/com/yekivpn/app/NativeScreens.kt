@@ -32,14 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // YEKI / TRANSMISSION — a complete editorial visual language, not a dashboard.
-private val P = Color(0xFFF1EEE6)
-private val I = Color(0xFF171916)
-private val M = Color(0xFF777970)
-private val L = Color(0xFFD4D0C6)
-private val B = Color(0xFF244BE8)
-private val A = Color(0xFFD8F05A)
-private val W = Color(0xFFFFFEFA)
-private val R = Color(0xFFB84B32)
+private val P = Color(0xFF090E12)
+private val I = Color(0xFFF4F7FA)
+private val M = Color(0xFF91A0AC)
+private val L = Color(0xFF26343E)
+private val B = Color(0xFF35B7F4)
+private val A = Color(0xFFB8F36B)
+private val W = Color(0xFF121C24)
+private val R = Color(0xFFFF6B72)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 private fun nFlag(value: String): String {
@@ -72,16 +72,12 @@ private fun nFlag(value: String): String {
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
-    Row(Modifier.fillMaxWidth().background(P).padding(horizontal = 20.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Y/", color = B, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp)
-        Spacer(Modifier.width(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("YEKI", color = I, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.6.sp)
-            Text("INDEPENDENT CONNECTION", color = M, fontSize = 6.sp, letterSpacing = 1.sp)
-        }
-        Spacer(Modifier.weight(1f))
-        K("VOL. 01  /  2026")
-    }
+ Row(Modifier.fillMaxWidth().background(P).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+  Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(B),contentAlignment=Alignment.Center){Text("Y",color=P,fontSize=24.sp,fontWeight=FontWeight.Black)}
+  Spacer(Modifier.width(10.dp))
+  Column { Text("YEKI VPN",color=I,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp); Text(nLabel(english,"اتصال خصوصی تو","YOUR PRIVATE CONNECTION"),color=M,fontSize=8.sp) }
+  Spacer(Modifier.weight(1f)); Box(Modifier.size(8.dp).clip(CircleShape).background(A))
+ }
 }
 
 @Composable
@@ -104,107 +100,53 @@ private fun ConnectStamp(active: Boolean, busy: Boolean, onClick: () -> Unit) {
 
 @Composable
 internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
-    onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit,
-    servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}) {
-    val connected = connectionStatus == "connected"
-    val busy = connectionStatus == "connecting"
-    val failed = connectionStatus == "error"
-    val hero = when {
-        connected -> nLabel(english, "وصل شدی.", "YOU ARE IN.")
-        busy -> nLabel(english, "در حال اتصال.", "MAKING A WAY.")
-        failed -> nLabel(english, "دوباره شروع کن.", "START AGAIN.")
-        else -> nLabel(english, "مرزها،\nبی‌معنی‌اند.", "DISTANCE,\nREDEFINED.")
+ onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit, servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}) {
+ val connected=connectionStatus=="connected"; val busy=connectionStatus=="connecting"; val failed=connectionStatus=="error"
+ val accent=if(connected) A else if(failed) R else B
+ LazyColumn(Modifier.fillMaxSize().background(P),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+  item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+    Text(nLabel(english,"خوش اومدی","WELCOME BACK"),color=B,fontSize=10.sp,fontWeight=FontWeight.Bold)
+    Text(nLabel(english,"اتصال تو آماده‌ست","YOUR CONNECTION"),color=I,fontSize=25.sp,fontWeight=FontWeight.ExtraBold)
+    Text(nLabel(english,"سرور رو انتخاب کن و وصل شو.","Choose a route and connect."),color=M,fontSize=11.sp)
+   }; Icon(Icons.Default.Shield,null,tint=A,modifier=Modifier.size(30.dp))
+  } }
+  item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(W).border(1.dp,L,RoundedCornerShape(28.dp)).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    Text(nLabel(english,"وضعیت اتصال","CONNECTION"),color=M,fontSize=10.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.weight(1f))
+    Box(Modifier.size(7.dp).clip(CircleShape).background(accent)); Spacer(Modifier.width(5.dp))
+    Text(if(connected)nLabel(english,"محافظت فعاله","PROTECTED") else if(busy)nLabel(english,"در حال اتصال","CONNECTING") else if(failed)nLabel(english,"خطا","ERROR") else nLabel(english,"آماده","READY"),color=accent,fontSize=9.sp,fontWeight=FontWeight.Bold)
+   }
+   Box(Modifier.size(190.dp),contentAlignment=Alignment.Center) {
+    Canvas(Modifier.fillMaxSize()) { drawCircle(accent.copy(alpha=.07f),size.minDimension*.49f); drawCircle(accent.copy(alpha=.32f),size.minDimension*.43f,style=Stroke(2.dp.toPx())); drawArc(accent,-90f,if(connected)330f else 115f,false,style=Stroke(4.dp.toPx(),cap=StrokeCap.Round)) }
+    Surface(onClick=onConnect,enabled=!busy,shape=CircleShape,color=accent,modifier=Modifier.size(126.dp),shadowElevation=10.dp) {
+     Box(contentAlignment=Alignment.Center) { Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
+      if(busy) CircularProgressIndicator(Modifier.size(30.dp),color=P,strokeWidth=2.dp) else Icon(if(connected)Icons.Default.PowerOff else Icons.Default.PowerSettingsNew,null,tint=P,modifier=Modifier.size(34.dp))
+      Text(if(connected)nLabel(english,"قطع اتصال","DISCONNECT") else nLabel(english,"اتصال","CONNECT"),color=P,fontSize=12.sp,fontWeight=FontWeight.Black)
+     } }
     }
-    LazyColumn(Modifier.fillMaxSize().background(P), contentPadding = PaddingValues(bottom = 18.dp)) {
-        item {
-            Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    K(nLabel(english, "شبکهٔ خصوصی / شمارهٔ ۰۰۱", "PRIVATE NETWORK / NO. 001"), B)
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) B else R))
-                    Spacer(Modifier.width(5.dp))
-                    K(if (connected) "ONLINE" else if (busy) "CONNECTING" else "READY")
-                }
-                Spacer(Modifier.height(17.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text(hero, color = I, fontSize = if (english) 43.sp else 39.sp,
-                            lineHeight = if (english) 43.sp else 47.sp, fontWeight = FontWeight.Black, letterSpacing = (-2.3).sp)
-                        Spacer(Modifier.height(8.dp))
-                        Text(nLabel(english, "یک اتصال. آزادی بیشتر. بدون حاشیه.", "ONE LINK. MORE FREEDOM. NO NOISE."),
-                            color = M, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = .45.sp)
-                    }
-                    Text("Y/", color = B, fontSize = 72.sp, lineHeight = 72.sp, fontWeight = FontWeight.Black, letterSpacing = (-9).sp)
-                }
-                Spacer(Modifier.height(15.dp))
-                Line()
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    K("YEKI / TRANSMISSION")
-                    K("01 — 04")
-                }
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(3.dp)).background(I).padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    K(nLabel(english, "وضعیت اتصال", "CONNECTION STATUS"), A)
-                    Text(when {
-                        connected -> nLabel(english, "امن و متصل", "SECURE & CONNECTED")
-                        busy -> nLabel(english, "در حال ساخت مسیر", "ESTABLISHING LINK")
-                        failed -> nLabel(english, "اتصال ناموفق", "CONNECTION FAILED")
-                        else -> nLabel(english, "آمادهٔ حرکت", "READY TO MOVE")
-                    }, color = W, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                    Text(nLabel(english, "برای شروع، دکمه را لمس کن", "Tap to start your private connection"), color = Color(0xFFB7B9B1), fontSize = 9.sp)
-                }
-                ConnectStamp(connected, busy, onConnect)
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    K(nLabel(english, "مسیر انتخاب‌شده", "SELECTED ROUTE"))
-                    Text(server ?: nLabel(english, "انتخاب هوشمند", "Smart selection"), color = I, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    Text(nLabel(english, "نقطهٔ دسترسی فعلی", "Current access point"), color = M, fontSize = 9.sp)
-                }
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(serverCount.toString(), color = B, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    K(nLabel(english, "مقصد فعال", "AVAILABLE NODES"))
-                }
-            }
-            Line()
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 20.dp, top = 16.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                K(nLabel(english, "انتخاب سریع", "QUICK DESTINATIONS"), B)
-                Spacer(Modifier.weight(1f))
-                Text(nLabel(english, "همهٔ مقصدها ↗", "ALL LOCATIONS ↗"), color = I, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable(onClick = onServers))
-            }
-        }
-        if (servers.isEmpty()) item {
-            Text(nLabel(english, "فهرست سرورها هنوز آماده نیست.", "Locations are not available yet."), color = M, fontSize = 10.sp,
-                modifier = Modifier.padding(horizontal = 21.dp, vertical = 14.dp))
-        } else items(servers.take(3), key = { "quick-" + it.tag }) { item ->
-            Row(Modifier.fillMaxWidth().clickable { onSelectServer(item.tag) }.padding(horizontal = 21.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(nFlag(item.name + " " + item.tag), fontSize = 22.sp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.name, color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(item.protocol.uppercase(), color = M, fontSize = 7.sp, letterSpacing = 1.1.sp)
-                }
-                Text(item.latencyMs?.let { it.toString() + " ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                if (server == item.name) Icon(Icons.Default.Check, null, tint = B, modifier = Modifier.padding(start = 8.dp).size(16.dp))
-            }
-            Line()
-        }
-        item {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onActivate).padding(horizontal = 21.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
-                K(nLabel(english, "کلید و اشتراک", "ACCESS & SUBSCRIPTION"), B)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.ArrowOutward, null, tint = B, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
+   }
+   Text(if(connected)nLabel(english,"اتصال VPN برقرار است","VPN TUNNEL IS ACTIVE") else if(busy)nLabel(english,"در حال ساخت تونل امن","BUILDING SECURE TUNNEL") else if(failed)nLabel(english,"اتصال برقرار نشد؛ دوباره تلاش کن","CONNECTION FAILED") else nLabel(english,"برای شروع دکمه را بزن","TAP TO START"),color=M,fontSize=10.sp)
+   Divider(color=L)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+    Column(horizontalAlignment=Alignment.CenterHorizontally){Text(nLabel(english,"سرورها","SERVERS"),color=M,fontSize=9.sp);Text(serverCount.toString(),color=I,fontSize=16.sp,fontWeight=FontWeight.Bold)}
+    Column(horizontalAlignment=Alignment.CenterHorizontally){Text(nLabel(english,"موتور","ENGINE"),color=M,fontSize=9.sp);Text("XRAY",color=I,fontSize=13.sp,fontWeight=FontWeight.Bold)}
+    Column(horizontalAlignment=Alignment.CenterHorizontally){Text(nLabel(english,"رمزگذاری","ROUTE"),color=M,fontSize=9.sp);Text("ACTIVE",color=A,fontSize=11.sp,fontWeight=FontWeight.Bold)}
+   }
+  } }
+  item { Row(verticalAlignment=Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)){Text(nLabel(english,"سرور انتخاب‌شده","SELECTED SERVER"),color=M,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(server?:nLabel(english,"انتخاب هوشمند","Smart Connect"),color=I,fontSize=16.sp,fontWeight=FontWeight.Bold)}
+   TextButton(onClick=onServers){Text(nLabel(english,"تغییر","CHANGE"),color=B)}
+  } }
+  item { Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+   Surface(onClick=onServers,modifier=Modifier.weight(1f),color=W,shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,L)) {
+    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(23.dp));Text(nLabel(english,"سرورهای اشتراکی","PREMIUM SERVERS"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(nLabel(english,"از اشتراک تلگرام","FROM TELEGRAM KEY"),color=M,fontSize=9.sp)}
+   }
+   Surface(onClick=onActivate,modifier=Modifier.weight(1f),color=W,shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,L)) {
+    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Default.Key,null,tint=A,modifier=Modifier.size(23.dp));Text(nLabel(english,"مدیریت اشتراک","MEMBERSHIP"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(nLabel(english,"کلید و حجم مصرفی","KEY & DATA USAGE"),color=M,fontSize=9.sp)}
+   }
+  } }
+ }
 }
 
 @Composable
@@ -365,6 +307,44 @@ internal fun AtelierSubscriptionScreen(english: Boolean, key: String, activation
 }
 
 @Composable
+internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,
+ onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
+ var query by remember { mutableStateOf("") }
+ val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
+ Column(Modifier.fillMaxSize().background(P)) {
+  Column(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   Row(verticalAlignment=Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)){Text(nLabel(english,"دسترسی رایگان","FREE ACCESS"),color=A,fontSize=10.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای عمومی","PUBLIC SERVERS"),color=I,fontSize=24.sp,fontWeight=FontWeight.ExtraBold);Text(nLabel(english,"مستقل از اشتراک تلگرام","Separate from Telegram subscription"),color=M,fontSize=10.sp)}
+    IconButton(onClick=onRefresh,enabled=!refreshing){if(refreshing)CircularProgressIndicator(Modifier.size(20.dp),color=B,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=B)}
+   }
+   Surface(color=Color(0xFF332A17),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF6B5425))) {
+    Row(Modifier.padding(11.dp),verticalAlignment=Alignment.Top){Icon(Icons.Default.WarningAmber,null,tint=Color(0xFFFFC66D),modifier=Modifier.size(17.dp));Spacer(Modifier.width(8.dp));Text(nLabel(english,"سرورهای رایگان متعلق به اشخاص ثالث‌اند؛ پایداری و حریم خصوصی آن‌ها تضمین‌شده نیست. برای اطلاعات حساس استفاده نکن.","Free servers are operated by third parties. Privacy and uptime are not guaranteed; avoid sensitive activity."),color=Color(0xFFFFDDA3),fontSize=9.sp,lineHeight=14.sp)}
+   }
+   OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا پروتکل","Search country or protocol"),fontSize=11.sp)},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(16.dp))
+   Text(filtered.size.toString()+"  "+nLabel(english,"سرور","SERVERS"),color=M,fontSize=10.sp,fontWeight=FontWeight.Bold)
+  }
+  if(syncError!=null) Text(syncError,color=R,fontSize=10.sp,modifier=Modifier.padding(horizontal=18.dp,vertical=5.dp))
+  if(servers.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Default.CloudDownload,null,tint=B,modifier=Modifier.size(34.dp));Text(if(refreshing)nLabel(english,"در حال دریافت سرورهای رایگان…","Loading free servers…")else nLabel(english,"هنوز سروری دریافت نشده","No free servers loaded"),color=I,fontSize=12.sp);if(!refreshing)Button(onClick=onRefresh){Text(nLabel(english,"دریافت سرورها","LOAD SERVERS"))}}}
+  else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=14.dp,vertical=4.dp)){
+   items(filtered,key={"free-"+it.tag}){item->
+    val chosen=selected==item.tag
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF173142)else W).clickable{onSelect(item.tag)}.padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF20333F)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(20.dp))}
+     Spacer(Modifier.width(11.dp))
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol,color=M,fontSize=9.sp)}
+     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.toString()?.plus(" ms")?:"—",color=if(item.online==true)A else M,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"در دسترس","ONLINE")else if(item.online==false)nLabel(english,"قطع","OFFLINE")else nLabel(english,"بررسی‌نشده","UNKNOWN"),color=M,fontSize=8.sp)}
+     if(chosen)Icon(Icons.Default.CheckCircle,null,tint=A,modifier=Modifier.padding(start=8.dp))
+    };Spacer(Modifier.height(6.dp))
+   }
+  }
+  Surface(color=W,tonalElevation=2.dp){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text(nLabel(english,"سرور انتخاب‌شده","SELECTED"),color=M,fontSize=9.sp);Text(servers.firstOrNull{it.tag==selected}?.name?:nLabel(english,"انتخاب کن","Choose a server"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)}
+   Button(onClick=onConnect,enabled=!refreshing&&!connected&&servers.any{it.tag==selected&&it.online==true},shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=A,contentColor=P)){Icon(Icons.Default.PowerSettingsNew,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(nLabel(english,"اتصال رایگان","CONNECT FREE"))}
+  }}
+ }
+}
+
+@Composable
 internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
     Column(Modifier.fillMaxSize().background(P).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
         K("YEKI / PREFERENCES     04", B)
@@ -419,22 +399,11 @@ internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLa
 }
 
 @Composable
-internal fun AtelierBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(P).border(.7.dp, L).padding(horizontal = 8.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val entries = listOf(Triple(Tab.HOME, Icons.Default.Home, nLabel(english, "خانه", "HOME")),
-            Triple(Tab.SERVERS, Icons.Default.Public, nLabel(english, "مقصدها", "ATLAS")),
-            Triple(Tab.SUBSCRIPTION, Icons.Default.Key, nLabel(english, "دسترسی", "ACCESS")),
-            Triple(Tab.SETTINGS, Icons.Default.Tune, nLabel(english, "تنظیمات", "SETUP")))
-        entries.forEach { (tab, icon, label) ->
-            val active = current == tab
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(3.dp)).background(if (active) B else P)
-                .clickable { onSelect(tab) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(icon, null, tint = if (active) W else M, modifier = Modifier.size(17.dp))
-                Text(label, color = if (active) W else M, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = .6.sp)
-            }
-        }
-    }
+internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)->Unit){
+ NavigationBar(containerColor=W,contentColor=I,tonalElevation=8.dp){
+  val entries=listOf(Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME")),Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","PRO")),Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")))
+  entries.forEach{(tab,icon,label)->NavigationBarItem(selected=current==tab,onClick={onSelect(tab)},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=B,selectedTextColor=B,indicatorColor=Color(0xFF1A3444),unselectedIconColor=M,unselectedTextColor=M))}
+ }
 }
 
 @Composable
