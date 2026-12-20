@@ -3,7 +3,7 @@ name: Build YekiVPN 0.9.6 full UI integration preview
 on:
   push:
     branches:
-      - production/full-cosmic-ui-0.9.6
+      - design/flag-cinema-splash-0.9.7-preview
     paths:
       - "android-source/**"
       - ".github/workflows/build-yeki-096-full-ui-preview.yml"
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout integrated source
         uses: actions/checkout@v4
         with:
-          ref: production/full-cosmic-ui-0.9.6
+          ref: design/flag-cinema-splash-0.9.7-preview
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
