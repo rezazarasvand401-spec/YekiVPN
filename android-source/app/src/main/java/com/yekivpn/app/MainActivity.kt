@@ -2118,70 +2118,15 @@ private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Bo
 
 @Composable
 private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit){
-    val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
-    val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF0A1B2B),AetherVoid))),
-        contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        item{
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Text(if(english)"YEKI / QUANTUM ACCESS"else"YEKI / دسترسی هوشمند",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=25.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"A living connection engine."else"یک هسته اتصال زنده و هوشمند.",color=AetherMuted,fontSize=10.sp)
-                }
-                Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF122940)).border(1.dp,Color(0xFF31536B),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){YekiGlyph(Modifier.size(27.dp),AetherAcid)}
-            }
-        }
-        item{
-            Surface(Modifier.fillMaxWidth(),color=Color(0xB90C1A2B),shape=RoundedCornerShape(28.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A4D67)),shadowElevation=18.dp){
-                Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text(if(english)"CONNECTION ENGINE"else"هسته اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI / CORE 01"else"YEKI / هسته ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
-                        Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.45f))){
-                            Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp));Text(if(connected)if(english)"LIVE"else"فعال"else if(connecting)if(english)"LINKING"else"در حال اتصال"else if(failed)if(english)"ERROR"else"خطا"else if(english)"READY"else"آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)}
-                        }
-                    }
-                    CosmicConnectionCore(english,connected,connecting,failed,onConnect)
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ROUTE"else"مسیر",color=AetherMuted,fontSize=8.sp);Text(if(english)"ENCRYPTED"else"رمزگذاری‌شده",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Bold)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"NODES"else"سرورها",color=AetherMuted,fontSize=8.sp);Text(if(serverCount>0)serverCount.toString()else"—",color=AetherAcid,fontSize=14.sp,fontWeight=FontWeight.Black)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ENGINE"else"موتور",color=AetherMuted,fontSize=8.sp);Text("XRAY",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black)}
-                    }
-                }
-            }
-        }
-        item{
-            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xA9142940),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF173650)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
-                    Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        Text(if(english)"ACTIVE ROUTE"else"مسیر انتخاب‌شده",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                        Text(server?:if(english)"Smart Connect"else"اتصال هوشمند",color=AetherPaper,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(if(english)"Tap to inspect available destinations"else"برای مشاهده و انتخاب سرورها لمس کن",color=AetherMuted,fontSize=9.sp)
-                    };Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
-                }
-            }
-        }
-        item{
-            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0x99121D31),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A405A))){
-                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF183B52)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
-                    Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"MEMBERSHIP ACCESS"else"دسترسی اشتراک",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Manage keys, services and data"else"مدیریت کلید، سرویس و حجم مصرفی",color=AetherMuted,fontSize=9.sp)}
-                    Icon(Icons.Default.ChevronRight,null,tint=AetherMuted)
-                }
-            }
-        }
-        item{
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf((if(english)"PRIVATE BY DESIGN"else"حریم خصوصی") to (if(english)"Protected route"else"مسیر محافظت‌شده"),(if(english)"SMART ROUTING"else"مسیر هوشمند") to (if(english)"Best available node"else"انتخاب سرور مناسب")).forEach{pair->
-                    Surface(Modifier.weight(1f),color=Color(0x80101E30),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Icon(Icons.Default.VerifiedUser,null,tint=AetherAcid,modifier=Modifier.size(17.dp));Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp)}
-                    }
-                }
-            }
-        }
-    }
+ val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
+ val accent=when{connected->Color(0xFF8CFFD0);connecting->Color(0xFFFFC078);failed->Color(0xFFFF7185);else->Color(0xFFC7F36B)}
+ val motion=rememberInfiniteTransition(label="luxury-orbit");val orbit by motion.animateFloat(0f,360f,infiniteRepeatable(tween(24000),RepeatMode.Restart),label="luxury-angle")
+ LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF050B13),Color(0xFF0A1924),Color(0xFF071018)))),contentPadding=PaddingValues(horizontal=18.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+  item{Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(if(english)"PRIVATE NETWORK / YEKI"else"شبکه خصوصی / YEKI",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text(if(english)"Beyond the ordinary."else"فراتر از یک اتصال معمولی.",color=Color(0xFFF2F6F2),fontSize=24.sp,fontWeight=FontWeight.Black);Text(if(english)"Your world. Your rules. Your connection."else"دنیای تو؛ با امنیت و آزادی بیشتر.",color=Color(0xFF8DA2AE),fontSize=10.sp)};Box(Modifier.size(49.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(Color(0xFF263D31),Color(0xFF102536)))).border(1.dp,accent.copy(alpha=.55f),RoundedCornerShape(17.dp)),contentAlignment=Alignment.Center){YekiGlyph(Modifier.size(30.dp),accent)}}}
+  item{Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(Color(0xFF142C32),Color(0xFF0C1A29),Color(0xFF111C2A)))).border(1.dp,Color(0xFF9BCB9A).copy(alpha=.26f),RoundedCornerShape(30.dp))){Canvas(Modifier.matchParentSize()){val c=Offset(size.width*.5f,size.height*.43f);val r=size.minDimension*.37f;drawCircle(Color(0xFFB8F27A).copy(alpha=.04f),r*1.7f,c);drawCircle(Color(0xFF8BD7C1).copy(alpha=.16f),r,c,style=Stroke(1.dp.toPx()));rotate(orbit,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,accent,Color.Transparent)),0f,92f,false,Offset(c.x-r*1.28f,c.y-r*1.28f),androidx.compose.ui.geometry.Size(r*2.56f,r*2.56f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}};Column(Modifier.fillMaxWidth().padding(15.dp),horizontalAlignment=Alignment.CenterHorizontally){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("YEKI / CORE",color=Color(0xFF9FB5B6),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text(if(english)"SECURE GATEWAY"else"درگاه اتصال امن",color=Color(0xFFEAF2EA),fontSize=12.sp,fontWeight=FontWeight.Bold)};Text(when{connected->"● LIVE";connecting->"◌ LINKING";failed->"! ERROR";else->"● READY"},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black)};CosmicConnectionCore(english,connected,connecting,failed,onConnect);Text(if(connected)if(english)"ENCRYPTED TUNNEL ACTIVE"else"تونل امن برقرار است"else if(english)"ONE TAP TO ENTER YOUR PRIVATE WORLD"else"برای ورود به دنیای خصوصی لمس کن",color=Color(0xFF9CB0B5),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)}}}
+  item{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){listOf(Triple(if(serverCount>0)serverCount.toString()else"—",if(english)"GLOBAL NODES"else"سرورهای فعال",Color(0xFFBFEF7C)),Triple("XRAY",if(english)"ENGINE"else"موتور اتصال",Color(0xFF83D7E8))).forEach{(v,l,c)->Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF101D28)).border(1.dp,Color.White.copy(alpha=.07f),RoundedCornerShape(20.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(l,color=Color(0xFF8299A5),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text(v,color=c,fontSize=21.sp,fontWeight=FontWeight.Black)}}}}
+  item{Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xFF101E29),shape=RoundedCornerShape(22.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF30434A))){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF1A3435)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=accent,modifier=Modifier.size(24.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(if(english)"YOUR SELECTED DESTINATION"else"مقصد انتخاب‌شده",color=Color(0xFF8299A5),fontSize=8.sp,fontWeight=FontWeight.Black);Text(server?:if(english)"Smart Route"else"مسیر هوشمند",color=Color(0xFFEAF2EA),fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(if(english)"Explore countries and live latency"else"انتخاب کشور و بررسی پینگ زنده",color=Color(0xFF8299A5),fontSize=9.sp)};Icon(Icons.Default.ArrowOutward,null,tint=accent)}}}
+  item{Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color.Transparent,shape=RoundedCornerShape(22.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFBDEB82).copy(alpha=.38f))){Row(Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF263C2E),Color(0xFF142B2C),Color(0xFF10212B)))).padding(15.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFBDEB82).copy(alpha=.13f)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=accent,modifier=Modifier.size(23.dp))};Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"MEMBERSHIP & ACCESS"else"اشتراک و دسترسی",color=Color(0xFFEAF2EA),fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Manage your key, plan and usage"else"مدیریت کلید، پلن و میزان مصرف",color=Color(0xFF9FB3AD),fontSize=9.sp)};Icon(Icons.Default.ChevronRight,null,tint=accent)}}}
+  item{Text(if(english)"PRIVATE BY DESIGN  •  POWERED BY XRAY"else"حریم خصوصی در طراحی • قدرت‌گرفته از XRAY",Modifier.fillMaxWidth().padding(vertical=5.dp),color=Color(0xFF607681),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp,textAlign=TextAlign.Center)}
+ }
 }
-
