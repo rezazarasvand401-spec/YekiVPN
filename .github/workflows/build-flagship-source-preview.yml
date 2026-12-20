@@ -30,8 +30,8 @@ jobs:
         with:
           name: libxray-android-v26.11.9
           path: /tmp/libxray-artifact
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          repository: \${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           run-id: 50494748349
 
       - name: Install libXray into source project
