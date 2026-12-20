@@ -57,7 +57,7 @@ internal fun AtelierHeader(english: Boolean) {
     Row(Modifier.fillMaxWidth().background(NBg).padding(start = 21.dp, end = 20.dp, top = 13.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(39.dp).shadow(8.dp, RoundedCornerShape(13.dp)).clip(RoundedCornerShape(13.dp))
-            .background(Brush.linearGradient(listOf(NAccent, Color(0xFF8FCA69))), contentAlignment = Alignment.Center) {
+            .background(Brush.linearGradient(listOf(NAccent, Color(0xFF8FCA69)))), contentAlignment = Alignment.Center) {
             Text("Y", color = Color(0xFF111810), fontSize = 25.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
