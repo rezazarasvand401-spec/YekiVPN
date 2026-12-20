@@ -1,5 +1,5 @@
-// YekiVPN 1.0.0 — Cosmic Orbit visual system and animated connection core.
-// Preview-only branch; production applicationId and signing remain untouched.
+// YekiVPN 0.9.6 — Aether visual system and animated connection core.
+// Production build: preserve the approved Energy Core startup, app-key activation and VPN runtime.
 package com.yekivpn.app
 
 import android.os.Bundle
