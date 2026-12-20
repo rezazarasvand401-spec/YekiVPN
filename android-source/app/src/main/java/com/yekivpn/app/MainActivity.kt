@@ -1,4 +1,4 @@
-// YekiVPN 0.9.8 — Obsidian / Champagne premium UI preview.
+// YekiVPN Nebula — isolated cinematic login and animated dashboard preview.
 // Visual-only redesign; VPN runtime, app-key activation and updater remain unchanged.
 // Preview CI trigger: Obsidian / Champagne theme.
 // Production build: preserve the approved Energy Core startup, app-key activation and VPN runtime.
