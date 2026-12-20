@@ -1902,13 +1902,13 @@ private fun YekiFlagRibbon(
         repeat(2) {
             Row(
                 Modifier.width(width),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 flags.forEachIndexed { index, item ->
                     val shape = RoundedCornerShape(17.dp)
                     Box(
-                        Modifier.width(82.dp).height(126.dp)
+                        Modifier.width(104.dp).height(158.dp)
                             .shadow(13.dp, shape)
                             .clip(shape)
                             .background(Brush.linearGradient(listOf(
@@ -1923,7 +1923,7 @@ private fun YekiFlagRibbon(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(item.first, fontSize = 39.sp)
+                            Text(item.first, fontSize = 48.sp)
                             Text(item.second, color = Color(0xFFDCE8F5), fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold, letterSpacing = .7.sp,
                                 maxLines = 1, overflow = TextOverflow.Clip)
@@ -1977,18 +1977,20 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
     Box(Modifier.fillMaxSize().background(Color(0xFF02040B))) {
         BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(0.dp))) {
             val ribbonWidth = maxWidth
-            // Dense edge-to-edge diagonal poster wall, like the supplied cinema reference.
+            // Full-bleed cinematic flag-poster collage: dense overlapping diagonal lanes.
             Column(
-                Modifier.fillMaxSize().align(Alignment.Center).graphicsLayer { alpha = .78f },
-                verticalArrangement = Arrangement.spacedBy(13.dp, Alignment.CenterVertically),
+                Modifier.fillMaxSize().align(Alignment.Center).graphicsLayer { alpha = .88f },
+                verticalArrangement = Arrangement.spacedBy((-24).dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                YekiFlagRibbon(flagsA, d1, false, -9f, ribbonWidth, .98f)
-                YekiFlagRibbon(flagsB, d2, true, 8f, ribbonWidth, 1.02f)
-                YekiFlagRibbon(flagsC, d3, false, -8f, ribbonWidth, .98f)
-                YekiFlagRibbon(flagsB, d4, true, 9f, ribbonWidth, 1.02f)
-                YekiFlagRibbon(flagsA, d5, false, -8f, ribbonWidth, .98f)
-                YekiFlagRibbon(flagsC, d6, true, 8f, ribbonWidth, 1.02f)
+                YekiFlagRibbon(flagsB, d1, false, -13f, ribbonWidth, 1.16f)
+                YekiFlagRibbon(flagsA, d2, true, 11f, ribbonWidth, 1.12f)
+                YekiFlagRibbon(flagsC, d3, false, -12f, ribbonWidth, 1.18f)
+                YekiFlagRibbon(flagsA, d4, true, 14f, ribbonWidth, 1.12f)
+                YekiFlagRibbon(flagsB, d5, false, -11f, ribbonWidth, 1.16f)
+                YekiFlagRibbon(flagsC, d6, true, 13f, ribbonWidth, 1.12f)
+                YekiFlagRibbon(flagsA, d3, false, -12f, ribbonWidth, 1.18f)
+                YekiFlagRibbon(flagsB, d4, true, 12f, ribbonWidth, 1.14f)
             }
             // Cinematic vignette keeps the flag wall visible while protecting text contrast.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
