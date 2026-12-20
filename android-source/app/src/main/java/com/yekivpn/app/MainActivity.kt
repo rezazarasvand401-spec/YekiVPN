@@ -694,6 +694,8 @@ private fun YekiApp() {
                                                 prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
                                                     .putString("selected_subscription_id", activated.id).apply()
                                                 key = ""
+                                                serverSyncError = null
+                                                tab = Tab.SERVERS
                                             } catch (e: ActivationException) {
                                                 activationError = when (e.httpCode) {
                                                     401 -> tx(english, "کلید نامعتبر است یا غیرفعال شده.", "This key is invalid or inactive.")
