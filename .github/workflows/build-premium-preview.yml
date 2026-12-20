@@ -1,9 +1,9 @@
-name: Build YekiVPN 0.9.6 production source preview
+name: Build YekiVPN Atelier flagship preview
 
 on:
   push:
     branches:
-      - recovery/premium-update-v080-20261219
+      - design/atelier-flagship-preview
     paths:
       - "android-source/**"
       - ".github/workflows/build-premium-preview.yml"
@@ -20,10 +20,10 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout production source branch
+      - name: Checkout isolated Atelier flagship preview branch
         uses: actions/checkout@v4
         with:
-          ref: recovery/premium-update-v080-20261219
+          ref: design/atelier-flagship-preview
 
       - name: Download matching libXray AAR
         uses: actions/download-artifact@v4
@@ -97,10 +97,10 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload YekiVPN 0.9.6 production source preview
+      - name: Upload YekiVPN Atelier flagship preview
         uses: actions/upload-artifact@v4
         with:
-          name: YekiVPN-0.9.6-production-source-preview
+          name: YekiVPN-Atelier-Flagship-Preview
           path: android-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
