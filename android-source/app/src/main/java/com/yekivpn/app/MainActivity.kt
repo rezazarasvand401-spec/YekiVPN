@@ -102,39 +102,65 @@ private data class SubscriptionPayload(val text: String, val usage: Subscription
 private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
-    val c = (parsed.openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
-        setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
-        setRequestProperty("User-Agent", "YekiVPN-Android/0.7.0")
+    var lastIo: java.io.IOException? = null
+    for (attempt in 1..3) {
+        try {
+            val c = (parsed.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 30000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
+                setRequestProperty("Accept-Encoding", "identity")
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Connection", "close")
+                setRequestProperty("User-Agent", "YekiVPN-Android/0.9.7")
+            }
+            try {
+                val code = c.responseCode
+                require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
+                if (code !in 200..299) {
+                    val serverError = runCatching { c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
+                        .getOrNull()?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
+                    val suffix = serverError.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+                    throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code)$suffix")
+                }
+                val bytes = c.inputStream.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > 2 * 1024 * 1024) throw IllegalStateException("حجم اشتراک بیش از حد مجاز است.")
+                        out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
+                }
+                val text = String(bytes, Charsets.UTF_8).trim()
+                require(text.isNotBlank()) { "اشتراک خالی است." }
+                val header = (c.getHeaderField("subscription-userinfo") ?: c.getHeaderField("x-subscription-userinfo")).orEmpty()
+                val values = header.split(';', ',', ' ').mapNotNull { part ->
+                    val pair = part.trim().split('=', limit = 2)
+                    if (pair.size == 2) pair[0].lowercase() to pair[1].trim().toLongOrNull() else null
+                }.toMap()
+                val total = values["total"] ?: 0L
+                val usage = if (total > 0L) SubscriptionUsage(values["upload"] ?: 0L, values["download"] ?: 0L, total) else null
+                return@withContext SubscriptionPayload(text, usage)
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: java.io.IOException) {
+            lastIo = e
+            if (attempt < 3) delay(650L * attempt)
+        }
     }
-    try {
-        val code = c.responseCode
-        require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
-        if (code !in 200..299) {
-            val serverError = runCatching { c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
-                .getOrNull()?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
-            val suffix = serverError.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
-            throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code)$suffix")
-        }
-        val bytes = c.inputStream.use { input ->
-            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
-            while (true) { val n = input.read(buf); if (n < 0) break; total += n
-                if (total > 2 * 1024 * 1024) throw IllegalStateException("حجم اشتراک بیش از حد مجاز است.")
-                out.write(buf, 0, n)
-            }; out.toByteArray()
-        }
-        val text = String(bytes, Charsets.UTF_8).trim().also { require(it.isNotBlank()) { "اشتراک خالی است." } }
-        val header = (c.getHeaderField("subscription-userinfo") ?: c.getHeaderField("x-subscription-userinfo")).orEmpty()
-        val values = header.split(';', ',', ' ').mapNotNull { part ->
-            val pair = part.trim().split('=', limit = 2)
-            if (pair.size == 2) pair[0].lowercase() to pair[1].trim().toLongOrNull() else null
-        }.toMap()
-        val total = values["total"] ?: 0L
-        val usage = if (total > 0L) SubscriptionUsage(values["upload"] ?: 0L, values["download"] ?: 0L, total) else null
-        SubscriptionPayload(text, usage)
-    } finally { c.disconnect() }
+    throw IllegalStateException(
+        "ارتباط هنگام دریافت اشتراک قطع شد؛ پس از ۳ تلاش ناموفق بود: ${lastIo?.message ?: "خطای شبکه"}",
+        lastIo
+    )
 }
-
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
     val req = JSONObject().put("apiVersion", 3).put("method", "convertShareLinksToXrayJson")
         .put("payload", JSONObject().put("text", subscriptionText))
@@ -166,37 +192,37 @@ private suspend fun pingServerCatalog(
     onProgress: suspend (List<ServerEntry>) -> Unit = {}
 ): List<ServerEntry> = withContext(Dispatchers.IO) {
     val output = servers.toMutableList()
-    // libXray pingBatch accepts at most five outbounds and probes each batch concurrently.
-    for (start in servers.indices step 5) {
-        val batch = servers.drop(start).take(5)
-        val configs = JSONArray()
-        batch.forEach { item -> configs.put(JSONObject().put("xrayJson", item.outboundJson).put("outboundTag", item.tag)) }
-        val req = JSONObject().put("apiVersion", 3).put("method", "pingBatch")
-            .put("payload", JSONObject().put("configs", configs).put("timeout", 5).put("url", "https://cp.cloudflare.com/"))
-        val response = JSONObject(LibXray.invoke(req.toString()))
-        if (!response.optBoolean("success", false)) {
-            throw IllegalStateException(response.optString("error", "آزمون پینگ ناموفق بود."))
+    // Probe TCP endpoints directly; avoid libXray's temporary ping tunnel.
+    for (start in servers.indices step 8) {
+        val batch = servers.drop(start).take(8)
+        val measured = kotlinx.coroutines.coroutineScope {
+            batch.map { item ->
+                kotlinx.coroutines.async(Dispatchers.IO) {
+                    if (item.host.isBlank() || item.port !in 1..65535) {
+                        item.copy(latencyMs = null, online = false)
+                    } else {
+                        try {
+                            val started = System.nanoTime()
+                            java.net.Socket().use { socket ->
+                                socket.tcpNoDelay = true
+                                socket.connect(java.net.InetSocketAddress(item.host, item.port), 3000)
+                            }
+                            val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                            item.copy(latencyMs = elapsed, online = true)
+                        } catch (_: Exception) {
+                            item.copy(latencyMs = null, online = false)
+                        }
+                    }
+                }
+            }.awaitAll()
         }
-        val results = response.optJSONObject("data")?.optJSONArray("results")
-        for (i in batch.indices) {
-            val r = results?.optJSONObject(i)
-            val delay = r?.optLong("delay", 10000L) ?: 10000L
-            // libXray documents 0 ms as a valid result; 10000 means error, 11000 timeout.
-            val ok = r?.optBoolean("success", false) == true && delay in 0..9999
-            val index = start + i
-            output[index] = output[index].copy(
-                latencyMs = if (ok) delay else null,
-                online = if (r == null) null else ok
-            )
-        }
-        // Publish each completed batch immediately instead of waiting for every server.
+        measured.forEachIndexed { index, item -> output[start + index] = item }
         withContext(Dispatchers.Main) { onProgress(output.toList()) }
     }
     output
 }
-
 private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
-    servers.minWithOrNull(compareBy<ServerEntry> { when (it.online) { true -> 0; null -> 1; false -> 2 } }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+    servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }
 
 private fun encodeServerCache(items: List<ServerEntry>): String {
     val array = JSONArray()
