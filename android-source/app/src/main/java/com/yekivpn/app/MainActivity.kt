@@ -556,7 +556,9 @@ private fun YekiApp() {
                                             }
                                         }
                                     }
-                                }
+                                },
+                                servers = servers,
+                                onSelectServer = { selectedServer = it }
                             )
                             Tab.SERVERS -> AtelierServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
