@@ -252,8 +252,8 @@ private fun YekiConnectSwitch(english:Boolean,status:String,onClick:()->Unit) {
         Spacer(Modifier.width(15.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(when{connected->nLabel(english,"اتصال محافظت‌شده","PROTECTED");connecting->nLabel(english,"در حال برقراری اتصال","CONNECTING");status=="error"->nLabel(english,"اتصال ناموفق","CONNECTION FAILED");else->nLabel(english,"اتصال هنوز خاموش است","NOT CONNECTED")},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.9.sp)
-            Text(when{connected->"Disconnect";connecting->"Please wait";status=="error"->"Try again";else->"Connect to Yeki"},color=Color(0xFFF4F6F0),fontSize=19.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.4).sp)
-            Text(if(connected)"Tap to stop your secure tunnel" else "Tap once to start your private connection",color=Color(0xFF9AA59B),fontSize=8.sp)
+            Text(when{connected->nLabel(english,"قطع اتصال","Disconnect");connecting->nLabel(english,"کمی صبر کن","Please wait");status=="error"->nLabel(english,"تلاش دوباره","Try again");else->nLabel(english,"اتصال به یِکی","Connect to Yeki")},color=Color(0xFFF4F6F0),fontSize=19.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.4).sp)
+            Text(if(connected)nLabel(english,"برای قطع تونل لمس کن","Tap to stop your secure tunnel")else nLabel(english,"برای شروع اتصال خصوصی لمس کن","Tap once to start your private connection"),color=Color(0xFF9AA59B),fontSize=8.sp)
         }
         Icon(Icons.Default.ChevronRight,null,tint=accent,modifier=Modifier.size(20.dp))
     }
