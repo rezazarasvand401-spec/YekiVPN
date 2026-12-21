@@ -562,8 +562,8 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 9, 13)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 9, 13)
+        window.statusBarColor = android.graphics.Color.rgb(10, 14, 12)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 14, 12)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = 0
         setContent { YekiApp() }
@@ -1807,15 +1807,15 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 internal var activeTheme by mutableStateOf("yeki")
-private val RBg get() = when (activeTheme) { "light" -> yekiThemeColor(0xFFF3F6F8); "forest" -> yekiThemeColor(0xFF0B1712); "midnight" -> yekiThemeColor(0xFF080817); else -> yekiThemeColor(0xFF070B12) }
-private val RInk get() = if (activeTheme == "light") yekiThemeColor(0xFF17232D) else yekiThemeColor(0xFFF3F7FA)
-private val RMuted get() = if (activeTheme == "light") yekiThemeColor(0xFF657481) else yekiThemeColor(0xFF81909E)
-private val RBlue get() = when (activeTheme) { "light" -> yekiThemeColor(0xFF087F9C); "forest" -> yekiThemeColor(0xFF74DFA8); "midnight" -> yekiThemeColor(0xFFB69CFF); else -> yekiThemeColor(0xFF54D6FF) }
-private val RLine get() = if (activeTheme == "light") yekiThemeColor(0xFFD6E0E7) else if (activeTheme == "forest") yekiThemeColor(0xFF254637) else yekiThemeColor(0xFF1B2B38)
-private val RGreen get() = if (activeTheme == "light") yekiThemeColor(0xFF16845B) else if (activeTheme == "forest") yekiThemeColor(0xFF78DDA5) else yekiThemeColor(0xFFB7F36B)
-private val RPanel get() = if (activeTheme == "light") yekiThemeColor(0xFFFFFFFF) else if (activeTheme == "forest") yekiThemeColor(0xFF102219) else if (activeTheme == "midnight") yekiThemeColor(0xFF121226) else yekiThemeColor(0xFF0D1620)
+private val RBg get() = when (activeTheme) { "light" -> yekiThemeColor(0xFFF3F6F0); "forest" -> yekiThemeColor(0xFF0B1712); "midnight" -> yekiThemeColor(0xFF090E12); else -> yekiThemeColor(0xFF0A0E0C) }
+private val RInk get() = if (activeTheme == "light") yekiThemeColor(0xFF17231C) else yekiThemeColor(0xFFF4F6F0)
+private val RMuted get() = if (activeTheme == "light") yekiThemeColor(0xFF657466) else yekiThemeColor(0xFF9AA59B)
+private val RBlue get() = when (activeTheme) { "light" -> yekiThemeColor(0xFF087F9C); "forest" -> yekiThemeColor(0xFF66D9C0); "midnight" -> yekiThemeColor(0xFF66D9C0); else -> yekiThemeColor(0xFF66D9C0) }
+private val RLine get() = if (activeTheme == "light") yekiThemeColor(0xFFD6E0D6) else yekiThemeColor(0xFF2A342D)
+private val RGreen get() = if (activeTheme == "light") yekiThemeColor(0xFF16845B) else yekiThemeColor(0xFFC5F36B)
+private val RPanel get() = if (activeTheme == "light") yekiThemeColor(0xFFFFFFFF) else yekiThemeColor(0xFF151B17)
 private val RPanel2 get() = if (activeTheme == "light") yekiThemeColor(0xFFE8EEF3) else if (activeTheme == "forest") yekiThemeColor(0xFF193426) else if (activeTheme == "midnight") yekiThemeColor(0xFF1B1B35) else yekiThemeColor(0xFF111F2B)
-private val RAmber get() = if (activeTheme == "light") yekiThemeColor(0xFF9B5B00) else yekiThemeColor(0xFFFFC66D)
+private val RAmber get() = if (activeTheme == "light") yekiThemeColor(0xFF9B5B00) else yekiThemeColor(0xFFFFC46B)
 
 @Composable
 private fun NeonLabel(text: String, color: Color = RBlue) {
