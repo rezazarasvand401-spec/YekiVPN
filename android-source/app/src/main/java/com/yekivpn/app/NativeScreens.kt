@@ -44,6 +44,17 @@ private val W = Color(0xFF141A17)
 private val R = Color(0xFFFF557F)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
+private fun subscriptionBytes(bytes: Long): String {
+    val value = bytes.coerceAtLeast(0L).toDouble()
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var scaled = value
+    var unit = 0
+    while (scaled >= 1024.0 && unit < units.lastIndex) {
+        scaled /= 1024.0
+        unit++
+    }
+    return if (unit == 0) "${scaled.toLong()} ${units[unit]}" else String.format(java.util.Locale.ROOT, "%.2f %s", scaled, units[unit])
+}
 private fun nFlag(value: String): String {
     val n = value.lowercase(java.util.Locale.ROOT)
     return when {
