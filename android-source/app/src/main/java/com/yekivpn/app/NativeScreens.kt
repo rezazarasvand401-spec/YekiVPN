@@ -485,8 +485,8 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
     val chosen=selected==item.tag
     val rowMotion=rememberInfiniteTransition(label="free-node-${item.tag}")
     val rowPulse by rowMotion.animateFloat(.992f,1.008f,infiniteRepeatable(tween(1650),RepeatMode.Reverse),label="free-node-pulse")
-    Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)rowPulse else 1f;scaleY=if(chosen)rowPulse else 1f}.clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF173142)else W).clickable{onSelect(item.tag)}.padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF20333F)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(20.dp))}
+    Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)rowPulse else 1f;scaleY=if(chosen)rowPulse else 1f}.clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF203027)else W).clickable{onSelect(item.tag)}.padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+     Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(20.dp))}
      Spacer(Modifier.width(11.dp))
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol,color=M,fontSize=9.sp)}
      Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.let{"TCP · $it ms"}?:"—",color=if(item.online==true)A else M,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"در دسترس","ONLINE")else if(item.online==false)nLabel(english,"قطع","OFFLINE")else nLabel(english,"بررسی‌نشده","UNKNOWN"),color=M,fontSize=8.sp)}
@@ -559,13 +559,13 @@ internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLa
 internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)->Unit){
  NavigationBar(containerColor=W,contentColor=I,tonalElevation=8.dp){
   val entries=listOf(Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME")),Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","PRO")),Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")))
-  entries.forEach{(tab,icon,label)->NavigationBarItem(selected=current==tab,onClick={onSelect(tab)},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=B,selectedTextColor=B,indicatorColor=Color(0xFF1A3444),unselectedIconColor=M,unselectedTextColor=M))}
+  entries.forEach{(tab,icon,label)->NavigationBarItem(selected=current==tab,onClick={onSelect(tab)},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=B,selectedTextColor=B,indicatorColor=Color(0xFF203027),unselectedIconColor=M,unselectedTextColor=M))}
  }
 }
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF160829), Color(0xFF080C0B)))), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF101813), Color(0xFF080C0B)))), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YekiRobotMascot(Modifier.size(190.dp, 205.dp))
             Text("YEKI", color = I, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
