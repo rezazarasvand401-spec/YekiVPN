@@ -930,7 +930,7 @@ private fun YekiApp() {
                     AtelierStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AtelierHeader(english)
+                    YekiPremiumHeader(english)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -981,7 +981,7 @@ private fun YekiApp() {
                                     }
                                 },
                             )
-                            Tab.FREE -> AtelierFreeServersScreen(
+                            Tab.FREE -> YekiPremiumFreeScreen(
                                 english = english,
                                 servers = freeServers,
                                 selected = selectedFreeServer,
@@ -1098,7 +1098,7 @@ private fun YekiApp() {
                                 },
                                 connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
                             )
-                            Tab.SERVERS -> AtelierServersScreen(
+                            Tab.SERVERS -> YekiPremiumServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
                                 onToggleFavorite = { tag ->
                                     favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
@@ -1160,7 +1160,7 @@ private fun YekiApp() {
                                 onSelect = { selectedServer = it },
                                 syncError = serverSyncError
                             )
-                            Tab.SUBSCRIPTION -> AtelierSubscriptionScreen(
+                            Tab.SUBSCRIPTION -> YekiPremiumAccessScreen(
                                 english = english,
                                 key = key,
                                 activation = activation,
@@ -1262,7 +1262,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    AtelierBottomNavigation(tab, english) { tab = it }
+                    YekiPremiumBottomNavigation(tab, english) { tab = it }
                 }
                 }
                 message?.let { msg ->
@@ -1936,25 +1936,63 @@ private fun RedesignedSubscriptionScreen(
 
 @Composable
 private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLanguage:()->Unit,onTheme:(String)->Unit){
- val context=LocalContext.current;var showGuide by remember{mutableStateOf(false)};var showAbout by remember{mutableStateOf(false)}
- val t=rememberInfiniteTransition(label="settings-core");val angle by t.animateFloat(0f,360f,infiniteRepeatable(tween(14000),RepeatMode.Restart),label="settings-angle");val pulse by t.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1500),RepeatMode.Reverse),label="settings-pulse")
- LazyColumn(Modifier.fillMaxSize().background(RBg),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
-  item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){NeonLabel(if(english)"YEKI / SYSTEM CONTROL" else "YEKI / مرکز کنترل");Text(txEnFirst(english,"Make it yours.","تنظیمات با هویت خودت."),color=RInk,fontSize=25.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"A living control room for your private network.","مرکز کنترل زنده برای شبکه خصوصی تو."),color=RMuted,fontSize=10.sp)}}
-  item{Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(yekiThemeColor(0xFF17384A),yekiThemeColor(0xFF101A2B),yekiThemeColor(0xFF19382D)))).border(1.dp,RBlue.copy(alpha=.4f),RoundedCornerShape(22.dp)).padding(16.dp)){
-   Canvas(Modifier.matchParentSize()){val c=Offset(size.width-48.dp.toPx(),48.dp.toPx());val r=42.dp.toPx();rotate(angle,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,RBlue,Color.Transparent)),10f,95f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}}
-   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(52.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(RGreen,RBlue))),contentAlignment=Alignment.Center){Icon(Icons.Default.Tune,null,tint=yekiThemeColor(0xFF061018),modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("YEKI VPN",color=RInk,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text(txEnFirst(english,"Private network · Personal control","شبکه خصوصی · کنترل در اختیار تو"),color=RMuted,fontSize=9.sp);Text("ANDROID / XRAY / 1.0.0",color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)};Icon(Icons.Default.VerifiedUser,null,tint=RGreen,modifier=Modifier.size(22.dp))}
-  }}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"PREFERENCES" else "ترجیحات برنامه",RBlue);RSettingRow(Icons.Default.Language,txEnFirst(english,"Interface language","زبان برنامه"),if(english)"English" else "فارسی",onLanguage)
-   CosmicPanel(accent=RBlue){Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Palette,null,tint=RBlue);Spacer(Modifier.width(9.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Visual universe","فضای ظاهری"),color=RInk,fontSize=12.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Choose your color identity","هویت رنگی برنامه را انتخاب کن"),color=RMuted,fontSize=8.sp)}}
-    Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("yeki" to yekiThemeColor(0xFF68DFFF),"midnight" to yekiThemeColor(0xFFB69CFF),"forest" to yekiThemeColor(0xFF7BE8B7),"light" to yekiThemeColor(0xFFE7F0F6)).forEach{(id,c)->val chosen=selectedTheme==id;val tm=rememberInfiniteTransition(label="theme-$id");val p by tm.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1200),RepeatMode.Reverse),label="theme-pulse");Column(Modifier.weight(1f).graphicsLayer{scaleX=if(chosen)p else 1f;scaleY=if(chosen)p else 1f}.clip(RoundedCornerShape(14.dp)).background(if(chosen)yekiThemeColor(0xFF173A43)else yekiThemeColor(0xFF0A1721)).border(if(chosen)1.5.dp else 1.dp,if(chosen)c else RLine,RoundedCornerShape(14.dp)).clickable{onTheme(id)}.padding(vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(2.dp,Color.White.copy(alpha=.3f),CircleShape));Text(when(id){"yeki"->txEnFirst(english,"Yeki","یکی");"midnight"->txEnFirst(english,"Night","شب");"forest"->txEnFirst(english,"Forest","جنگل");else->txEnFirst(english,"Light","روشن")},color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Black);if(chosen)Icon(Icons.Default.CheckCircle,null,tint=c,modifier=Modifier.size(14.dp))}}}
+ val context=LocalContext.current
+ var showGuide by remember{mutableStateOf(false)}
+ var showAbout by remember{mutableStateOf(false)}
+ LazyColumn(Modifier.fillMaxSize().background(RBg),contentPadding=PaddingValues(horizontal=19.dp,vertical=17.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  item{
+   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+    NeonLabel(if(english)"YEKI / SYSTEM" else "YEKI / تنظیمات")
+    Text(txEnFirst(english,"Your Yeki, your rules.","تنظیمات تجربهٔ یِکی"),color=RInk,fontSize=25.sp,fontWeight=FontWeight.Black)
+    Text(txEnFirst(english,"A clean control center for your private network.","مرکز کنترل ساده و یکپارچه برای شبکهٔ خصوصی تو."),color=RMuted,fontSize=10.sp)
    }
-  }}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"SUPPORT SYSTEM" else "پشتیبانی و راهنما",RBlue);RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Support channel","ارتباط با پشتیبانی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))};RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection protocol","راهنمای اتصال"),txEnFirst(english,"Activation · servers · smart route","فعال‌سازی · سرورها · مسیر هوشمند")){showGuide=true}}}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"APPLICATION SYSTEM" else "سامانه برنامه",RBlue);AppUpdateCard(english);RSettingRow(Icons.Default.Info,txEnFirst(english,"About Yeki VPN","درباره Yeki VPN"),"Version 1.0.0"){showAbout=true}}}
-  item{Text("YEKI • PRIVATE BY DESIGN",color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,modifier=Modifier.fillMaxWidth().padding(vertical=9.dp),textAlign=TextAlign.Center)}
+  }
+  item{
+   Row(Modifier.fillMaxWidth().clickable(onClick=onLanguage).padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+    Icon(Icons.Default.Language,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp))
+    Column(Modifier.weight(1f)){Text(txEnFirst(english,"Interface language","زبان برنامه"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(if(english)"English" else "فارسی",color=RMuted,fontSize=9.sp)}
+    Icon(Icons.Default.SwapHoriz,null,tint=RMuted)
+   }
+   HorizontalDivider(color=RLine)
+  }
+  item{
+   Column(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Text(txEnFirst(english,"APPEARANCE","ظاهر برنامه"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Night","شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
+      val chosen=selectedTheme==id
+      Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if(chosen)yekiThemeColor(0xFF193A35)else yekiThemeColor(0xFF0C171B)).clickable{onTheme(id)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+       Box(Modifier.size(18.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
+       Text(label,color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
+       if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen,modifier=Modifier.size(13.dp))
+      }
+     }
+    }
+   }
+   HorizontalDivider(color=RLine)
+  }
+  item{
+   Text(txEnFirst(english,"HELP & SUPPORT","راهنما و پشتیبانی"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=8.dp))
+   Row(Modifier.fillMaxWidth().clickable{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+    Icon(Icons.Default.SupportAgent,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Contact support","ارتباط با پشتیبانی"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text("@AJIBMASTM",color=RMuted,fontSize=9.sp)};Icon(Icons.Default.ArrowOutward,null,tint=RMuted)
+   }
+   HorizontalDivider(color=RLine)
+   Row(Modifier.fillMaxWidth().clickable{showGuide=true}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+    Icon(Icons.Default.MenuBook,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(txEnFirst(english,"Activation · routes · smart connect","فعال‌سازی · سرورها · اتصال هوشمند"),color=RMuted,fontSize=9.sp)};Icon(Icons.Default.ChevronRight,null,tint=RMuted)
+   }
+   HorizontalDivider(color=RLine)
+  }
+  item{
+   Text(txEnFirst(english,"APP SYSTEM","سامانه برنامه"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=8.dp,bottom=8.dp))
+   AppUpdateCard(english)
+   Row(Modifier.fillMaxWidth().clickable{showAbout=true}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+    Icon(Icons.Default.Info,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text("YEKI VPN · ANDROID",color=RMuted,fontSize=8.sp)};Icon(Icons.Default.ChevronRight,null,tint=RMuted)
+   }
+  }
+  item{Text("YEKI  /  PRIVATE BY DESIGN",color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp),textAlign=TextAlign.Center)}
  }
- if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk)},text={Text(txEnFirst(english,"1. Add your key in Subscription.\n2. Select the subscription you want to use.\n3. Open Servers and choose Smart Route or a node.\n4. Return Home and connect.\n\nTo refresh latency, disconnect the VPN first.","۱. کلید را در بخش اشتراک اضافه کن.\n۲. اشتراک موردنظرت را انتخاب کن.\n۳. در بخش سرورها، اتصال هوشمند یا یک سرور را انتخاب کن.\n۴. به خانه برگرد و متصل شو.\n\nبرای تست پینگ تازه، ابتدا VPN را قطع کن."),color=RMuted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
- if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=RInk)},text={Text(txEnFirst(english,"Yeki VPN provides private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot. Version 1.0.0.","Yeki VPN اتصال خصوصی را با موتور Xray فراهم می‌کند و مدیریت اشتراک‌ها از طریق ربات تلگرام انجام می‌شود."),color=RMuted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
+ if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk)},text={Text(txEnFirst(english,"1. Add your key in Subscription.\\n2. Select your active service.\\n3. Open Routes and choose Smart Route or a node.\\n4. Return Home and connect.\\n\\nFor a fresh latency test, disconnect the VPN first.","۱. کلید را در بخش اشتراک وارد کن.\\n۲. سرویس فعال را انتخاب کن.\\n۳. در سرورها مسیر هوشمند یا یک سرور را انتخاب کن.\\n۴. به خانه برگرد و متصل شو.\\n\\nبرای سنجش تازهٔ پینگ، ابتدا VPN را قطع کن."),color=RMuted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
+ if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=RInk)},text={Text(txEnFirst(english,"Private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot.","اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی."),color=RMuted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
 }
 
 @Composable
