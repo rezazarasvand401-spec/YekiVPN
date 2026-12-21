@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -286,9 +287,11 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
 
 @Composable
 internal fun AtelierSettingsScreen(english:Boolean,selectedTheme:String,onLanguage:()->Unit,onTheme:(String)->Unit) {
+    val uriHandler = LocalUriHandler.current
     Stage {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
-            Eyebrow("YEKI  /  PERSONALIZATION");PageTitle(nLabel(english,"شخصی‌سازی","PERSONALIZE"),nLabel(english,"جزئیات تجربه Yeki را تنظیم کن.","Tune the details of your Yeki experience."))
+            Eyebrow("YEKI  /  PERSONALIZATION")
+            PageTitle(nLabel(english,"شخصی‌سازی","PERSONALIZE"),nLabel(english,"جزئیات تجربه Yeki را تنظیم کن.","Tune the details of your Yeki experience."))
             ActionRail(nLabel(english,"زبان برنامه","APP LANGUAGE"),if(english)"English" else "فارسی",{Icon(Icons.Default.Language,null,tint=Mint)},onLanguage)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF0C1B1F)).border(1.dp,Edge,RoundedCornerShape(20.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Palette,null,tint=Aqua);Spacer(Modifier.width(10.dp));Column{Text(nLabel(english,"پوستهٔ برنامه","APP APPEARANCE"),color=White,fontWeight=FontWeight.Bold,fontSize=12.sp);Text(nLabel(english,"هویت بصری را انتخاب کن","Choose a visual identity"),color=Dim,fontSize=9.sp)}}
@@ -296,7 +299,16 @@ internal fun AtelierSettingsScreen(english:Boolean,selectedTheme:String,onLangua
                     listOf("yeki" to nLabel(english,"یِکی","YEKI"),"light" to nLabel(english,"روشن","LIGHT"),"ocean" to nLabel(english,"اقیانوس","OCEAN")).forEach{(v,l)->Surface(onClick={onTheme(v)},modifier=Modifier.weight(1f),color=if(selectedTheme==v)Color(0xFF23463A)else Color(0xFF101D20),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selectedTheme==v)Mint else Edge)){Column(Modifier.padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(23.dp).clip(CircleShape).background(when(v){"light"->Color(0xFFE8F0E9);"ocean"->Aqua;else->Mint}));Spacer(Modifier.height(5.dp));Text(l,color=if(selectedTheme==v)Mint else Dim,fontSize=9.sp,fontWeight=FontWeight.Bold)}}}
                 }
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF0C1B1F)).border(1.dp,Edge,RoundedCornerShape(20.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Eyebrow("YEKI VPN  /  ANDROID");Text("Version 1.0",color=White,fontSize=14.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"ساخته‌شده برای اتصال آزاد و امن.","Built for open and secure connectivity."),color=Dim,fontSize=10.sp)}
+            Eyebrow(nLabel(english,"پشتیبانی و راهنما","SUPPORT SYSTEM"))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C1B1F)).border(1.dp,Edge,RoundedCornerShape(18.dp)).clickable { uriHandler.openUri("https://t.me/AJIBMASTM") }.padding(15.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF17332D)),contentAlignment=Alignment.Center){Icon(Icons.Default.SupportAgent,null,tint=Aqua,modifier=Modifier.size(22.dp))}
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"پشتیبانی Yeki","Yeki support"),color=White,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("@AJIBMASTM",color=Dim,fontSize=10.sp);Text(nLabel(english,"فعال‌سازی · سرورها · راهنمای اتصال","Activation · servers · connection help"),color=Dim,fontSize=9.sp)}
+                Icon(Icons.Default.ArrowOutward,null,tint=Mint)
+            }
+            Eyebrow(nLabel(english,"نسخه و به‌روزرسانی","VERSION & UPDATES"))
+            AppUpdateCard(english)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C1B1F)).border(1.dp,Edge,RoundedCornerShape(18.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Text("YEKI VPN",color=Mint,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp);Text("PRIVATE NETWORK  /  ANDROID",color=Dim,fontSize=8.sp,letterSpacing=1.2.sp);Text(nLabel(english,"ساخته‌شده برای اتصال آزاد و امن.","Built for open and secure connectivity."),color=Dim,fontSize=10.sp)}
         }
     }
 }
