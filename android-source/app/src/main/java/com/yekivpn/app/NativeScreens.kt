@@ -415,11 +415,11 @@ internal fun AtelierSettingsScreen(english:Boolean,selectedTheme:String,onLangua
 @Composable
 internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)->Unit){
  val entries=listOf(
-  Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")),
-  Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),
-  Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","SERVERS")),
+  Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME")),
   Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),
-  Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME"))
+  Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","SERVERS")),
+  Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),
+  Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS"))
  )
  Surface(color=Color(0xFF08130F),shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
   border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF1B382D)),tonalElevation=0.dp) {
