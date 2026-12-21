@@ -300,6 +300,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
     var query by remember { mutableStateOf("") }
     val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
     // Show ten candidates; only a full tunnel + HTTPS check can mark one as working.
+    // Smart-connect controls are kept separate from manual server selection.
     val visible=remember(filtered,selected){(filtered.filter{it.tag==selected}.take(1)+filtered.filterNot{it.tag==selected}.take(9)).distinctBy{it.tag}}
     val verifiedCount=servers.count{it.online==true}
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,Color(0xFF102019),P)))) {
