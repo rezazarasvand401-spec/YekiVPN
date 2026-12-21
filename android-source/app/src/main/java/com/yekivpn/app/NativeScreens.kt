@@ -304,10 +304,7 @@ private fun PrismReactor(
 
 @Composable
 private fun PrismDataSlab(title: String, value: String, detail: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(topStart = 7.dp, topEnd = 19.dp, bottomEnd = 7.dp, bottomStart = 19.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF1B3031), Color(0xFF0A171B), Color(0xFF101F20))))
-        .border(1.dp, Color(0xFF35504A), RoundedCornerShape(topStart = 7.dp, topEnd = 19.dp, bottomEnd = 7.dp, bottomStart = 19.dp))
-        .padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.padding(horizontal = 5.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, color = Color(0xFF91A8A0), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 1)
         Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
         Text(detail, color = Color(0xFF718782), fontSize = 8.sp, maxLines = 1)
@@ -344,7 +341,7 @@ internal fun PrismHomeScreen(
                 }
             }
             item {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF152B2B), Color(0xFF081418), Color(0xFF10211E)))).border(1.dp, Color(0xFF35524B), RoundedCornerShape(28.dp))) {
+                Box(Modifier.fillMaxWidth()) {
                     Canvas(Modifier.matchParentSize()) {
                         val step = 24.dp.toPx()
                         for (x in 0..(size.width / step).toInt()) for (y in 0..(size.height / step).toInt()) drawCircle(Color(0xFF8FE8C4).copy(alpha = .055f), 1.dp.toPx(), Offset(x * step, y * step))
@@ -378,24 +375,26 @@ internal fun PrismHomeScreen(
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Surface(onClick = onServers, modifier = Modifier.weight(1f).height(92.dp), color = Color.Transparent, shape = RoundedCornerShape(19.dp)) {
-                        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF294A40), Color(0xFF102421), Color(0xFF0B1719)))).border(1.dp, Color(0xFF41665A), RoundedCornerShape(19.dp)).padding(12.dp)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Public, null, tint = Color(0xFFB7FF62), modifier = Modifier.size(22.dp)); Text(nLabel(english, "انتخاب مسیر", "CHOOSE ROUTE"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "سرور و هوشمند", "NODES / SMART"), color = Dim, fontSize = 8.sp) }
+                    Surface(onClick = onServers, modifier = Modifier.weight(1f), color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.padding(vertical = 7.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Public, null, tint = Color(0xFFB7FF62), modifier = Modifier.size(20.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(nLabel(english, "انتخاب مسیر", "CHOOSE ROUTE"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "سرورها و هوشمند", "NODES / SMART"), color = Dim, fontSize = 8.sp) }
                         }
                     }
-                    Surface(onClick = onFree, modifier = Modifier.weight(1f).height(92.dp), color = Color.Transparent, shape = RoundedCornerShape(19.dp)) {
-                        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF293D4C), Color(0xFF10212B), Color(0xFF0B1719)))).border(1.dp, Color(0xFF3C6070), RoundedCornerShape(19.dp)).padding(12.dp)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Wifi, null, tint = Color(0xFF69E5D0), modifier = Modifier.size(22.dp)); Text(nLabel(english, "شبکه رایگان", "FREE NETWORK"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "آزمایش و اتصال", "TEST / CONNECT"), color = Dim, fontSize = 8.sp) }
+                    Surface(onClick = onFree, modifier = Modifier.weight(1f), color = Color.Transparent, shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.padding(vertical = 7.dp, horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Wifi, null, tint = Color(0xFF69E5D0), modifier = Modifier.size(20.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Text(nLabel(english, "شبکه رایگان", "FREE NETWORK"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "آزمایش و اتصال", "TEST / CONNECT"), color = Dim, fontSize = 8.sp) }
                         }
                     }
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF202C27), Color(0xFF0D191A)))).border(1.dp, Color(0xFF3C5143), RoundedCornerShape(20.dp)).clickable(onClick = onActivate).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(43.dp).graphicsLayer { rotationY = 12f; rotationX = -8f; cameraDistance = 24f * density }.clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7FF62), Color(0xFF3C846D))),), contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().clickable(onClick = onActivate).padding(horizontal = 5.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).graphicsLayer { rotationY = 12f; rotationX = -8f; cameraDistance = 24f * density }.clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7FF62), Color(0xFF3C846D))),), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Key, null, tint = Color(0xFF07120F), modifier = Modifier.size(22.dp))
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(nLabel(english, "خزانه اشتراک Yeki", "YEKI ACCESS VAULT"), color = White, fontSize = 11.sp, fontWeight = FontWeight.Black); Text(if (hasSubscription) nLabel(english, "اشتراک فعال و قابل مدیریت", "Membership ready to manage") else nLabel(english, "کلید اختصاصی را فعال کن", "Activate your personal key"), color = Dim, fontSize = 9.sp) }
                     Icon(Icons.Default.ArrowForwardIos, null, tint = Color(0xFFB7FF62), modifier = Modifier.size(14.dp))
                 }
