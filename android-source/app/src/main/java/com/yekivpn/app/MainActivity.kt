@@ -335,6 +335,12 @@ private suspend fun pingServerCatalog(
 private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
     servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }
 
+// Free feeds are already ranked upstream by source quality. Do not reorder
+// them by a fast TCP handshake: CDN edges can answer quickly while a proxy
+// behind them carries no usable traffic.
+private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
+    servers.firstOrNull { it.online == true }
+
 // Run only after a free-node tunnel is up. VpnService routes this ordinary
 // app request through the active TUN, so this verifies usable internet access,
 // not merely that the remote TCP port accepts connections.
@@ -593,7 +599,7 @@ private fun YekiApp() {
     }
     LaunchedEffect(freeServers) {
         if (freeServers.isNotEmpty() && freeServers.none { it.tag == selectedFreeServer }) {
-            selectedFreeServer = bestServer(freeServers)?.tag ?: freeServers.first().tag
+            selectedFreeServer = bestFreeServer(freeServers)?.tag ?: freeServers.first().tag
             prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
         }
     }
@@ -619,7 +625,7 @@ private fun YekiApp() {
                     if (server.tag == tag) server.copy(online = false, latencyMs = null) else server
                 }
                 freeServers = updated
-                selectedFreeServer = bestServer(updated)?.tag ?: updated.firstOrNull()?.tag.orEmpty()
+                selectedFreeServer = bestFreeServer(updated)?.tag ?: updated.firstOrNull()?.tag.orEmpty()
                 prefs.edit().putString("free_server_catalog", encodeServerCache(updated))
                     .putString("selected_free_server", selectedFreeServer).apply()
                 freeServerError = "تونل برقرار شد اما اینترنت از این سرور عبور نکرد؛ سرور از فهرست سالم‌ها کنار گذاشته شد."
@@ -649,7 +655,7 @@ private fun YekiApp() {
                 val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                 freeServers = measured
                 prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
-                if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
+                if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
                 prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
@@ -773,7 +779,7 @@ private fun YekiApp() {
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
                                             val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                                             freeServers = measured
-                                            if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
+                                            if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
