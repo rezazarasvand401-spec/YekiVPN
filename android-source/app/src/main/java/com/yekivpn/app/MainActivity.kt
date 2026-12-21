@@ -74,16 +74,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
-private val Ink = Color(0xFF090C0B)
-private val Panel = Color(0xFF141A17)
-private val Panel2 = Color(0xFF202A24)
-private val Violet = Color(0xFFB7F36B)
-private val VioletBright = Color(0xFFD5FF91)
-private val Cyan = Color(0xFF69DDBD)
-private val TextMain = Color(0xFFF3F5EF)
-private val TextMuted = Color(0xFFA3ADA5)
-private val StrokeDark = Color(0xFF2B3830)
-private val Green = Color(0xFFB7F36B)
+// Shared palette tokens are derived from the active theme. The previous
+// fixed constants left most screens in the default dark palette when a theme
+// was selected, so only small chrome areas appeared to change.
+private val Ink get() = RBg
+private val Panel get() = RPanel
+private val Panel2 get() = RPanel2
+private val Violet get() = RBlue
+private val VioletBright get() = RBlue
+private val Cyan get() = RGreen
+private val TextMain get() = RInk
+private val TextMuted get() = RMuted
+private val StrokeDark get() = RLine
+private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
 private const val FREE_SERVER_CATALOG_VERSION = 10
