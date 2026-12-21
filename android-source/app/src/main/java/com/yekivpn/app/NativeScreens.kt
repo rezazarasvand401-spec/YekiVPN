@@ -104,34 +104,6 @@ private fun nFlag(value:String):String {
 @Composable private fun Stage(modifier:Modifier=Modifier,content:@Composable BoxScope.()->Unit) {
     Box(modifier.background(Void)) { Atmosphere(Modifier.matchParentSize()); content() }
 }
-@Composable private fun HoloCore(status:String,onClick:()->Unit,diameter:Int=244) {
-    val connected=status=="connected"; val busy=status=="connecting"; val failed=status=="error"
-    val tint=if(connected) Aqua else if(failed) Coral else Mint
-    val spin by rememberInfiniteTransition(label="core").animateFloat(0f,360f,infiniteRepeatable(tween(18000,easing=LinearEasing)),label="spin")
-    val pulse by rememberInfiniteTransition(label="pulse").animateFloat(.96f,1.035f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="pulse")
-    Box(Modifier.size(diameter.dp).scale(if(busy)pulse else 1f).clickable(enabled=!busy,onClick=onClick),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c=Offset(this.size.width/2,this.size.height/2); val r=this.size.minDimension*.46f
-            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.18f),tint.copy(alpha=.035f),Color.Transparent),c,r),r)
-            drawCircle(tint.copy(alpha=.18f),r*.88f, c,style=Stroke(1.dp.toPx()))
-            drawCircle(tint.copy(alpha=.5f),r*.74f,c,style=Stroke(1.5.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),8.dp.toPx()))))
-            drawArc(Brush.sweepGradient(listOf(Color.Transparent,tint,Color.White,tint,Color.Transparent)),spin,112f,false,topLeft=Offset(c.x-r*.92f,c.y-r*.92f),size=androidx.compose.ui.geometry.Size(r*1.84f,r*1.84f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
-            drawArc(Brush.sweepGradient(listOf(Color.Transparent,Aqua,Color.Transparent)), -spin*.7f,78f,false,topLeft=Offset(c.x-r*.67f,c.y-r*.67f),size=androidx.compose.ui.geometry.Size(r*1.34f,r*1.34f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-            for(i in 0..11){val a=(i*30+spin*.12f)*Math.PI/180; val p=Offset(c.x+cos(a).toFloat()*r*.99f,c.y+sin(a).toFloat()*r*.99f);drawCircle(tint.copy(alpha=.7f),2.2.dp.toPx(),p)}
-        }
-        Box(Modifier.size((diameter*.48f).dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF28483F),Color(0xFF0D2827),Color(0xFF071114)))).border(1.dp,tint.copy(alpha=.75f),CircleShape),contentAlignment=Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-                drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.35f),Color.Transparent)),this.size.minDimension*.5f)
-                drawCircle(Color.White.copy(alpha=.13f),style=Stroke(1.dp.toPx()))
-                drawArc(tint.copy(alpha=.9f),210f,120f,false,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-            }
-            Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Icon(if(connected)Icons.Default.Shield else Icons.Default.Bolt,null,tint=tint,modifier=Modifier.size(36.dp))
-                Text(if(connected)"SECURED" else if(busy)"LINKING" else if(failed)"RETRY" else "YEKI CORE",color=White,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
-            }
-        }
-    }
-}
 @Composable private fun ActionRail(label:String,detail:String,icon:@Composable ()->Unit,onClick:()->Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF142A2B),Color(0xFF0B171A)))).border(1.dp,Edge,RoundedCornerShape(18.dp)).clickable(onClick=onClick).padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1E3C37)),contentAlignment=Alignment.Center){icon()}
@@ -171,63 +143,6 @@ internal fun AtelierHeader(english:Boolean) {
         Spacer(Modifier.weight(1f)); Icon(Icons.Default.VerifiedUser,null,tint=Mint,modifier=Modifier.size(20.dp))
     }
 }
-@Composable
-internal fun AtelierHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit,servers:List<ServerEntry> = emptyList(),onSelectServer:(String)->Unit = {}) {
-    val connected=connectionStatus=="connected"; val busy=connectionStatus=="connecting"
-    Stage {
-        LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=15.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
-            item {
-                val headerMotion = rememberInfiniteTransition(label="home-header-motion")
-                val headerPulse by headerMotion.animateFloat(.72f,1f,infiniteRepeatable(tween(2100),RepeatMode.Reverse),label="home-header-pulse")
-                Row(Modifier.fillMaxWidth().height(126.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Box(Modifier.width(19.dp).height(2.dp).background(Brush.horizontalGradient(listOf(Mint,Aqua))))
-                            Eyebrow("YEKI  /  PRIVATE NETWORK")
-                        }
-                        Text(nLabel(english,"جهانی فراتر از مرزها","A WORLD\nWITHOUT LIMITS"),color=White,fontSize=29.sp,fontWeight=FontWeight.Black,letterSpacing=(-1.25).sp,lineHeight=31.sp)
-                        Text(nLabel(english,"اتصال امن؛ آزاد، هوشمند، همیشه همراه","SECURE. OPEN. ALWAYS YOURS."),color=Dim,fontSize=9.sp,letterSpacing=.35.sp)
-                    }
-                    Box(Modifier.size(112.dp),contentAlignment=Alignment.Center) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val c=Offset(size.width*.5f,size.height*.5f)
-                            for(i in 0..3) drawCircle(Aqua.copy(alpha=(.08f+i*.025f)*headerPulse),size.minDimension*(.19f+i*.105f),c,style=Stroke(if(i==3)1.2.dp.toPx() else .7.dp.toPx(),pathEffect=if(i%2==0)PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),5.dp.toPx())) else null))
-                            drawArc(Brush.sweepGradient(listOf(Color.Transparent,Mint.copy(alpha=.9f),Aqua,Color.Transparent)),215f,105f,false,topLeft=Offset(size.width*.12f,size.height*.12f),size=androidx.compose.ui.geometry.Size(size.width*.76f,size.height*.76f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
-                            drawCircle(Mint.copy(alpha=.16f),size.minDimension*.12f,c)
-                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha=.9f),Aqua,Mint.copy(alpha=.4f))),3.2.dp.toPx(),Offset(size.width*.79f,size.height*.24f))
-                        }
-                        Icon(Icons.Default.Public,null,tint=Aqua,modifier=Modifier.size(37.dp))
-                    }
-                }
-            }
-            item {
-                Box(Modifier.fillMaxWidth().height(330.dp),contentAlignment=Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val center=Offset(size.width/2,size.height*.49f)
-                        for(i in 0..4) drawCircle(Mint.copy(alpha=.035f+i*.012f),size.width*(.24f+i*.065f),center,style=Stroke(1.dp.toPx()))
-                        drawLine(Brush.horizontalGradient(listOf(Color.Transparent,Aqua.copy(alpha=.28f),Color.Transparent)),Offset(0f,size.height*.49f),Offset(size.width,size.height*.49f),1.dp.toPx())
-                    }
-                    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        HoloCore(connectionStatus,onConnect,244)
-                        Text(if(connected)nLabel(english,"اتصال امن برقرار است","SECURE LINK ESTABLISHED") else if(busy)nLabel(english,"در حال ساخت مسیر امن","ESTABLISHING SECURE LINK") else nLabel(english,"برای اتصال لمس کن","TAP TO CONNECT"),color=if(connected)Aqua else Mint,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
-                        Text(if(server.isNullOrBlank())nLabel(english,"مسیر هوشمند","SMART ROUTE") else server,color=Dim,fontSize=10.sp)
-                    }
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                    Metric(serverCount.toString(),nLabel(english,"مسیر موجود","ROUTES"))
-                    Metric(servers.count{it.online==true}.toString(),nLabel(english,"پاسخ‌گو","RESPONSIVE"))
-                    Metric(if(connected)"ON" else "OFF",nLabel(english,"وضعیت","STATUS"))
-                }
-            }
-            item { ActionRail(nLabel(english,"انتخاب مسیر اتصال","CHOOSE YOUR ROUTE"),nLabel(english,"سرورها و مسیر هوشمند","Servers and smart routing"),{Icon(Icons.Default.Public,null,tint=Mint) },onServers) }
-            item { ActionRail(nLabel(english,"فعال‌سازی اشتراک","ACTIVATE MEMBERSHIP"),nLabel(english,"کلید اختصاصی Yeki را وارد کن","Enter your personal Yeki key"),{Icon(Icons.Default.Key,null,tint=Aqua)},onActivate) }
-        }
-    }
-}
-
-
 @Composable
 private fun YekiConnectSwitch(english:Boolean,status:String,onClick:()->Unit) {
     val connected=status=="connected"
