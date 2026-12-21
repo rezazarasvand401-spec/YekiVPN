@@ -91,11 +91,12 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 15
-private const val FREE_SERVER_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
+private const val FREE_SERVER_CATALOG_VERSION = 16
+private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Prefer the externally stability-ranked feed; fall back to the Xray end-to-end tested VLESS collector.
 private const val FREE_SERVER_SOURCE = "https://radarhub.top/v2ray.txt"
 private const val FREE_SERVER_FALLBACK_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
+private const val FREE_SERVER_CANDIDATE_LIMIT = 40
 
 internal data class ServerEntry(
     val tag: String,
@@ -188,15 +189,16 @@ private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
                     collected += candidate.copy(online = null, latencyMs = null)
                 }
             }
-            // Keep only two upstream-ranked candidates; each is verified through a real tunnel on this phone.
-            if (collected.size >= 2) return collected.take(2)
+            // Keep a wider private candidate pool; the UI still presents only two routes.
+            // The connection scanner validates candidates sequentially through a real tunnel.
+            if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) return collected.take(FREE_SERVER_CANDIDATE_LIMIT)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failures += "${source.substringAfter("://").substringBefore("/")}: ${e.message ?: "fetch/parse failed"}"
         }
     }
-    if (collected.isNotEmpty()) return collected.take(2)
+    if (collected.isNotEmpty()) return collected.take(FREE_SERVER_CANDIDATE_LIMIT)
     throw IllegalStateException("دریافت مسیرهای رایگان ناموفق بود: ${failures.joinToString(" | ").take(220)}")
 }
 
@@ -237,7 +239,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
         val supported = converted.filter(::isFreeXrayProtocol)
             .filter { it.host.isNotBlank() && it.port in 1..65535 }
         if (supported.isEmpty()) throw IllegalStateException("منبع رایگان outbound سازگار ندارد.")
-        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(2)
+        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
     }
 
     // Parse in small batches. A single stale public node must not poison the
@@ -257,7 +259,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     if (compatible.isEmpty()) {
         throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
-    return compatible.take(2)
+    return compatible.take(FREE_SERVER_CANDIDATE_LIMIT)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
@@ -947,7 +949,7 @@ private fun YekiApp() {
                                             if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                                             freeServerError = null
-                                            message = "فهرست تازه شد؛ دو مسیر عمومی دریافت شد. هنگام اتصال، هر دو از نظر عبور واقعی اینترنت آزمایش می‌شوند."
+                                            message = "فهرست تازه شد؛ تا ۴۰ نامزد در پشت‌صحنه آمادهٔ آزمایش‌اند و فقط دو مسیر در فهرست نمایش داده می‌شود."
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
@@ -966,7 +968,7 @@ private fun YekiApp() {
                                         // Try every compatible candidate (up to the 100-node catalog limit) and accept only HTTPS-verified tunnels.
                                         val candidates = freeServers
                                             .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
-                                            .take(60)
+                                            .take(FREE_SERVER_CANDIDATE_LIMIT)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
