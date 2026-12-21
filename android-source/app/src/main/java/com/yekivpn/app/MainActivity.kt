@@ -90,15 +90,10 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 11
+private const val FREE_SERVER_CATALOG_VERSION = 12
+private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
-private val FREE_SERVER_SOURCES = listOf(
-    "https://radarhub.top/v2ray.txt",
-    "https://raw.githubusercontent.com/3inker/v2ray-subscription/main/subs/all_not_ru.txt",
-    "https://735754647.github.io/Free-Nodes/v2ray-raw.txt",
-    "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt",
-    "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/vless.txt"
-)
+private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
 
 internal data class ServerEntry(
     val tag: String,
@@ -178,27 +173,9 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
-private suspend fun readFreeServerPayload(): SubscriptionPayload = coroutineScope {
-    val results = FREE_SERVER_SOURCES.map { source ->
-        async(Dispatchers.IO) {
-            try { source to readSubscriptionPayload(source, 10 * 1024 * 1024).text }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { source to null }
-        }
-    }.awaitAll()
-    val usable = results.mapNotNull { it.second }.filter { it.isNotBlank() }.map { raw ->
-        val text = raw.trim().removePrefix("\uFEFF")
-        val decoded = runCatching {
-            String(java.util.Base64.getMimeDecoder().decode(text), Charsets.UTF_8).trim()
-        }.getOrNull()
-        if (!decoded.isNullOrBlank() && Regex("(?im)^\\s*(vless|vmess|trojan|ss)://").containsMatchIn(decoded)) decoded else text
-    }.distinct()
-    if (usable.isEmpty()) throw IllegalStateException("هیچ‌کدام از منابع عمومی سرور رایگان پاسخ معتبر ندادند.")
-    // Interleave sources so one huge catalog cannot starve every other provider.
-    val lines = usable.map { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }
-    val merged = (0 until (lines.maxOfOrNull { it.size } ?: 0))
-        .flatMap { index -> lines.mapNotNull { it.getOrNull(index) } }
-    SubscriptionPayload(merged.joinToString("\n"), null)
+private suspend fun readFreeServerPayload(): SubscriptionPayload {
+    // Hourly upstream feed: Xray verifies an HTTP request through each node before publishing.
+    return readSubscriptionPayload(FREE_SERVER_SOURCE, 2 * 1024 * 1024)
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
@@ -239,7 +216,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     if (compatible.isEmpty()) {
         throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
-    return compatible.take(100)
+    return compatible.take(10)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
@@ -745,22 +722,30 @@ private fun YekiApp() {
             selectedFreeServer = ""
             prefs.edit().remove("free_server_catalog").remove("selected_free_server").apply()
         }
-        if (freeCatalogNeedsMigration || freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
-            refreshingFreeServers = true
-            try {
-                val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
-                val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                freeServers = parsed
-                prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
-                if (selectedFreeServer.isBlank()) selectedFreeServer = bestServer(parsed)?.tag ?: parsed.firstOrNull()?.tag.orEmpty()
-                val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
-                freeServers = measured
-                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
-                if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
-                prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
-            finally { refreshingFreeServers = false }
+        while (true) {
+            val lastSync = prefs.getLong("free_server_sync_at", 0L)
+            val due = freeCatalogNeedsMigration || freeServers.isEmpty() ||
+                System.currentTimeMillis() - lastSync >= FREE_SERVER_REFRESH_INTERVAL_MS
+            if (due && !refreshingFreeServers) {
+                refreshingFreeServers = true
+                try {
+                    val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
+                    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
+                    val verified = parsed.take(10).map { it.copy(online = true) }
+                    if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
+                    freeServers = verified
+                    if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
+                    prefs.edit().putString("free_server_catalog", encodeServerCache(verified))
+                        .putString("selected_free_server", selectedFreeServer)
+                        .putLong("free_server_sync_at", System.currentTimeMillis())
+                        .putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                    freeServerError = null
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+                finally { refreshingFreeServers = false }
+            }
+            val elapsed = System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L)
+            delay(if (elapsed >= FREE_SERVER_REFRESH_INTERVAL_MS) 15_000L else (FREE_SERVER_REFRESH_INTERVAL_MS - elapsed).coerceAtLeast(15_000L))
         }
     }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
@@ -876,12 +861,11 @@ private fun YekiApp() {
                                         try {
                                             val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
                                             val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                                            freeServers = parsed
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
-                                            val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
-                                            freeServers = measured
-                                            if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                            val verified = parsed.take(10).map { it.copy(online = true) }
+                                            if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
+                                            freeServers = verified
+                                            if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
@@ -901,7 +885,7 @@ private fun YekiApp() {
                                         val candidates = freeServers
                                             .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
                                             .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
-                                            .take(100)
+                                            .take(10)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
