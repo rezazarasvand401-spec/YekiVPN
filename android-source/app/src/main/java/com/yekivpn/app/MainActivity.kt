@@ -523,6 +523,7 @@ private fun YekiApp() {
     var refreshingFreeServers by remember { mutableStateOf(false) }
     var freeServerError by remember { mutableStateOf<String?>(null) }
     var pendingFreeValidation by remember { mutableStateOf<String?>(null) }
+    var freeValidationConnectingSeen by remember { mutableStateOf(false) }
     var pendingStartUrl by remember { mutableStateOf<String?>(null) }
     var pendingStartTag by remember { mutableStateOf<String?>(null) }
     var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
@@ -559,6 +560,7 @@ private fun YekiApp() {
             pendingStartTag = null
             pendingStartOutboundJson = null
             pendingFreeValidation = null
+            freeValidationConnectingSeen = false
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -596,8 +598,16 @@ private fun YekiApp() {
         }
     }
     LaunchedEffect(vpnState.status, pendingFreeValidation) {
-        val tag = pendingFreeValidation ?: return@LaunchedEffect
+        val tag = pendingFreeValidation ?: run {
+            freeValidationConnectingSeen = false
+            return@LaunchedEffect
+        }
+        if (vpnState.status == "connecting") {
+            freeValidationConnectingSeen = true
+            return@LaunchedEffect
+        }
         if (vpnState.status == "connected") {
+            freeValidationConnectingSeen = false
             val internetWorks = verifyTunnelInternet()
             if (pendingFreeValidation != tag) return@LaunchedEffect
             pendingFreeValidation = null
@@ -615,8 +625,9 @@ private fun YekiApp() {
                 message = freeServerError
                 context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
             }
-        } else if (vpnState.status == "error") {
+        } else if ((vpnState.status == "error" || vpnState.status == "disconnected") && freeValidationConnectingSeen) {
             pendingFreeValidation = null
+            freeValidationConnectingSeen = false
         }
     }
     LaunchedEffect(Unit) {
@@ -772,6 +783,7 @@ private fun YekiApp() {
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
                                         pendingFreeValidation = null
+                                        freeValidationConnectingSeen = false
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
                                         val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
@@ -779,6 +791,7 @@ private fun YekiApp() {
                                             freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
                                         } else {
                                             pendingFreeValidation = chosen.tag
+                                            freeValidationConnectingSeen = false
                                             val prepareIntent = VpnService.prepare(context)
                                             // Free nodes are started from their exact converted outbound,
                                             // never by refetching the public catalog as a subscription.
