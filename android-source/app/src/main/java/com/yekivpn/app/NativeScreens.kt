@@ -491,7 +491,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
      Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(20.dp))}
      Spacer(Modifier.width(11.dp))
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol,color=M,fontSize=9.sp)}
-     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.let{"TCP · $it ms"}?:"—",color=if(item.online==true)A else M,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"در دسترس","ONLINE")else if(item.online==false)nLabel(english,"قطع","OFFLINE")else nLabel(english,"بررسی‌نشده","UNKNOWN"),color=M,fontSize=8.sp)}
+     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.let{"TCP · $it ms"}?:"—",color=if(item.online==true)A else M,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"پورت باز","TCP OPEN")else if(item.online==false)nLabel(english,"پاسخ نمی‌دهد","NO TCP")else nLabel(english,"بررسی‌نشده","NOT TESTED"),color=M,fontSize=8.sp)}
      if(chosen)Icon(Icons.Default.CheckCircle,null,tint=A,modifier=Modifier.padding(start=8.dp))
     };Spacer(Modifier.height(6.dp))
    }
