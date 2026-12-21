@@ -1,0 +1,279 @@
+package com.yekivpn.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+
+private val PBg = Color(0xFF060D10)
+private val PSurface = Color(0xFF0D191C)
+private val PLine = Color(0xFF20383A)
+private val PWhite = Color(0xFFF1F8F5)
+private val PMuted = Color(0xFF8A9C9B)
+private val PMint = Color(0xFFB7FF62)
+private val PAqua = Color(0xFF61E7D0)
+private val PRed = Color(0xFFFF7186)
+private fun pl(en:Boolean, fa:String, us:String) = if(en) us else fa
+
+@Composable private fun PAtmosphere(modifier:Modifier=Modifier) {
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))))
+}
+@Composable private fun PHeading(kicker:String,title:String,subtitle:String?=null,action:(@Composable ()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(kicker,color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
+            Text(title,color=PWhite,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-.8).sp,lineHeight=29.sp)
+            if(subtitle!=null) Text(subtitle,color=PMuted,fontSize=10.sp,lineHeight=15.sp)
+        }
+        if(action!=null) action()
+    }
+}
+@Composable private fun PStat(value:String,label:String,accent:Color=PMint,modifier:Modifier=Modifier) {
+    Column(modifier.padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        Text(value,color=accent,fontSize=19.sp,fontWeight=FontWeight.Black,maxLines=1)
+        Text(label,color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
+}
+@Composable private fun PTextAction(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String?=null,accent:Color=PMint,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=11.dp,horizontal=3.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(icon,null,tint=accent,modifier=Modifier.size(21.dp))
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text(title,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            if(detail!=null) Text(detail,color=PMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Default.ChevronRight,null,tint=PMuted,modifier=Modifier.size(17.dp))
+    }
+}
+@Composable private fun PServerRow(server:ServerEntry,selected:Boolean,favorite:Boolean,showFavorite:Boolean=true,onSelect:()->Unit,onFavorite:()->Unit) {
+    val online=server.online==true
+    Row(Modifier.fillMaxWidth().clickable(onClick=onSelect).padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF14282A)),contentAlignment=Alignment.Center) {
+            Text(when { "turkey" in server.name.lowercase() || "ترکیه" in server.name -> "🇹🇷"; "usa" in server.name.lowercase() || "united states" in server.name.lowercase() -> "🇺🇸"; "germany" in server.name.lowercase() || "آلمان" in server.name -> "🇩🇪"; "netherlands" in server.name.lowercase() || "هلند" in server.name -> "🇳🇱"; "france" in server.name.lowercase() || "فرانسه" in server.name -> "🇫🇷"; "uk" in server.name.lowercase() || "انگلیس" in server.name -> "🇬🇧"; else -> "🌐" },fontSize=20.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text(server.name,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                if(selected) Text("●",color=PMint,fontSize=8.sp)
+            }
+            Text("${server.protocol.uppercase()}  ·  ${server.host}:${server.port}",color=PMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Text(server.latencyMs?.let { "${it} ms" } ?: if(server.online==false) "OFFLINE" else "—",color=if(online)PMint else if(server.online==false)PRed else PMuted,fontSize=10.sp,fontWeight=FontWeight.Black)
+            if(showFavorite) IconButton(onClick=onFavorite,modifier=Modifier.size(25.dp)) { Icon(if(favorite)Icons.Default.Star else Icons.Default.StarBorder,null,tint=if(favorite)PMint else PMuted,modifier=Modifier.size(15.dp)) }
+        }
+    }
+    HorizontalDivider(color=PLine.copy(alpha=.65f),thickness=.6.dp)
+}
+
+@Composable
+internal fun YekiPremiumHeader(english:Boolean) {
+    Row(Modifier.fillMaxWidth().background(PBg).padding(horizontal=18.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(31.dp).clip(CircleShape).background(Brush.linearGradient(listOf(PMint,PAqua))),contentAlignment=Alignment.Center) {
+            Text("Y",color=PBg,fontSize=21.sp,fontWeight=FontWeight.Black)
+        }
+        Spacer(Modifier.width(9.dp))
+        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+            Text("YekiVPN",color=PWhite,fontSize=15.sp,fontWeight=FontWeight.Black)
+            Text(pl(english,"شبکهٔ خصوصی تو","YOUR PRIVATE NETWORK"),color=PMuted,fontSize=7.sp,letterSpacing=1.2.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Icon(Icons.Default.VerifiedUser,null,tint=PAqua,modifier=Modifier.size(18.dp))
+    }
+}
+
+@Composable
+internal fun YekiPremiumBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)->Unit) {
+    val entries=listOf(
+        Triple(Tab.HOME,Icons.Default.Home,pl(english,"خانه","HOME")),
+        Triple(Tab.FREE,Icons.Default.Wifi,pl(english,"رایگان","FREE")),
+        Triple(Tab.SERVERS,Icons.Default.Public,pl(english,"سرورها","NODES")),
+        Triple(Tab.SUBSCRIPTION,Icons.Default.Key,pl(english,"اشتراک","ACCESS")),
+        Triple(Tab.SETTINGS,Icons.Default.Tune,pl(english,"تنظیمات","SETTINGS"))
+    )
+    Surface(color=PBg,shadowElevation=10.dp) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=5.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+            entries.forEach { (tab,icon,label) ->
+                val active=current==tab
+                Column(Modifier.weight(1f).clickable { onSelect(tab) }.padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Icon(icon,null,tint=if(active)PMint else PMuted,modifier=Modifier.size(19.dp))
+                    Text(label,color=if(active)PMint else PMuted,fontSize=8.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium)
+                    Box(Modifier.width(if(active)17.dp else 3.dp).height(2.dp).clip(CircleShape).background(if(active)PMint else Color.Transparent))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun YekiPremiumServersScreen(
+    english:Boolean,selected:String,servers:List<ServerEntry>,refreshing:Boolean,lastSync:String?,vpnStatus:String,
+    favorites:Set<String>,onToggleFavorite:(String)->Unit,onRefresh:()->Unit,onSelect:(String)->Unit,syncError:String?=null
+) {
+    var search by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("all") }
+    val filtered=remember(servers,search,filter,favorites) {
+        servers.filter { (search.isBlank() || it.name.contains(search,true) || it.host.contains(search,true) || it.protocol.contains(search,true)) &&
+            (filter!="ready" || it.online==true) && (filter!="favorites" || it.tag in favorites) }
+    }
+    PAtmosphere(Modifier.fillMaxSize())
+    Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
+        PHeading("YEKI  /  ROUTE INTELLIGENCE",pl(english,"مسیر اتصال","CONNECTION ROUTES"),pl(english,"مسیر مناسب را با وضعیت و تأخیر واقعی انتخاب کن.","Choose a route using measured reachability and latency.")) {
+            IconButton(onClick=onRefresh,enabled=!refreshing) { if(refreshing) CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp) else Icon(Icons.Default.Refresh,null,tint=PMint) }
+        }
+        Spacer(Modifier.height(15.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(PSurface).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Icon(Icons.Default.Search,null,tint=PMuted,modifier=Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(search,{search=it},Modifier.weight(1f),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=PWhite,fontSize=11.sp),decorationBox={inner->if(search.isEmpty())Text(pl(english,"جست‌وجوی کشور، سرور یا آدرس","Search country, server or address"),color=PMuted,fontSize=10.sp);inner()})
+            if(search.isNotEmpty()) IconButton(onClick={search=""},modifier=Modifier.size(22.dp)){Icon(Icons.Default.Close,null,tint=PMuted,modifier=Modifier.size(15.dp))}
+        }
+        Spacer(Modifier.height(11.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp),verticalAlignment=Alignment.CenterVertically) {
+            listOf("all" to pl(english,"همه","ALL"),"ready" to pl(english,"پاسخ‌گو","READY"),"favorites" to pl(english,"نشان‌شده","SAVED")).forEach { (id,label)->
+                val active=filter==id
+                Column(Modifier.clickable{filter=id}.padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(label,color=if(active)PMint else PMuted,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if(active)PMint else Color.Transparent))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("${filtered.size} / ${servers.size}",color=PMuted,fontSize=8.sp)
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+            Text(pl(english,"وضعیت اتصال","NETWORK STATUS"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
+            Text(if(vpnStatus=="connected")pl(english,"محافظت فعال","PROTECTED") else pl(english,"آمادهٔ انتخاب","READY TO SELECT"),color=if(vpnStatus=="connected")PAqua else PMint,fontSize=8.sp,fontWeight=FontWeight.Black)
+        }
+        if(syncError!=null) Text(syncError,color=PRed,fontSize=9.sp,modifier=Modifier.padding(bottom=7.dp))
+        Text(lastSync?.let { pl(english,"آخرین بروزرسانی: $it","Last updated: $it") } ?: pl(english,"هنوز همگام‌سازی نشده","Not synchronized yet"),color=PMuted,fontSize=8.sp)
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=5.dp,bottom=18.dp)) {
+            items(filtered,key={it.tag}) { s -> PServerRow(s,s.tag==selected,s.tag in favorites,true,{onSelect(s.tag)},{onToggleFavorite(s.tag)}) }
+            if(filtered.isEmpty()) item { Text(pl(english,"سروری با این مشخصات پیدا نشد.","No routes match your search."),color=PMuted,fontSize=11.sp,modifier=Modifier.padding(24.dp)) }
+        }
+    }
+}
+
+@Composable
+internal fun YekiPremiumFreeScreen(
+    english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,smartScanning:Boolean,
+    onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean
+) {
+    val good=servers.count{it.online==true}; val failed=servers.count{it.online==false}; val waiting=(servers.size-good-failed).coerceAtLeast(0)
+    PAtmosphere(Modifier.fillMaxSize())
+    Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
+        PHeading("YEKI  /  OPEN NETWORK",pl(english,"شبکهٔ رایگان","FREE NETWORK"),pl(english,"مسیرهای عمومی؛ اول آزمایش، بعد اتصال.","Public routes. Test first, connect second.")) {
+            IconButton(onClick=onRefresh,enabled=!refreshing&&!smartScanning){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=PMint)}
+        }
+        Spacer(Modifier.height(17.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
+            PStat(good.toString(),pl(english,"پاسخ‌گوی TCP","TCP REACHABLE"),PMint)
+            PStat(failed.toString(),pl(english,"ناموفق","FAILED"),PRed)
+            PStat(waiting.toString(),pl(english,"در انتظار","PENDING"),Color(0xFFFFC46B))
+        }
+        HorizontalDivider(color=PLine)
+        Text(pl(english,"آزمایش پورت، تضمین عبور ترافیک VPN نیست؛ اتصال واقعی جداگانه بررسی می‌شود.","A port probe does not guarantee a working VPN tunnel; real traffic is validated separately."),color=PMuted,fontSize=8.sp,lineHeight=13.sp,modifier=Modifier.padding(vertical=10.dp))
+        Row(Modifier.fillMaxWidth().clickable(enabled=!smartScanning&&good>0&&!connected,onClick=onSmartConnect).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(39.dp).clip(CircleShape).background(Brush.linearGradient(listOf(PMint,PAqua))),contentAlignment=Alignment.Center){if(smartScanning)CircularProgressIndicator(Modifier.size(19.dp),color=PBg,strokeWidth=2.dp)else Icon(Icons.Default.AutoAwesome,null,tint=PBg)}
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(pl(english,"اتصال هوشمند","SMART CONNECT"),color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Black);Text(pl(english,"بهترین گزینه را با آزمون تونل پیدا کن","Find the best candidate using tunnel validation"),color=PMuted,fontSize=8.sp)}
+            Icon(Icons.Default.ArrowForwardIos,null,tint=PMint,modifier=Modifier.size(13.dp))
+        }
+        HorizontalDivider(color=PLine)
+        Row(Modifier.fillMaxWidth().clickable(onClick=onConnect).padding(vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
+            Icon(if(connected)Icons.Default.PowerSettingsNew else Icons.Default.Link,null,tint=if(connected)PRed else PAqua,modifier=Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(if(connected)pl(english,"قطع اتصال رایگان","DISCONNECT FREE VPN") else pl(english,"اتصال به سرور انتخاب‌شده","CONNECT SELECTED SERVER"),color=if(connected)PRed else PAqua,fontSize=9.sp,fontWeight=FontWeight.Black)
+        }
+        if(syncError!=null) Text(syncError,color=PRed,fontSize=9.sp,modifier=Modifier.padding(vertical=6.dp))
+        Text(pl(english,"سرورهای قابل بررسی","TESTABLE ROUTES"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=9.dp,bottom=2.dp))
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=18.dp)) {
+            items(servers.take(10),key={it.tag}) { s -> PServerRow(s,s.tag==selected,false,false,{onSelect(s.tag)},{}) }
+        }
+    }
+}
+
+@Composable
+internal fun YekiPremiumAccessScreen(
+    english:Boolean,key:String,activation:ActivationResult?,subscriptions:List<ActivationResult>,selectedSubscriptionId:String?,
+    onSelectSubscription:(String)->Unit,onRemoveSubscription:(String)->Unit,usage:SubscriptionUsage?,activating:Boolean,
+    activationError:String?,onKey:(String)->Unit,onActivate:()->Unit,onClear:()->Unit
+) {
+    val clipboard=LocalClipboardManager.current
+    PAtmosphere(Modifier.fillMaxSize())
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=18.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+        item { PHeading("YEKI  /  ACCESS VAULT",pl(english,"اشتراک من","MY MEMBERSHIP"),pl(english,"کلید اختصاصی و سرویس‌های فعال را مدیریت کن.","Manage your private key and active services.")) }
+        item {
+            Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=3.dp)) {
+                Text(pl(english,"کلید فعال‌سازی","ACTIVATION KEY"),color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Spacer(Modifier.height(9.dp))
+                OutlinedTextField(value=key,onValueChange=onKey,modifier=Modifier.fillMaxWidth(),placeholder={Text("YEKI-XXXX-XXXX-XXXX",color=PMuted,fontSize=11.sp)},singleLine=true,keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),shape=RoundedCornerShape(13.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=PWhite,unfocusedTextColor=PWhite,focusedBorderColor=PMint,unfocusedBorderColor=PLine,cursorColor=PMint,focusedContainerColor=PSurface,unfocusedContainerColor=PSurface))
+                Row(Modifier.fillMaxWidth().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(pl(english,"فعال‌سازی کلید","ACTIVATE KEY"),Modifier.clickable(enabled=!activating&&key.isNotBlank(),onClick=onActivate).padding(vertical=10.dp),color=if(key.isNotBlank())PMint else PMuted,fontSize=10.sp,fontWeight=FontWeight.Black)
+                    Text(pl(english,"پاک‌کردن","CLEAR"),Modifier.clickable(onClick=onClear).padding(vertical=10.dp),color=PMuted,fontSize=9.sp)
+                    if(activating) CircularProgressIndicator(Modifier.size(15.dp),color=PMint,strokeWidth=2.dp)
+                }
+                if(activationError!=null) Text(activationError,color=PRed,fontSize=9.sp)
+            }
+        }
+        item { HorizontalDivider(color=PLine);Text(pl(english,"سرویس‌های فعال","ACTIVE SERVICES"),color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp,modifier=Modifier.padding(top=4.dp)) }
+        if(subscriptions.isEmpty()) item { Column(Modifier.fillMaxWidth().padding(vertical=23.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){Icon(Icons.Default.KeyOff,null,tint=PMuted,modifier=Modifier.size(27.dp));Text(pl(english,"هنوز اشتراکی اضافه نشده","No membership added yet"),color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(pl(english,"کلید خریداری‌شده را در بالا وارد کن.","Enter your purchased key above."),color=PMuted,fontSize=9.sp)} }
+        items(subscriptions,key={it.id}) { sub ->
+            val active=sub.id==selectedSubscriptionId
+            Column(Modifier.fillMaxWidth().clickable{onSelectSubscription(sub.id)}.padding(vertical=10.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.Shield,null,tint=if(active)PMint else PAqua,modifier=Modifier.size(21.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Text(sub.serviceName,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Text("${sub.trafficGb} GB",color=PMuted,fontSize=9.sp)
+                    }
+                    Text(if(active)pl(english,"فعال","ACTIVE") else pl(english,"انتخاب","SELECT"),color=if(active)PMint else PMuted,fontSize=8.sp,fontWeight=FontWeight.Black)
+                    IconButton(onClick={onRemoveSubscription(sub.id)},modifier=Modifier.size(31.dp)){Icon(Icons.Default.DeleteOutline,null,tint=PRed,modifier=Modifier.size(17.dp))}
+                }
+                if(active&&usage!=null) {
+                    val fraction=if(usage.total>0L)(usage.used.toDouble()/usage.total).toFloat().coerceIn(0f,1f) else 0f
+                    Spacer(Modifier.height(9.dp))
+                    LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=PMint,trackColor=PLine)
+                    Row(Modifier.fillMaxWidth().padding(top=5.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                        Text("${subscriptionBytes(usage.used)} / ${subscriptionBytes(usage.total)}",color=PMuted,fontSize=8.sp)
+                        Text("${subscriptionBytes(usage.remaining)} ${pl(english,"باقی‌مانده","LEFT")}",color=PMint,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
+            HorizontalDivider(color=PLine.copy(alpha=.7f))
+        }
+        if(activation!=null) item {
+            Column(Modifier.fillMaxWidth().padding(top=5.dp)) {
+                Text(pl(english,"لینک خصوصی اشتراک","PRIVATE SUBSCRIPTION LINK"),color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.1.sp)
+                Text(activation.subscriptionUrl,color=PMuted,fontSize=8.sp,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(vertical=7.dp))
+                Text(pl(english,"کپی لینک","COPY LINK"),Modifier.clickable{clipboard.setText(AnnotatedString(activation.subscriptionUrl))}.padding(vertical=7.dp),color=PMint,fontSize=9.sp,fontWeight=FontWeight.Black)
+            }
+        }
+    }
+}
