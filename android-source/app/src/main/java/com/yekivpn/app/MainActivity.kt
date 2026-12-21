@@ -724,8 +724,8 @@ private fun YekiApp() {
         }
         while (true) {
             val lastSync = prefs.getLong("free_server_sync_at", 0L)
-            val due = freeCatalogNeedsMigration || freeServers.isEmpty() ||
-                System.currentTimeMillis() - lastSync >= FREE_SERVER_REFRESH_INTERVAL_MS
+            val due = prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION ||
+                freeServers.isEmpty() || System.currentTimeMillis() - lastSync >= FREE_SERVER_REFRESH_INTERVAL_MS
             if (due && !refreshingFreeServers) {
                 refreshingFreeServers = true
                 try {
@@ -744,8 +744,7 @@ private fun YekiApp() {
                 catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                 finally { refreshingFreeServers = false }
             }
-            val elapsed = System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L)
-            delay(if (elapsed >= FREE_SERVER_REFRESH_INTERVAL_MS) 15_000L else (FREE_SERVER_REFRESH_INTERVAL_MS - elapsed).coerceAtLeast(15_000L))
+            delay(FREE_SERVER_REFRESH_INTERVAL_MS)
         }
     }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
