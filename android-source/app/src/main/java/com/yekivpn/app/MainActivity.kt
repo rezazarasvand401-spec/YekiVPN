@@ -654,7 +654,7 @@ private fun YekiApp() {
             freeValidationConnectingSeen = false
             autoFreeScanActive = false
             autoFreeScanQueue = emptyList()
-            if (!outboundJson.isNullOrBlank()) YekiVpnRuntime.update("disconnected")
+            YekiVpnRuntime.update("disconnected")
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
