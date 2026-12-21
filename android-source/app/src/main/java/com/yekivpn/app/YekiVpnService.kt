@@ -86,7 +86,16 @@ class YekiVpnService : VpnService() {
                 }
                 // A new candidate must replace the previous tunnel. Silently ignoring
                 // ACTION_START here made free-server scanning retry the same dead node.
-                startAsForeground()
+                try {
+                    startAsForeground()
+                } catch (e: Exception) {
+                    YekiVpnRuntime.update("error", e.message?.take(180) ?: "شروع سرویس VPN توسط اندروید رد شد.")
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+                // Publish CONNECTING synchronously so the UI cannot mistake the previous
+                // DISCONNECTED state for failure before this service coroutine gets scheduled.
+                YekiVpnRuntime.update("connecting")
                 serviceScope.launch {
                     lifecycleMutex.withLock {
                         stopping.set(true)
@@ -99,8 +108,6 @@ class YekiVpnService : VpnService() {
                             dialerController = null
                         }
                         stopping.set(false)
-                        startAsForeground()
-                        YekiVpnRuntime.update("connecting")
                         connectJob = serviceScope.launch {
                             startTunnel(subscriptionUrl, selectedOutboundTag, selectedOutboundJson)
                         }
