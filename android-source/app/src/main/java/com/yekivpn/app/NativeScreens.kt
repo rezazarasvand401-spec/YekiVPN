@@ -173,8 +173,8 @@ internal fun AtelierServersScreen(
             K("YEKI / PAID ROUTES", B)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(nLabel(english, "سرورهای اشتراک", "SUBSCRIPTION SERVERS"), color = I, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(nLabel(english, "فقط سرورهای اشتراک انتخاب‌شده در این فهرست هستند.", "Only servers from your selected subscription appear here."), color = M, fontSize = 10.sp)
+                    Text(nLabel(english, "سرورهای اختصاصی", "SUBSCRIPTION SERVERS"), color = I, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(nLabel(english, "سرورهای فعال‌شده با کلید اشتراک تو در این بخش نمایش داده می‌شوند.", "Your activated subscription servers appear here."), color = M, fontSize = 10.sp)
                 }
                 IconButton(onClick = onRefresh, enabled = !refreshing) {
                     if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), color = B, strokeWidth = 2.dp)
@@ -469,7 +469,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
  Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311))))) {
   Column(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
-    Column(Modifier.weight(1f)){Text(nLabel(english,"دسترسی رایگان","FREE ACCESS"),color=A,fontSize=10.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای عمومی","PUBLIC SERVERS"),color=I,fontSize=24.sp,fontWeight=FontWeight.ExtraBold);Text(nLabel(english,"مستقل از اشتراک تلگرام","Separate from Telegram subscription"),color=M,fontSize=10.sp)}
+    Column(Modifier.weight(1f)){Text(nLabel(english,"دسترسی آزاد","FREE ACCESS"),color=A,fontSize=10.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای آزاد","FREE SERVERS"),color=I,fontSize=24.sp,fontWeight=FontWeight.ExtraBold);Text(nLabel(english,"بدون نیاز به کلید اشتراک","No subscription key required"),color=M,fontSize=10.sp)}
     IconButton(onClick=onRefresh,enabled=!refreshing){if(refreshing)CircularProgressIndicator(Modifier.size(20.dp),color=B,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=B)}
    }
    Surface(color=Color(0xFF332A17),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF6B5425))) {
@@ -506,7 +506,7 @@ internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLa
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
         K("YEKI / PREFERENCES     04", B)
         Spacer(Modifier.height(8.dp))
-        Heading(nLabel(english, "فضای تو.", "YOUR SPACE."), nLabel(english, "تنظیمات ساده، کنترل کامل.", "A few choices. Full control."))
+        Heading(nLabel(english, "مرکز تنظیمات.", "SETTINGS CENTER."), nLabel(english, "زبان، ظاهر و کنترل‌های برنامه.", "Language, appearance and app controls."))
         Spacer(Modifier.height(20.dp))
         Line()
         Row(Modifier.fillMaxWidth().clickable(onClick = onLanguage).padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
