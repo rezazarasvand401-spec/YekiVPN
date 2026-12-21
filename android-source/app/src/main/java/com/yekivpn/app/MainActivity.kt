@@ -91,10 +91,11 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 14
-private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
-// Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
-private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
+private const val FREE_SERVER_CATALOG_VERSION = 15
+private const val FREE_SERVER_REFRESH_INTERVAL_MS = 6L * 60L * 60L * 1000L
+// Prefer the externally stability-ranked feed; fall back to the Xray end-to-end tested VLESS collector.
+private const val FREE_SERVER_SOURCE = "https://radarhub.top/v2ray.txt"
+private const val FREE_SERVER_FALLBACK_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
 
 internal data class ServerEntry(
     val tag: String,
@@ -174,10 +175,29 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
-private suspend fun readFreeServerPayload(): SubscriptionPayload {
-    // Cache-bust GitHub's raw CDN so manual refreshes do not keep returning a stale catalog.
-    val freshUrl = "$FREE_SERVER_SOURCE?yeki_refresh=${System.currentTimeMillis()}"
-    return readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
+private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
+    val collected = mutableListOf<ServerEntry>()
+    val failures = mutableListOf<String>()
+    for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE)) {
+        try {
+            val freshUrl = "$source?yeki_refresh=${System.currentTimeMillis()}"
+            val payload = readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
+            val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
+            parsed.forEach { candidate ->
+                if (collected.none { it.tag == candidate.tag || (it.host == candidate.host && it.port == candidate.port) }) {
+                    collected += candidate.copy(online = null, latencyMs = null)
+                }
+            }
+            // Keep only two upstream-ranked candidates; each is verified through a real tunnel on this phone.
+            if (collected.size >= 2) return collected.take(2)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failures += "${source.substringAfter("://").substringBefore("/")}: ${e.message ?: "fetch/parse failed"}"
+        }
+    }
+    if (collected.isNotEmpty()) return collected.take(2)
+    throw IllegalStateException("دریافت مسیرهای رایگان ناموفق بود: ${failures.joinToString(" | ").take(220)}")
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
@@ -187,18 +207,37 @@ private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
 // repeated reachability checks. Keep only protocols supported by this app's
 // current converter and tunnel path.
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
-    val candidates = subscriptionText.lineSequence()
+    val clean = subscriptionText.trim().removePrefix("\uFEFF")
+    val hasRawLinks = clean.lineSequence().any { line ->
+        val value = line.trim()
+        value.startsWith("vless://", true) || value.startsWith("vmess://", true) ||
+            value.startsWith("trojan://", true) || value.startsWith("ss://", true)
+    }
+    val normalizedText = if (hasRawLinks) clean else runCatching {
+        String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8)
+            .trim().removePrefix("\uFEFF")
+    }.getOrNull()?.takeIf { decoded ->
+        decoded.lineSequence().any { line ->
+            val value = line.trim()
+            value.startsWith("vless://", true) || value.startsWith("vmess://", true) ||
+                value.startsWith("trojan://", true) || value.startsWith("ss://", true)
+        }
+    } ?: clean
+    val candidates = normalizedText.lineSequence()
         .map { it.trim().removePrefix("\uFEFF") }
         .filter { line ->
-            line.startsWith("vless://", true) ||
-                line.startsWith("vmess://", true) ||
-                line.startsWith("trojan://", true) ||
-                line.startsWith("ss://", true)
+            line.startsWith("vless://", true) || line.startsWith("vmess://", true) ||
+                line.startsWith("trojan://", true) || line.startsWith("ss://", true)
         }
-        .take(400)
-        .toList()
+        .take(400).toList()
     if (candidates.isEmpty()) {
-        throw IllegalStateException("منبع رایگان هیچ لینک VLESS/VMess/Trojan/Shadowsocks معتبری ندارد.")
+        val converted = runCatching { parseServerCatalog(normalizedText) }.getOrElse {
+            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: ${it.message ?: "قالب ناشناخته"}")
+        }
+        val supported = converted.filter(::isFreeXrayProtocol)
+            .filter { it.host.isNotBlank() && it.port in 1..65535 }
+        if (supported.isEmpty()) throw IllegalStateException("منبع رایگان outbound سازگار ندارد.")
+        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(2)
     }
 
     // Parse in small batches. A single stale public node must not poison the
@@ -218,7 +257,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     if (compatible.isEmpty()) {
         throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
-    return compatible.take(60)
+    return compatible.take(2)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
@@ -717,8 +756,9 @@ private fun YekiApp() {
             } else {
                 rejectFreeCandidate(tag)
             }
-        } else if (vpnState.status == "error" || vpnState.status == "disconnected") {
-            freeValidationConnectingSeen = false
+        } else if (vpnState.status == "error" ||
+            (vpnState.status == "disconnected" && freeValidationConnectingSeen)) {
+            // Ignore the initial disconnected state while the service is starting.
             if (!vpnState.message.isNullOrBlank()) freeServerError = vpnState.message
             rejectFreeCandidate(tag)
         }
@@ -745,12 +785,10 @@ private fun YekiApp() {
             if (due && !refreshingFreeServers) {
                 refreshingFreeServers = true
                 try {
-                    val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
-                    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                    val verified = parsed.map { it.copy(online = null, latencyMs = null) }
-                    if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
+                    val verified = loadFreeServerCatalog()
+                    if (verified.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
                     freeServers = verified
-                    if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
+                    selectedFreeServer = verified.first().tag
                     prefs.edit().putString("free_server_catalog", encodeServerCache(verified))
                         .putString("selected_free_server", selectedFreeServer)
                         .putLong("free_server_sync_at", System.currentTimeMillis())
@@ -882,10 +920,8 @@ private fun YekiApp() {
                                         refreshingFreeServers = true
                                         freeServerError = null
                                         try {
-                                            val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
-                                            val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                                            val verified = parsed.map { it.copy(online = null, latencyMs = null) }
-                                            if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
+                                            val verified = loadFreeServerCatalog()
+                                            if (verified.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
                                             freeServers = verified
                                             if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
