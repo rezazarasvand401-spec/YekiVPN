@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -207,6 +208,208 @@ internal fun AtelierHomeScreen(english:Boolean,server:String?,serverCount:Int,co
             }
             item { ActionRail(nLabel(english,"انتخاب مسیر اتصال","CHOOSE YOUR ROUTE"),nLabel(english,"سرورها و مسیر هوشمند","Servers and smart routing"),{Icon(Icons.Default.Public,null,tint=Mint) },onServers) }
             item { ActionRail(nLabel(english,"فعال‌سازی اشتراک","ACTIVATE MEMBERSHIP"),nLabel(english,"کلید اختصاصی Yeki را وارد کن","Enter your personal Yeki key"),{Icon(Icons.Default.Key,null,tint=Aqua)},onActivate) }
+        }
+    }
+}
+
+
+@Composable
+private fun PrismReactor(
+    status: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val connected = status == "connected"
+    val connecting = status == "connecting"
+    val failed = status == "error"
+    val accent = when {
+        connected -> Color(0xFF55F5D0)
+        connecting -> Color(0xFFFFC46B)
+        failed -> Color(0xFFFF627F)
+        else -> Color(0xFFB7FF62)
+    }
+    val motion = rememberInfiniteTransition(label = "prism-reactor")
+    val orbit by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(17000, easing = LinearEasing)), label = "prism-orbit")
+    val counter by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(23000, easing = LinearEasing)), label = "prism-counter")
+    val breathe by motion.animateFloat(.94f, 1.045f, infiniteRepeatable(tween(1850, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "prism-breathe")
+    val flare by motion.animateFloat(.35f, .95f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "prism-flare")
+    Box(modifier.size(286.dp).graphicsLayer {
+        rotationX = 7f
+        rotationY = -7f
+        cameraDistance = 30f * density
+    }.clickable(enabled = !connecting, onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width * .5f, size.height * .5f)
+            val unit = size.minDimension
+            val outer = unit * .455f
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .22f * flare), accent.copy(alpha = .045f), Color.Transparent), c, outer * 1.08f), outer * 1.08f, c)
+            rotate(orbit, c) {
+                drawOval(Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = .9f), Color.White.copy(alpha = .9f), accent.copy(alpha = .2f), Color.Transparent), c),
+                    topLeft = Offset(c.x - outer, c.y - outer * .39f), size = androidx.compose.ui.geometry.Size(outer * 2f, outer * .78f),
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+                drawOval(accent.copy(alpha = .32f), topLeft = Offset(c.x - outer * .88f, c.y - outer * .34f),
+                    size = androidx.compose.ui.geometry.Size(outer * 1.76f, outer * .68f), style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 7.dp.toPx()))))
+            }
+            rotate(-19f + counter, c) {
+                drawOval(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF61DDF5), Color.White, Color.Transparent), c),
+                    topLeft = Offset(c.x - outer * .78f, c.y - outer * .54f), size = androidx.compose.ui.geometry.Size(outer * 1.56f, outer * 1.08f),
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
+            }
+            for (i in 0 until 48) {
+                val a = (i * 7.5 + orbit * .08) * Math.PI / 180.0
+                val inner = outer * if (i % 4 == 0) .91f else .96f
+                val p1 = Offset(c.x + kotlin.math.cos(a).toFloat() * inner, c.y + kotlin.math.sin(a).toFloat() * inner * .48f)
+                val p2 = Offset(c.x + kotlin.math.cos(a).toFloat() * outer, c.y + kotlin.math.sin(a).toFloat() * outer * .5f)
+                drawLine(accent.copy(alpha = if (i % 4 == 0) .8f else .25f), p1, p2, if (i % 4 == 0) 1.4.dp.toPx() else .7.dp.toPx())
+            }
+            val nodes = listOf(.03f, .28f, .53f, .78f)
+            nodes.forEachIndexed { index, v ->
+                val a = (v * 360f + orbit * if (index % 2 == 0) .12f else -.09f) * Math.PI / 180.0
+                val p = Offset(c.x + kotlin.math.cos(a).toFloat() * outer * .98f, c.y + kotlin.math.sin(a).toFloat() * outer * .48f)
+                drawCircle(accent.copy(alpha = .25f), 8.dp.toPx(), p)
+                drawCircle(if (index == 0) Color.White else accent, (if (index == 0) 3.5f else 2.3f).dp.toPx(), p)
+            }
+            val r = unit * .245f
+            fun hex(radius: Float): Path = Path().apply {
+                for (i in 0..5) {
+                    val a = (i * 60.0 - 30.0) * Math.PI / 180.0
+                    val p = Offset(c.x + kotlin.math.cos(a).toFloat() * radius, c.y + kotlin.math.sin(a).toFloat() * radius)
+                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                }
+                close()
+            }
+            drawPath(hex(r * 1.23f), Brush.linearGradient(listOf(Color(0xFFB5C7B9), Color(0xFF354D4C), Color(0xFF101D22)), Offset(c.x-r,c.y-r), Offset(c.x+r,c.y+r)))
+            drawPath(hex(r * 1.10f), Brush.linearGradient(listOf(Color(0xFF243E3D), Color(0xFF071316), Color(0xFF1B3431))))
+            drawPath(hex(r * .98f), accent.copy(alpha = .24f), style = Stroke(1.2.dp.toPx()))
+            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .38f), Color(0xFF112426), Color(0xFF050D11)), c, r * .86f), r * .86f, c)
+            drawCircle(Color.White.copy(alpha = .22f), r * .68f, c, style = Stroke(1.dp.toPx()))
+            drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, Color.White, Color.Transparent), c), orbit * .6f, 105f, false,
+                topLeft = Offset(c.x-r*.72f,c.y-r*.72f), size = androidx.compose.ui.geometry.Size(r*1.44f,r*1.44f),
+                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+            for (i in 0..5) {
+                val a = (i * 60.0 + orbit * .035) * Math.PI / 180.0
+                val p = Offset(c.x + kotlin.math.cos(a).toFloat() * r * .61f, c.y + kotlin.math.sin(a).toFloat() * r * .61f)
+                drawLine(accent.copy(alpha = .5f), c, p, 1.dp.toPx())
+            }
+            drawCircle(Color.White.copy(alpha = .85f), 2.2.dp.toPx(), c)
+        }
+        Column(Modifier.size(92.dp).scale(breathe).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF416C5C), Color(0xFF102B2A), Color(0xFF061014)))).border(1.dp, accent.copy(alpha = .8f), CircleShape),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(if (connected) Icons.Default.Shield else Icons.Default.Bolt, null, tint = accent, modifier = Modifier.size(34.dp))
+            Text(if (connected) "SECURED" else if (connecting) "LINKING" else if (failed) "RETRY" else "YEKI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+        }
+    }
+}
+
+@Composable
+private fun PrismDataSlab(title: String, value: String, detail: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(topStart = 7.dp, topEnd = 19.dp, bottomEnd = 7.dp, bottomStart = 19.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF1B3031), Color(0xFF0A171B), Color(0xFF101F20))))
+        .border(1.dp, Color(0xFF35504A), RoundedCornerShape(topStart = 7.dp, topEnd = 19.dp, bottomEnd = 7.dp, bottomStart = 19.dp))
+        .padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = Color(0xFF91A8A0), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 1)
+        Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Text(detail, color = Color(0xFF718782), fontSize = 8.sp, maxLines = 1)
+    }
+}
+
+@Composable
+internal fun PrismHomeScreen(
+    english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
+    freeServerCount: Int, readyServerCount: Int, hasSubscription: Boolean,
+    usage: SubscriptionUsage?, onServers: () -> Unit, onFree: () -> Unit,
+    onActivate: () -> Unit, onConnect: () -> Unit
+) {
+    val connected = connectionStatus == "connected"
+    val connecting = connectionStatus == "connecting"
+    val failed = connectionStatus == "error"
+    val accent = when { connected -> Color(0xFF55F5D0); connecting -> Color(0xFFFFC46B); failed -> Color(0xFFFF627F); else -> Color(0xFFB7FF62) }
+    val motion = rememberInfiniteTransition(label = "prism-home")
+    val scan by motion.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "scan")
+    Stage {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 11.dp, bottom = 25.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Eyebrow("YEKI  /  BEYOND THE NETWORK", Color(0xFF7DE8D2))
+                        Text(nLabel(english, "فراتر از اتصال", "BEYOND CONNECTION"), color = White, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
+                        Text(nLabel(english, "جهان خصوصی تو، با یک لمس.", "Your private world, one touch away."), color = Dim, fontSize = 10.sp)
+                    }
+                    Box(Modifier.size(43.dp).graphicsLayer { rotationZ = -8f; rotationY = 12f; cameraDistance = 24f * density }
+                        .clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7FF62), Color(0xFF5FE3D1), Color(0xFF163B3B))))
+                        .border(1.dp, Color.White.copy(alpha = .32f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Text("Y", color = Color(0xFF07120F), fontSize = 29.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+            item {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF152B2B), Color(0xFF081418), Color(0xFF10211E)))).border(1.dp, Color(0xFF35524B), RoundedCornerShape(28.dp))) {
+                    Canvas(Modifier.matchParentSize()) {
+                        val step = 24.dp.toPx()
+                        for (x in 0..(size.width / step).toInt()) for (y in 0..(size.height / step).toInt()) drawCircle(Color(0xFF8FE8C4).copy(alpha = .055f), 1.dp.toPx(), Offset(x * step, y * step))
+                        val y = size.height * scan
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF80E8C8).copy(alpha = .09f), Color.Transparent)), topLeft = Offset(0f, y - 24.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 48.dp.toPx()))
+                        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .12f), Color.Transparent)), size.minDimension * .58f, Offset(size.width * .52f, size.height * .46f))
+                    }
+                    Column(Modifier.fillMaxWidth().padding(top = 15.dp, bottom = 15.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("QUANTUM LINK / 01", color = Color(0xFF9BB8AA), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+                                Text(nLabel(english, "هستهٔ اتصال", "CONNECTION ENGINE"), color = White, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+                            Row(Modifier.clip(CircleShape).background(accent.copy(alpha = .10f)).border(1.dp, accent.copy(alpha = .45f), CircleShape).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(accent)); Spacer(Modifier.width(6.dp))
+                                Text(when { connected -> nLabel(english, "محافظت فعال", "PROTECTED"); connecting -> nLabel(english, "در حال اتصال", "LINKING"); failed -> nLabel(english, "نیاز به بررسی", "RETRY"); else -> nLabel(english, "آماده", "STANDBY") }, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        PrismReactor(connectionStatus, onConnect)
+                        Text(when { connected -> nLabel(english, "تونل امن برقرار است", "SECURE TUNNEL ESTABLISHED"); connecting -> nLabel(english, "در حال ساخت مسیر امن", "BUILDING SECURE ROUTE"); failed -> nLabel(english, "برای تلاش دوباره لمس کن", "TAP TO RETRY"); else -> nLabel(english, "برای اتصال، هسته را لمس کن", "TOUCH THE CORE TO CONNECT") }, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp)
+                        Spacer(Modifier.height(5.dp))
+                        Text(server ?: nLabel(english, "مسیر هوشمند", "SMART ROUTE"), color = Color(0xFF9BB0A7), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(13.dp))
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PrismDataSlab(nLabel(english, "مسیرها", "ROUTES"), serverCount.toString(), nLabel(english, "اشتراک", "MEMBERSHIP"), Color(0xFFB7FF62), Modifier.weight(1f))
+                            PrismDataSlab(nLabel(english, "پاسخ TCP", "TCP READY"), readyServerCount.toString(), nLabel(english, "آخرین سنجش", "LAST PROBE"), Color(0xFF69E5D0), Modifier.weight(1f))
+                            PrismDataSlab(nLabel(english, "شبکه رایگان", "FREE NET"), freeServerCount.toString(), nLabel(english, "عمومی", "PUBLIC"), Color(0xFFFFC46B), Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Surface(onClick = onServers, modifier = Modifier.weight(1f).height(92.dp), color = Color.Transparent, shape = RoundedCornerShape(19.dp)) {
+                        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF294A40), Color(0xFF102421), Color(0xFF0B1719)))).border(1.dp, Color(0xFF41665A), RoundedCornerShape(19.dp)).padding(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Public, null, tint = Color(0xFFB7FF62), modifier = Modifier.size(22.dp)); Text(nLabel(english, "انتخاب مسیر", "CHOOSE ROUTE"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "سرور و هوشمند", "NODES / SMART"), color = Dim, fontSize = 8.sp) }
+                        }
+                    }
+                    Surface(onClick = onFree, modifier = Modifier.weight(1f).height(92.dp), color = Color.Transparent, shape = RoundedCornerShape(19.dp)) {
+                        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF293D4C), Color(0xFF10212B), Color(0xFF0B1719)))).border(1.dp, Color(0xFF3C6070), RoundedCornerShape(19.dp)).padding(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Icon(Icons.Default.Wifi, null, tint = Color(0xFF69E5D0), modifier = Modifier.size(22.dp)); Text(nLabel(english, "شبکه رایگان", "FREE NETWORK"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Text(nLabel(english, "آزمایش و اتصال", "TEST / CONNECT"), color = Dim, fontSize = 8.sp) }
+                        }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF202C27), Color(0xFF0D191A)))).border(1.dp, Color(0xFF3C5143), RoundedCornerShape(20.dp)).clickable(onClick = onActivate).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(43.dp).graphicsLayer { rotationY = 12f; rotationX = -8f; cameraDistance = 24f * density }.clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7FF62), Color(0xFF3C846D))),), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Key, null, tint = Color(0xFF07120F), modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) { Text(nLabel(english, "خزانه اشتراک Yeki", "YEKI ACCESS VAULT"), color = White, fontSize = 11.sp, fontWeight = FontWeight.Black); Text(if (hasSubscription) nLabel(english, "اشتراک فعال و قابل مدیریت", "Membership ready to manage") else nLabel(english, "کلید اختصاصی را فعال کن", "Activate your personal key"), color = Dim, fontSize = 9.sp) }
+                    Icon(Icons.Default.ArrowForwardIos, null, tint = Color(0xFFB7FF62), modifier = Modifier.size(14.dp))
+                }
+            }
+            if (usage != null) {
+                item {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0xFF0C1A1C)).border(1.dp, Color(0xFF2B4541), RoundedCornerShape(19.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Text(nLabel(english, "حجم مصرف اشتراک", "SUBSCRIPTION TRAFFIC"), color = White, fontSize = 10.sp, fontWeight = FontWeight.Black); Spacer(Modifier.weight(1f)); Text(subscriptionBytes(usage.remaining) + " " + nLabel(english, "باقی‌مانده", "LEFT"), color = Color(0xFFB7FF62), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                        val fraction = if (usage.total > 0L) (usage.used.toDouble() / usage.total.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF1C302D))) { Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFB7FF62), Color(0xFF58E5D0))))) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(nLabel(english, "مصرف‌شده", "USED") + "  " + subscriptionBytes(usage.used), color = Dim, fontSize = 8.sp); Text(nLabel(english, "کل", "TOTAL") + "  " + subscriptionBytes(usage.total), color = Dim, fontSize = 8.sp) }
+                    }
+                }
+            }
+            item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Text("YEKI  /  PRIVATE BY DESIGN  /  2026", color = Color(0xFF526B63), fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp) } }
         }
     }
 }
