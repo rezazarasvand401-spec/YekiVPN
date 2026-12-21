@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // YEKI / TRANSMISSION — a complete editorial visual language, not a dashboard.
-private val P = Color(0xFF070311)
-private val I = Color(0xFFFFF8FF)
-private val M = Color(0xFFB9A7D8)
-private val L = Color(0xFF39205E)
-private val B = Color(0xFF9B35FF)
-private val A = Color(0xFFE35BFF)
-private val W = Color(0xFF160B2B)
+private val P = Color(0xFF080C0B)
+private val I = Color(0xFFF3F5EF)
+private val M = Color(0xFFA3ADA5)
+private val L = Color(0xFF2B3830)
+private val B = Color(0xFFB7F36B)
+private val A = Color(0xFF69DDBD)
+private val W = Color(0xFF141A17)
 private val R = Color(0xFFFF557F)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
@@ -74,7 +74,7 @@ private fun nFlag(value: String): String {
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
- Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+ Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B)))).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
   YekiRobotMascot(Modifier.size(48.dp))
   Spacer(Modifier.width(10.dp))
   Column { Text("YEKI VPN",color=I,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp); Text(nLabel(english,"اتصال خصوصی تو","YOUR PRIVATE CONNECTION"),color=M,fontSize=8.sp) }
@@ -105,7 +105,7 @@ internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: I
  onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit, servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}) {
  val connected=connectionStatus=="connected"; val busy=connectionStatus=="connecting"; val failed=connectionStatus=="error"
  val accent=if(connected) A else if(failed) R else B
- LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+ LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B)))),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
     Text(nLabel(english,"خوش اومدی","WELCOME BACK"),color=B,fontSize=10.sp,fontWeight=FontWeight.Bold)
@@ -168,7 +168,7 @@ internal fun AtelierServersScreen(
     }
     val online = servers.count { it.online == true }
     val offline = servers.count { it.online == false }
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311))))) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B))))) {
         Column(Modifier.padding(horizontal = 18.dp).padding(top = 13.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             K("YEKI / PAID ROUTES", B)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +218,7 @@ internal fun AtelierServersScreen(
         }
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).clickable { onSelect("smart") },
-            color = if (selected == "smart") Color(0xFF35105D) else W,
+            color = if (selected == "smart") Color(0xFF203027) else W,
             shape = RoundedCornerShape(14.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == "smart") B else L)
         ) {
@@ -265,7 +265,7 @@ internal fun AtelierServersScreen(
                         infiniteRepeatable(tween(1700), RepeatMode.Reverse), label = "paid-node-pulse")
                     Row(
                         Modifier.fillMaxWidth().graphicsLayer { scaleX = if (chosen) rowPulse else 1f; scaleY = if (chosen) rowPulse else 1f }.clip(RoundedCornerShape(13.dp))
-                            .background(if (chosen) Color(0xFF35105D) else W)
+                            .background(if (chosen) Color(0xFF203027) else W)
                             .clickable { onSelect(item.tag) }.padding(horizontal = 11.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -312,7 +312,7 @@ internal fun AtelierSubscriptionScreen(
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     val selected = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     LazyColumn(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B)))),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -375,7 +375,7 @@ internal fun AtelierSubscriptionScreen(
                     Text(nLabel(english, "اشتراک‌های من", "MY SUBSCRIPTIONS"), color = I, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(nLabel(english, "هر اشتراک جداگانه سرورها و حجم خودش را دارد.", "Each subscription has its own servers and data."), color = M, fontSize = 10.sp)
                 }
-                Surface(color = Color(0xFF35105D), shape = CircleShape) {
+                Surface(color = Color(0xFF203027), shape = CircleShape) {
                     Text(subscriptions.size.toString(), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = B, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 }
             }
@@ -395,7 +395,7 @@ internal fun AtelierSubscriptionScreen(
                 val chosen = selectedSubscriptionId == item.id
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable { if (!chosen) onSelectSubscription(item.id) },
-                    color = if (chosen) Color(0xFF35105D) else W,
+                    color = if (chosen) Color(0xFF203027) else W,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(if (chosen) 1.5.dp else 1.dp, if (chosen) B else L)
                 ) {
@@ -466,7 +466,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
  onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
  var query by remember { mutableStateOf("") }
  val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
- Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311))))) {
+ Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B))))) {
   Column(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
     Column(Modifier.weight(1f)){Text(nLabel(english,"دسترسی آزاد","FREE ACCESS"),color=A,fontSize=10.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای آزاد","FREE SERVERS"),color=I,fontSize=24.sp,fontWeight=FontWeight.ExtraBold);Text(nLabel(english,"بدون نیاز به کلید اشتراک","No subscription key required"),color=M,fontSize=10.sp)}
@@ -503,7 +503,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
 
 @Composable
 internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B)))).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
         K("YEKI / PREFERENCES     04", B)
         Spacer(Modifier.height(8.dp))
         Heading(nLabel(english, "مرکز تنظیمات.", "SETTINGS CENTER."), nLabel(english, "زبان، ظاهر و کنترل‌های برنامه.", "Language, appearance and app controls."))
@@ -565,7 +565,7 @@ internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)-
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF160829), Color(0xFF070311)))), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF160829), Color(0xFF080C0B)))), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YekiRobotMascot(Modifier.size(190.dp, 205.dp))
             Text("YEKI", color = I, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
