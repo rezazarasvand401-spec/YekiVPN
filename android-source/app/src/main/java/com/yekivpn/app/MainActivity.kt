@@ -419,6 +419,7 @@ private fun YekiApp() {
     var freeServerError by remember { mutableStateOf<String?>(null) }
     var pendingStartUrl by remember { mutableStateOf<String?>(null) }
     var pendingStartTag by remember { mutableStateOf<String?>(null) }
+    var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
     var refreshingServers by remember { mutableStateOf(false) }
     var serverSyncError by remember { mutableStateOf<String?>(null) }
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
@@ -435,18 +436,22 @@ private fun YekiApp() {
         if (result.resultCode == Activity.RESULT_OK) {
             val subscriptionUrl = pendingStartUrl ?: activation?.subscriptionUrl
             val outboundTag = pendingStartTag ?: if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
+            val outboundJson = pendingStartOutboundJson
             pendingStartUrl = null
             pendingStartTag = null
+            pendingStartOutboundJson = null
             if (!subscriptionUrl.isNullOrBlank()) {
                 val serviceIntent = Intent(context, YekiVpnService::class.java)
                     .setAction(YekiVpnService.ACTION_START)
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
                     .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, outboundTag)
+                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, outboundJson)
                 ContextCompat.startForegroundService(context, serviceIntent)
             }
         } else {
             pendingStartUrl = null
             pendingStartTag = null
+            pendingStartOutboundJson = null
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -639,15 +644,18 @@ private fun YekiApp() {
                                         val prepareIntent = VpnService.prepare(context)
                                         pendingStartUrl = FREE_SERVERS_URL
                                         pendingStartTag = chosen.tag
+                                        pendingStartOutboundJson = chosen.outboundJson
                                         if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
                                         else {
                                             val serviceIntent = Intent(context, YekiVpnService::class.java)
                                                 .setAction(YekiVpnService.ACTION_START)
                                                 .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, FREE_SERVERS_URL)
                                                 .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
+                                                .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, chosen.outboundJson)
                                             ContextCompat.startForegroundService(context, serviceIntent)
                                             pendingStartUrl = null
                                             pendingStartTag = null
+                                            pendingStartOutboundJson = null
                                         }
                                     }
                                 },
