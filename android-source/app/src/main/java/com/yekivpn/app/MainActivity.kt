@@ -1092,7 +1092,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> PrismHomeScreen(
+                            Tab.HOME -> YekiHomeScreen(
                                 english,
                                 if (connectionMode == "free") freeServers.firstOrNull { it.tag == selectedFreeServer }?.name ?: tx(english, "شبکه رایگان · هوشمند", "Free network · Smart") else if (selectedServer == "smart") tx(english, "اشتراک · هوشمند", "Membership · Smart") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 if (connectionMode == "free") freeServers.size else servers.size, vpnState.status,
