@@ -142,8 +142,7 @@ internal fun YekiPremiumServersScreen(
         servers.filter { (search.isBlank() || it.name.contains(search,true) || it.host.contains(search,true) || it.protocol.contains(search,true)) &&
             (filter!="ready" || it.online==true) && (filter!="favorites" || it.tag in favorites) }
     }
-    PAtmosphere(Modifier.fillMaxSize())
-    Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))).padding(horizontal=18.dp)) {
         PHeading("YEKI  /  ROUTE INTELLIGENCE",pl(english,"مسیر اتصال","CONNECTION ROUTES"),pl(english,"مسیر مناسب را با وضعیت و تأخیر واقعی انتخاب کن.","Choose a route using measured reachability and latency.")) {
             IconButton(onClick=onRefresh,enabled=!refreshing) { if(refreshing) CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp) else Icon(Icons.Default.Refresh,null,tint=PMint) }
         }
@@ -185,8 +184,7 @@ internal fun YekiPremiumFreeScreen(
     onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean
 ) {
     val good=servers.count{it.online==true}; val failed=servers.count{it.online==false}; val waiting=(servers.size-good-failed).coerceAtLeast(0)
-    PAtmosphere(Modifier.fillMaxSize())
-    Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))).padding(horizontal=18.dp)) {
         PHeading("YEKI  /  OPEN NETWORK",pl(english,"شبکهٔ رایگان","FREE NETWORK"),pl(english,"مسیرهای عمومی؛ اول آزمایش، بعد اتصال.","Public routes. Test first, connect second.")) {
             IconButton(onClick=onRefresh,enabled=!refreshing&&!smartScanning){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=PMint)}
         }
@@ -225,8 +223,7 @@ internal fun YekiPremiumAccessScreen(
     activationError:String?,onKey:(String)->Unit,onActivate:()->Unit,onClear:()->Unit
 ) {
     val clipboard=LocalClipboardManager.current
-    PAtmosphere(Modifier.fillMaxSize())
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=18.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))),contentPadding=PaddingValues(horizontal=18.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
         item { PHeading("YEKI  /  ACCESS VAULT",pl(english,"اشتراک من","MY MEMBERSHIP"),pl(english,"کلید اختصاصی و سرویس‌های فعال را مدیریت کن.","Manage your private key and active services.")) }
         item {
             Column(Modifier.fillMaxWidth().padding(top=4.dp,bottom=3.dp)) {
