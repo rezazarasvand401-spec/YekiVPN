@@ -2169,13 +2169,13 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
 @Composable
 private fun RSettingRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,onClick:()->Unit){
     Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-        Icon(icon,null,tint=Color(0xFF61E7D0),modifier=Modifier.size(19.dp))
+        Icon(icon,null,tint=Color(0xFFA78BFA),modifier=Modifier.size(19.dp))
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(title,color=Color(0xFFF1F8F5),fontWeight=FontWeight.Bold,fontSize=10.sp)
-            Text(detail,color=Color(0xFF8A9C9B),fontSize=8.sp)
+            Text(title,color=Color(0xFFF5F3EF),fontWeight=FontWeight.Bold,fontSize=10.sp)
+            Text(detail,color=Color(0xFF9298A7),fontSize=8.sp)
         }
-        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF8A9C9B),modifier=Modifier.size(15.dp))
+        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF9298A7),modifier=Modifier.size(15.dp))
     }
 }
 
