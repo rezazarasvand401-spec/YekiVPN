@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - design/yeki-windscribe-native-rebuild
+      - design/yeki-vpn-figma-community-kit
     paths:
       - "android-source/**"
       - ".github/workflows/build-yeki-native-preview.yml"
