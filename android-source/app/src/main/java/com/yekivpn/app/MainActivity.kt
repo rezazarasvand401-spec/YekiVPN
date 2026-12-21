@@ -936,7 +936,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> AetherHomeScreen(
+                            Tab.HOME -> PrismHomeScreen(
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
@@ -1249,7 +1249,7 @@ private fun YekiApp() {
                                     }
                                 }
                             )
-                            Tab.SETTINGS -> AtelierSettingsScreen(english, selectedTheme, onLanguage = {
+                            Tab.SETTINGS -> RedesignedSettingsScreen(english, selectedTheme, onLanguage = {
                 english = !english
                 prefs.edit().putBoolean("app_language_english", english).apply()
             }, onTheme = { theme ->
