@@ -181,10 +181,19 @@ private suspend fun readFreeServerPayload(): SubscriptionPayload = coroutineScop
             catch (_: Exception) { source to null }
         }
     }.awaitAll()
-    val usable = results.mapNotNull { it.second }.distinct().filter { it.isNotBlank() }
+    val usable = results.mapNotNull { it.second }.filter { it.isNotBlank() }.map { raw ->
+        val text = raw.trim().removePrefix("\uFEFF")
+        val decoded = runCatching {
+            String(java.util.Base64.getMimeDecoder().decode(text), Charsets.UTF_8).trim()
+        }.getOrNull()
+        if (!decoded.isNullOrBlank() && Regex("(?im)^\\s*(vless|vmess|trojan|ss)://").containsMatchIn(decoded)) decoded else text
+    }.distinct()
     if (usable.isEmpty()) throw IllegalStateException("هیچ‌کدام از منابع عمومی سرور رایگان پاسخ معتبر ندادند.")
-    // Keep each feed separated by newlines; LibXray also handles base64-wrapped feeds.
-    SubscriptionPayload(usable.joinToString("\n"), null)
+    // Interleave sources so one huge catalog cannot starve every other provider.
+    val lines = usable.map { it.lineSequence().map(String::trim).filter(String::isNotBlank).toList() }
+    val merged = (0 until (lines.maxOfOrNull { it.size } ?: 0))
+        .flatMap { index -> lines.mapNotNull { it.getOrNull(index) } }
+    SubscriptionPayload(merged.joinToString("\n"), null)
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
@@ -202,7 +211,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
                 line.startsWith("trojan://", true) ||
                 line.startsWith("ss://", true)
         }
-        .take(120)
+        .take(400)
         .toList()
     if (candidates.isEmpty()) {
         throw IllegalStateException("منبع رایگان هیچ لینک VLESS/VMess/Trojan/Shadowsocks معتبری ندارد.")
@@ -225,7 +234,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     if (compatible.isEmpty()) {
         throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
-    return compatible.take(40)
+    return compatible.take(100)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
