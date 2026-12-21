@@ -600,10 +600,8 @@ private fun YekiApp() {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
                 val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
-                val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
-                val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
-                    fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                } ?: fresh }
+                // Never carry old latency into a fresh catalog; each displayed RTT must come from this scan.
+                val initial = parsed
                 // Show the refreshed server list immediately; latency results stream in batch by batch.
                 servers = initial
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
@@ -759,10 +757,8 @@ private fun YekiApp() {
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                                             val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
                                             subscriptionUsage = payload.usage
-                                            val cached = servers
-                                            val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
-                                                fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                                            } ?: fresh }
+                                            // Do not show stale cached measurements as if they were live.
+                                            val initial = parsed
                                             // Fetching and parsing the subscription is the refresh operation.
                                             // A failed latency probe must not turn a successful refresh into a failure.
                                             servers = initial
