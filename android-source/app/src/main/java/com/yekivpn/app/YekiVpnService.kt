@@ -59,7 +59,8 @@ class YekiVpnService : VpnService() {
             ACTION_START -> {
                 val subscriptionUrl = intent.getStringExtra(EXTRA_SUBSCRIPTION_URL)
                 val selectedOutboundTag = intent.getStringExtra(EXTRA_OUTBOUND_TAG)
-                if (subscriptionUrl.isNullOrBlank()) {
+                val selectedOutboundJson = intent.getStringExtra(EXTRA_OUTBOUND_JSON)
+                if (subscriptionUrl.isNullOrBlank() && selectedOutboundJson.isNullOrBlank()) {
                     YekiVpnRuntime.update("error", "لینک اشتراک در دسترس نیست.")
                     stopSelf(startId)
                     return START_NOT_STICKY
@@ -70,7 +71,7 @@ class YekiVpnService : VpnService() {
                 stopping.set(false)
                 startAsForeground()
                 YekiVpnRuntime.update("connecting")
-                connectJob = serviceScope.launch { startTunnel(subscriptionUrl, selectedOutboundTag) }
+                connectJob = serviceScope.launch { startTunnel(subscriptionUrl, selectedOutboundTag, selectedOutboundJson) }
             }
         }
         return START_STICKY
@@ -114,11 +115,20 @@ class YekiVpnService : VpnService() {
             .build()
     }
 
-    private suspend fun startTunnel(subscriptionUrl: String, selectedOutboundTag: String?) {
+    private suspend fun startTunnel(subscriptionUrl: String?, selectedOutboundTag: String?, selectedOutboundJson: String? = null) {
         try {
-            val subscriptionText = fetchSubscription(subscriptionUrl)
-            if (stopping.get()) throw CancellationException("VPN start cancelled")
-            val parsed = convertSubscription(subscriptionText)
+            val parsed = if (!selectedOutboundJson.isNullOrBlank()) {
+                val singleOutbound = JSONObject(selectedOutboundJson)
+                val outboundArray = singleOutbound.optJSONArray("outbounds")
+                    ?: throw IllegalStateException("کانفیگ سرور رایگان ساختار outbounds ندارد.")
+                if (outboundArray.length() == 0) throw IllegalStateException("کانفیگ سرور رایگان خالی است.")
+                JSONObject().put("outbounds", outboundArray)
+            } else {
+                val url = subscriptionUrl ?: throw IllegalStateException("لینک اشتراک در دسترس نیست.")
+                val subscriptionText = fetchSubscription(url)
+                if (stopping.get()) throw CancellationException("VPN start cancelled")
+                convertSubscription(subscriptionText)
+            }
             val outbounds = parsed.optJSONArray("outbounds")
                 ?: throw IllegalStateException("هیچ سرور معتبری در اشتراک پیدا نشد.")
             if (outbounds.length() == 0) throw IllegalStateException("اشتراک فاقد سرور قابل استفاده است.")
@@ -311,6 +321,7 @@ class YekiVpnService : VpnService() {
         const val ACTION_STOP = "com.yekivpn.app.action.STOP_VPN"
         const val EXTRA_SUBSCRIPTION_URL = "subscription_url"
         const val EXTRA_OUTBOUND_TAG = "outbound_tag"
+        const val EXTRA_OUTBOUND_JSON = "outbound_json"
         private const val CHANNEL_ID = "yeki_vpn_connection"
         private const val NOTIFICATION_ID = 7319
         private const val MAX_SUBSCRIPTION_BYTES = 2 * 1024 * 1024
