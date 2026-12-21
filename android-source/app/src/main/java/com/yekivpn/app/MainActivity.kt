@@ -606,6 +606,8 @@ private fun YekiApp() {
             pendingStartOutboundJson = null
             pendingFreeValidation = null
             freeValidationConnectingSeen = false
+            autoFreeScanActive = false
+            autoFreeScanQueue = emptyList()
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -884,6 +886,8 @@ private fun YekiApp() {
                                             autoFreeScanQueue = candidates.map { it.tag }
                                             autoFreeScanIndex = 0
                                             autoFreeScanActive = true
+                                            selectedFreeServer = first.tag
+                                            prefs.edit().putString("selected_free_server", first.tag).apply()
                                             freeServerError = "در حال آزمایش تونل واقعی سرورها از اینترنت گوشی…"
                                             val prepareIntent = VpnService.prepare(context)
                                             if (prepareIntent != null) {
