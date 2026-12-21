@@ -1,8 +1,10 @@
 pluginManagement {
     repositories {
+        // Resolve plugin markers and plugin artifacts through the Gradle Plugin Portal first.
+        // This avoids Maven Central throttling (HTTP 429) for Kotlin Gradle plugin artifacts.
+        gradlePluginPortal()
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
