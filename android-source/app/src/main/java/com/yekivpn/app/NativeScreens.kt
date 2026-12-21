@@ -33,14 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // YEKI / TRANSMISSION — a complete editorial visual language, not a dashboard.
-private val P = Color(0xFF090E12)
-private val I = Color(0xFFF4F7FA)
-private val M = Color(0xFF91A0AC)
-private val L = Color(0xFF26343E)
-private val B = Color(0xFF35B7F4)
-private val A = Color(0xFFB8F36B)
-private val W = Color(0xFF121C24)
-private val R = Color(0xFFFF6B72)
+private val P = Color(0xFF070311)
+private val I = Color(0xFFFFF8FF)
+private val M = Color(0xFFB9A7D8)
+private val L = Color(0xFF39205E)
+private val B = Color(0xFF9B35FF)
+private val A = Color(0xFFE35BFF)
+private val W = Color(0xFF160B2B)
+private val R = Color(0xFFFF557F)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 private fun nFlag(value: String): String {
@@ -217,7 +217,7 @@ internal fun AtelierServersScreen(
         }
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).clickable { onSelect("smart") },
-            color = if (selected == "smart") Color(0xFFE5EBD8) else W,
+            color = if (selected == "smart") Color(0xFF35105D) else W,
             shape = RoundedCornerShape(14.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == "smart") B else L)
         ) {
@@ -235,7 +235,7 @@ internal fun AtelierServersScreen(
             Text(nLabel(english, "برای سنجش تأخیر جدید، ابتدا اتصال VPN را قطع کن.", "Disconnect VPN before measuring fresh latency."), color = R, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp))
         }
         if (syncError != null) {
-            Surface(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), color = Color(0xFFFFE9E4), shape = RoundedCornerShape(12.dp)) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), color = Color(0xFF351426), shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(12.dp)) {
                     Text(nLabel(english, "دریافت سرورها ناموفق بود", "Server sync failed"), color = R, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text(syncError, color = I, fontSize = 9.sp)
@@ -261,7 +261,7 @@ internal fun AtelierServersScreen(
                     val chosen = selected == item.tag
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                            .background(if (chosen) Color(0xFFE8EEDB) else W)
+                            .background(if (chosen) Color(0xFF35105D) else W)
                             .clickable { onSelect(item.tag) }.padding(horizontal = 11.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -371,7 +371,7 @@ internal fun AtelierSubscriptionScreen(
                     Text(nLabel(english, "اشتراک‌های من", "MY SUBSCRIPTIONS"), color = I, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(nLabel(english, "هر اشتراک جداگانه سرورها و حجم خودش را دارد.", "Each subscription has its own servers and data."), color = M, fontSize = 10.sp)
                 }
-                Surface(color = Color(0xFFE5EBD8), shape = CircleShape) {
+                Surface(color = Color(0xFF35105D), shape = CircleShape) {
                     Text(subscriptions.size.toString(), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = B, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                 }
             }
@@ -391,7 +391,7 @@ internal fun AtelierSubscriptionScreen(
                 val chosen = selectedSubscriptionId == item.id
                 Surface(
                     modifier = Modifier.fillMaxWidth().clickable { if (!chosen) onSelectSubscription(item.id) },
-                    color = if (chosen) Color(0xFFE8EEDB) else W,
+                    color = if (chosen) Color(0xFF35105D) else W,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(if (chosen) 1.5.dp else 1.dp, if (chosen) B else L)
                 ) {
