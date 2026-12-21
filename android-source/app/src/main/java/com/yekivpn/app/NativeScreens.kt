@@ -330,7 +330,7 @@ internal fun PrismHomeScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Eyebrow("YEKI  /  BEYOND THE NETWORK", Color(0xFF7DE8D2))
-                        Text(nLabel(english, "فراتر از اتصال", "BEYOND CONNECTION"), color = White, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
+                        Text(nLabel(english, "شبکهٔ خصوصی، بی‌مرز", "YOUR PRIVATE WORLD"), color = White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
                         Text(nLabel(english, "جهان خصوصی تو، با یک لمس.", "Your private world, one touch away."), color = Dim, fontSize = 10.sp)
                     }
                     Box(Modifier.size(43.dp).graphicsLayer { rotationZ = -8f; rotationY = 12f; cameraDistance = 24f * density }
