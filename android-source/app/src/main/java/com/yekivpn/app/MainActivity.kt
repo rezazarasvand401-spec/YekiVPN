@@ -2888,7 +2888,6 @@ internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
 }
 
 @Composable
-@Composable
 private fun AetherHomeScreen(
     english: Boolean,
     server: String?,
