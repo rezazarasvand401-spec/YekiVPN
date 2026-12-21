@@ -164,6 +164,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
         lastIo
     )
 }
+// Free catalog is filtered to protocols supported by the bundled Xray engine.
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
     server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
 
