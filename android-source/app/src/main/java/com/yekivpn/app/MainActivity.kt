@@ -167,6 +167,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
     server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
 
+// Keep automatic and manual free-catalog refresh on the same Xray-only parser.
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
     val compatible = parseServerCatalog(subscriptionText).filter(::isFreeXrayProtocol)
     if (compatible.isEmpty()) {
