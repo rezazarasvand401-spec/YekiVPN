@@ -2428,25 +2428,22 @@ private fun CosmicConnectionCore(
                     )
                 }
             }
-            Surface(
-                onClick = onConnect,
-                enabled = !connecting,
-                modifier = Modifier.size(196.dp, 216.dp)
-                    .graphicsLayer { scaleX = pulse; scaleY = pulse; rotationY = -4f; cameraDistance = 22f * density }
-                    .shadow(25.dp, RoundedCornerShape(42.dp), clip = false),
-                shape = RoundedCornerShape(42.dp),
-                color = Color(0xE9160828),
-                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .72f))
+            Box(
+                Modifier.size(232.dp, 244.dp)
+                    .graphicsLayer { scaleX = pulse; scaleY = pulse; rotationY = -3f; cameraDistance = 30f * density }
+                    .clickable(enabled = !connecting, onClick = onConnect),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.radialGradient(listOf(Color(0xFF47206B), Color(0xFF1A0B31), Color(0xFF0B1020)))
-                    ).padding(7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(36.dp)))
-                    YekiRobotMascot(Modifier.size(176.dp, 196.dp))
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .22f), Color.Transparent), c, size.minDimension * .49f), size.minDimension * .49f, c)
+                    drawCircle(accent.copy(alpha = .23f), size.minDimension * .39f, c, style = Stroke(1.dp.toPx()))
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, Color(0xFF8FEAFF), Color.Transparent)), -55f, 115f, false,
+                        Offset(c.x - size.minDimension * .43f, c.y - size.minDimension * .43f),
+                        androidx.compose.ui.geometry.Size(size.minDimension * .86f, size.minDimension * .86f),
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
                 }
+                YekiRobotMascot(Modifier.size(208.dp, 230.dp))
             }
         }
         Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp, textAlign = TextAlign.Center)
@@ -2542,22 +2539,20 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
     LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF170A2A),AetherVoid))),
         contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{
-            Row(Modifier.fillMaxWidth().height(190.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth().height(132.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     Text(if(english)"YEKI / QUANTUM ACCESS"else"YEKI / دسترسی هوشمند",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"A living connection engine."else"یک هسته اتصال زنده و هوشمند.",color=AetherMuted,fontSize=10.sp)
+                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
+                    Text(if(english)"One intelligent core. One secure connection."else"یک هسته هوشمند؛ یک اتصال امن.",color=AetherMuted,fontSize=10.sp)
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(AetherAcid))
                         Text(if(english)"SECURE • PRIVATE • FAST"else"امن • خصوصی • سریع",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
                     }
                 }
-                YekiRobotMascot(Modifier.width(158.dp).height(185.dp))
             }
         }
         item{
-            Surface(Modifier.fillMaxWidth(),color=Color(0xD9150826),shape=RoundedCornerShape(28.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF6B3292)),shadowElevation=18.dp){
-                Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            Column(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Text(if(english)"CONNECTION ENGINE"else"هسته اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI / CORE 01"else"YEKI / هسته ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
                         Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.45f))){
@@ -2572,7 +2567,6 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
                         Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
                         Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ENGINE"else"موتور",color=AetherMuted,fontSize=8.sp);Text("XRAY",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black)}
                     }
-                }
             }
         }
         item{
