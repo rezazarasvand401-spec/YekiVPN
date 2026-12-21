@@ -2039,7 +2039,7 @@ private fun RedesignedSubscriptionScreen(
     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"PLAN SIZE" else "حجم پلن",RMuted);Text(activation?.let{it.trafficGb+" GB"}?:"—",color=RInk,fontSize=18.sp,fontWeight=FontWeight.Black)}
     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"SAVED PLANS" else "اشتراک‌ها",RMuted);Text(subscriptions.size.toString(),color=RBlue,fontSize=18.sp,fontWeight=FontWeight.Black)}
    }
-   if(usage!=null){Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(txEnFirst(english,"USED","مصرف‌شده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.used),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(txEnFirst(english,"LEFT","باقی‌مانده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.remaining),color=RGreen,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.End){Text(txEnFirst(english,"TOTAL","کل"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.total),color=RBlue,fontSize=11.sp,fontWeight=FontWeight.Bold)}};LinearProgressIndicator(progress={(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),color=RGreen,trackColor=RPanel2)}
+   if(usage!=null){Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(txEnFirst(english,"USED","مصرف‌شده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.used),color=RInk,fontSize=12.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(txEnFirst(english,"LEFT","باقی‌مانده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.remaining),color=RGreen,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.End){Text(txEnFirst(english,"TOTAL","کل"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.total),color=RBlue,fontSize=11.sp,fontWeight=FontWeight.Bold)}};LinearProgressIndicator(progress={(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),color=RGreen,trackColor=RPanel2)}
    else Text(txEnFirst(english,"Usage details appear when the provider supplies them.","جزئیات مصرف در صورت ارائه توسط سرور نمایش داده می‌شود."),color=RMuted,fontSize=9.sp)
   }}
   item{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"YOUR SERVICES" else "سرویس‌های من");Text(txEnFirst(english,"Independent service profiles","پروفایل‌های مستقل اشتراک"),color=RInk,fontSize=15.sp,fontWeight=FontWeight.Black)};Text(subscriptions.size.toString()+" "+txEnFirst(english,"SAVED","ذخیره‌شده"),color=RBlue,fontSize=9.sp,fontWeight=FontWeight.Black)}}
@@ -2082,14 +2082,14 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
     ){
         item{
             Column(Modifier.fillMaxWidth().padding(top=3.dp,bottom=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Text(if(english)"YEKI / SYSTEM PREFERENCES" else "YEKI / تنظیمات سیستم",color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-                Text(if(english)"Settings" else "تنظیمات برنامه",color=ink,fontSize=18.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
-                Text(if(english)"One consistent control space for your Yeki experience." else "زبان، ظاهر، راهنما و به‌روزرسانی؛ هماهنگ با بقیهٔ برنامه.",color=muted,fontSize=9.sp,lineHeight=14.sp)
+                Text(if(english)"YEKI / SYSTEM PREFERENCES" else "YEKI / تنظیمات سیستم",color=aqua,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
+                Text(if(english)"Settings" else "تنظیمات برنامه",color=ink,fontSize=20.sp,fontWeight=FontWeight.Bold,lineHeight=25.sp)
+                Text(if(english)"One consistent control space for your Yeki experience." else "زبان، ظاهر، راهنما و به‌روزرسانی؛ هماهنگ با بقیهٔ برنامه.",color=muted,fontSize=10.sp,lineHeight=16.sp)
             }
         }
         item{
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-                Text(if(english)"PREFERENCES" else "ترجیحات برنامه",color=mint,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+                Text(if(english)"PREFERENCES" else "ترجیحات برنامه",color=mint,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Icon(Icons.Default.Language,null,tint=aqua,modifier=Modifier.size(19.dp))
                     Spacer(Modifier.width(10.dp))
@@ -2120,7 +2120,7 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
                             verticalArrangement=Arrangement.spacedBy(5.dp)
                         ){
                             Box(Modifier.size(19.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
-                            Text(label,color=if(chosen)mint else muted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                            Text(label,color=if(chosen)mint else muted,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
                             if(chosen)Icon(Icons.Default.CheckCircle,null,tint=mint,modifier=Modifier.size(12.dp))
                         }
                     }
@@ -2129,7 +2129,7 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
         }
         item{
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(horizontal=13.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
-                Text(if(english)"HELP & SUPPORT" else "راهنما و پشتیبانی",Modifier.padding(top=8.dp,bottom=3.dp),color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(if(english)"HELP & SUPPORT" else "راهنما و پشتیبانی",Modifier.padding(top=8.dp,bottom=3.dp),color=aqua,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
                 RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Contact Yeki support","ارتباط با پشتیبانی یِکی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
                 HorizontalDivider(color=line.copy(alpha=.75f))
                 RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · routes · Smart Connect","فعال‌سازی · سرورها · اتصال هوشمند")){showGuide=true}
