@@ -1037,7 +1037,7 @@ private fun YekiApp() {
                                 },
                                 onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
                                 onConnect = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
                                         autoFreeScanActive = false
                                         smartFreeScanActive = false
                                         autoFreeScanQueue = emptyList()
@@ -1076,7 +1076,7 @@ private fun YekiApp() {
                                         }
                                     }
                                 },
-                                connected = vpnState.status == "connected" || vpnState.status == "connecting"
+                                connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
                             )
                             Tab.SERVERS -> AtelierServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
