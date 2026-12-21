@@ -296,58 +296,86 @@ internal fun AtelierSubscriptionScreen(
     if(confirmRemove!=null)AlertDialog(onDismissRequest={confirmRemove=null},title={Text(nLabel(english,"حذف سرویس؟","Remove service?"))},text={Text(nLabel(english,"این سرویس از فهرست همین دستگاه حذف می‌شود.","This service will be removed from this device."))},confirmButton={TextButton(onClick={confirmRemove?.let(onRemoveSubscription);confirmRemove=null}){Text(nLabel(english,"حذف","REMOVE"),color=R)}},dismissButton={TextButton(onClick={confirmRemove=null}){Text(nLabel(english,"انصراف","CANCEL"))}})
 }
 @Composable
+private fun FreeServerGlowCore(scanning:Boolean,onClick:()->Unit) {
+ val pulse=rememberInfiniteTransition(label="free-core").animateFloat(.96f,1.035f,infiniteRepeatable(tween(1500,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="pulse").value
+ Box(Modifier.fillMaxWidth().height(220.dp),contentAlignment=Alignment.Center) {
+  Canvas(Modifier.fillMaxSize()) {
+   val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.34f
+   drawCircle(Brush.radialGradient(listOf(Color(0xFF00F58A).copy(alpha=.2f),Color.Transparent),c,r*1.8f),r*1.8f,c)
+   val dots=listOf(.08f to .34f,.12f to .28f,.16f to .31f,.19f to .39f,.23f to .35f,.27f to .43f,.30f to .48f,.39f to .32f,.43f to .27f,.47f to .34f,.51f to .29f,.55f to .37f,.59f to .32f,.63f to .39f,.69f to .29f,.73f to .34f,.77f to .31f,.82f to .38f,.86f to .34f,.90f to .42f,.17f to .57f,.21f to .62f,.25f to .58f,.29f to .65f,.35f to .61f,.43f to .55f,.48f to .62f,.57f to .57f,.62f to .64f,.68f to .58f,.74f to .64f,.80f to .57f,.85f to .63f)
+   dots.forEachIndexed{index,p->drawCircle(Color(0xFF58C99A).copy(alpha=if(index%3==0).2f else .09f),if(index%4==0)2.dp.toPx() else 1.3.dp.toPx(),Offset(size.width*p.first,size.height*p.second))}
+   drawCircle(Color(0xFF20F58A).copy(alpha=.12f),r*1.34f*pulse,c)
+   drawCircle(Color(0xFF21F58A).copy(alpha=.5f),r*1.08f,c,style=Stroke(2.dp.toPx()))
+   drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color(0xFF8CFFB8),Color(0xFF00E878),Color.Transparent)),-85f,250f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
+  }
+  Surface(onClick=onClick,enabled=!scanning,shape=CircleShape,color=Color(0xFF062B20),modifier=Modifier.size(128.dp).graphicsLayer{scaleX=pulse;scaleY=pulse},border=androidx.compose.foundation.BorderStroke(3.dp,Color(0xFF26F58B)),shadowElevation=24.dp){
+   Box(contentAlignment=Alignment.Center){Canvas(Modifier.fillMaxSize().padding(8.dp)){drawCircle(Color(0xFF7BFFB5).copy(alpha=.16f),style=Stroke(1.dp.toPx()))};if(scanning)CircularProgressIndicator(Modifier.size(47.dp),color=Color(0xFFB9FF45),strokeWidth=4.dp)else Icon(Icons.Default.PowerSettingsNew,null,tint=Color.White,modifier=Modifier.size(51.dp))}
+  }
+ }
+}
+
+@Composable
 internal fun AtelierFreeServersScreen(
  english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,smartScanning:Boolean,
  onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean
 ) {
- var query by remember { mutableStateOf("") }
+ var query by remember{mutableStateOf("")}
  val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
  val visible=filtered.take(10);val verified=servers.count{it.online==true};val failed=servers.count{it.online==false}
- val chosen=servers.firstOrNull{it.tag==selected}
- val green=Color(0xFF35F27B);val acid=Color(0xFFB9FF45);val bg=Color(0xFF030A09)
- val panel=Color(0xFF0D1916);val muted=Color(0xFF91A5A0);val paper=Color(0xFFF1FBF5);val line=Color(0xFF203B32)
- Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07150F),bg,Color(0xFF06110D))))) {
-  LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(16.dp,10.dp,16.dp,12.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-   item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YEKI  /  FREE NETWORK",color=green,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp);Text(nLabel(english,"سرورهای رایگان","FREE SERVERS"),color=paper,fontSize=24.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"مسیر واقعی اتصال را پیدا کن","Find a route that really connects"),color=muted,fontSize=9.sp)}
-    Surface(onClick=onRefresh,enabled=!refreshing&&!smartScanning,shape=RoundedCornerShape(15.dp),color=panel,border=androidx.compose.foundation.BorderStroke(1.dp,line)){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(18.dp),color=green,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=acid,modifier=Modifier.size(21.dp))}}
-   } }
-   item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(Color(0xFF123322),Color(0xFF0B1917),Color(0xFF10202A)))).border(1.dp,Color(0xFF23764C),RoundedCornerShape(26.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+ val green=Color(0xFF21F17D);val dark=Color(0xFF030B09);val panel=Color(0xFF0B1915);val muted=Color(0xFF91A69D);val paper=Color(0xFFF2FBF6);val stroke=Color(0xFF1D3D31)
+ Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF03130D),dark,Color(0xFF020806))))) {
+  LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=17.dp,end=17.dp,top=8.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   item{
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(if(smartScanning)nLabel(english,"در حال پیدا کردن سرور سالم","FINDING A WORKING SERVER")else nLabel(english,"اتصال هوشمند","SMART CONNECT"),color=paper,fontSize=17.sp,fontWeight=FontWeight.Black);Text(if(smartScanning)nLabel(english,"تست اتصال واقعی روی گوشی…","Testing real connectivity…")else nLabel(english,"سریع‌ترین مسیر قابل‌اتصال را پیدا کن","Find the fastest reachable route"),color=muted,fontSize=9.sp);Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(if(verified>0)green else Color(0xFFFFB86B)));Spacer(Modifier.width(5.dp));Text(if(verified>0)"$verified "+nLabel(english,"سرور تأییدشده","verified")else nLabel(english,"هنوز اتصال موفقی تأیید نشده","No successful connection verified"),color=if(verified>0)green else Color(0xFFFFC477),fontSize=8.sp,fontWeight=FontWeight.Bold)}}
-     Box(Modifier.size(76.dp).clip(CircleShape).background(Color(0xFF173B2A)).border(1.dp,green.copy(alpha=.7f),CircleShape),contentAlignment=Alignment.Center){if(smartScanning)CircularProgressIndicator(Modifier.size(35.dp),color=acid,strokeWidth=3.dp)else Icon(Icons.Default.Bolt,null,tint=acid,modifier=Modifier.size(39.dp))}
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YekiVPN",color=paper,fontSize=29.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp);Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"اتصال سریع، امن و پایدار","FAST, SECURE & STABLE"),color=muted,fontSize=9.sp);Spacer(Modifier.width(6.dp));Icon(Icons.Default.VerifiedUser,null,tint=green,modifier=Modifier.size(13.dp))}}
+     Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D241B)).border(1.dp,stroke,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Text("Y",color=Color(0xFFB9FF45),fontSize=25.sp,fontWeight=FontWeight.Black)}
     }
-    Surface(onClick=onSmartConnect,enabled=!refreshing&&!smartScanning&&!connected&&servers.isNotEmpty(),shape=RoundedCornerShape(17.dp),color=Color.Transparent){Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFB9FF45),Color(0xFF39EA78),Color(0xFF0EDB86)))).padding(horizontal=15.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Bolt,null,tint=Color(0xFF082116),modifier=Modifier.size(23.dp));Spacer(Modifier.width(9.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){Text(nLabel(english,"اتصال هوشمند","SMART CONNECT"),color=Color(0xFF062015),fontSize=12.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"آزمایش تا پیدا شدن اتصال واقعی","Test until a real connection is found"),color=Color(0xFF16442A),fontSize=8.sp)};Icon(Icons.Default.ArrowForward,null,tint=Color(0xFF062015),modifier=Modifier.size(22.dp))}}
-   } }
-   item { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0xFF0C1714)).border(1.dp,line,RoundedCornerShape(19.dp)).padding(vertical=11.dp,horizontal=7.dp),verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){Icon(Icons.Default.Dns,null,tint=green,modifier=Modifier.size(18.dp));Text(nLabel(english,"مسیرها","ROUTES"),color=muted,fontSize=8.sp);Text(servers.size.toString(),color=paper,fontSize=15.sp,fontWeight=FontWeight.Black)}
-    Box(Modifier.width(1.dp).height(35.dp).background(line))
-    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){Icon(Icons.Default.Verified,null,tint=green,modifier=Modifier.size(18.dp));Text(nLabel(english,"سالم","WORKING"),color=muted,fontSize=8.sp);Text(verified.toString(),color=green,fontSize=15.sp,fontWeight=FontWeight.Black)}
-    Box(Modifier.width(1.dp).height(35.dp).background(line))
-    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){Icon(Icons.Default.SignalWifiOff,null,tint=Color(0xFFFF8294),modifier=Modifier.size(18.dp));Text(nLabel(english,"ناموفق","FAILED"),color=muted,fontSize=8.sp);Text(failed.toString(),color=Color(0xFFFF8294),fontSize=15.sp,fontWeight=FontWeight.Black)}
-   } }
-   item { OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا سرور","Search country or server"),color=muted,fontSize=10.sp)},leadingIcon={Icon(Icons.Default.Search,null,tint=acid,modifier=Modifier.size(19.dp))},trailingIcon={if(query.isNotEmpty())IconButton(onClick={query=""}){Icon(Icons.Default.Close,null,tint=muted)}},singleLine=true,shape=RoundedCornerShape(17.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=paper,unfocusedTextColor=paper,cursorColor=acid,focusedBorderColor=green,unfocusedBorderColor=line,focusedContainerColor=panel,unfocusedContainerColor=panel)) }
-   item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"سرورهای قابل انتخاب","AVAILABLE SERVERS"),color=paper,fontSize=11.sp,fontWeight=FontWeight.Black);Spacer(Modifier.weight(1f));Text(visible.size.toString()+" / 10",color=muted,fontSize=9.sp,fontWeight=FontWeight.Bold)} }
-   if(syncError!=null)item { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFF321B24)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Warning,null,tint=Color(0xFFFF8294),modifier=Modifier.size(17.dp));Spacer(Modifier.width(8.dp));Text(syncError,color=Color(0xFFFFB0B7),fontSize=9.sp,lineHeight=13.sp)} }
-   when {
-    servers.isEmpty()->item { Column(Modifier.fillMaxWidth().padding(vertical=25.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Default.CloudDownload,null,tint=green,modifier=Modifier.size(34.dp));Text(if(refreshing)nLabel(english,"در حال دریافت سرورها…","Loading servers…")else nLabel(english,"سروری دریافت نشده","No servers loaded"),color=paper,fontSize=12.sp,fontWeight=FontWeight.Bold);if(!refreshing)TextButton(onClick=onRefresh){Text(nLabel(english,"تلاش دوباره","TRY AGAIN"),color=green)}} }
-    filtered.isEmpty()->item { Box(Modifier.fillMaxWidth().padding(25.dp),contentAlignment=Alignment.Center){Text(nLabel(english,"سروری پیدا نشد","No servers found"),color=muted,fontSize=11.sp)} }
-    else->items(visible,key={"free-"+it.tag}) { server->
-     val chosenNow=selected==server.tag;val healthy=server.online==true;val down=server.online==false;val state=when{healthy->green;down->Color(0xFFFF8294);else->Color(0xFFFFC477)}
-     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(if(chosenNow)Color(0xFF10291D)else panel).border(1.dp,if(chosenNow)Color(0xFF67F39B)else line,RoundedCornerShape(19.dp)).clickable{onSelect(server.tag)}.padding(horizontal=11.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-      Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1B3028)),contentAlignment=Alignment.Center){Text(nFlag(server.name+" "+server.tag),fontSize=23.sp)}
-      Spacer(Modifier.width(10.dp))
-      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(server.name,color=paper,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(state));Spacer(Modifier.width(5.dp));Text((if(healthy)nLabel(english,"اتصال واقعی تأیید شد","VERIFIED")else if(down)nLabel(english,"روی این گوشی وصل نشد","FAILED ON DEVICE")else nLabel(english,"آزمایش‌نشده","NOT TESTED"))+" · "+server.protocol.uppercase(),color=state,fontSize=8.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)}}
-      Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){Text(server.latencyMs?.takeIf{healthy}?.let{"$it ms"}?:"—",color=if(healthy)green else muted,fontSize=11.sp,fontWeight=FontWeight.Black);Text(if(chosenNow)nLabel(english,"انتخاب‌شده","SELECTED")else nLabel(english,"انتخاب","SELECT"),color=if(chosenNow)acid else muted,fontSize=8.sp,fontWeight=FontWeight.Bold)}
-      Spacer(Modifier.width(5.dp));Icon(if(chosenNow)Icons.Default.CheckCircle else Icons.Default.ChevronRight,null,tint=if(chosenNow)acid else muted,modifier=Modifier.size(18.dp))
+   }
+   item{
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C2021),Color(0xFF071713),Color(0xFF071F18)))).border(1.dp,Color(0xFF176B4A),RoundedCornerShape(28.dp)).padding(horizontal=13.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+     FreeServerGlowCore(smartScanning,onSmartConnect)
+     Text(if(connected)nLabel(english,"اتصال برقرار است","CONNECTED")else if(smartScanning)nLabel(english,"در حال پیدا کردن سرور سالم","FINDING A WORKING SERVER")else nLabel(english,"اتصال قطع است","DISCONNECTED"),color=if(connected)green else paper,fontSize=18.sp,fontWeight=FontWeight.Black)
+     Text(if(smartScanning)nLabel(english,"در حال آزمایش اتصال واقعی","Testing real connectivity")else nLabel(english,"برای اتصال، دکمه را بزنید","Tap the core to connect"),color=muted,fontSize=10.sp)
+    }
+   }
+   item{
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF0B1A16)).border(1.dp,stroke,RoundedCornerShape(22.dp)).padding(horizontal=7.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(Icons.Default.Bolt,null,tint=green,modifier=Modifier.size(20.dp));Text(nLabel(english,"پینگ متوسط","AVG PING"),color=muted,fontSize=8.sp);Text(servers.filter{it.online==true}.mapNotNull{it.latencyMs}.takeIf{it.isNotEmpty()}?.average()?.toInt()?.toString()?.plus(" ms")?:"-- ms",color=paper,fontSize=14.sp,fontWeight=FontWeight.Black)}
+     Box(Modifier.width(1.dp).height(40.dp).background(stroke))
+     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(Icons.Default.Dns,null,tint=green,modifier=Modifier.size(20.dp));Text(nLabel(english,"سرورهای سالم","WORKING SERVERS"),color=muted,fontSize=8.sp);Text(verified.toString()+" / "+servers.size.toString(),color=paper,fontSize=14.sp,fontWeight=FontWeight.Black)}
+     Box(Modifier.width(1.dp).height(40.dp).background(stroke))
+     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Icon(Icons.Default.Public,null,tint=green,modifier=Modifier.size(20.dp));Text(nLabel(english,"کشورها","COUNTRIES"),color=muted,fontSize=8.sp);Text(servers.map{nFlag(it.name)}.distinct().size.toString(),color=paper,fontSize=14.sp,fontWeight=FontWeight.Black)}
+    }
+   }
+   item{
+    Surface(onClick=onSmartConnect,enabled=!refreshing&&!smartScanning&&!connected&&servers.isNotEmpty(),shape=RoundedCornerShape(22.dp),color=Color.Transparent){
+     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFB9FF45),Color(0xFF2AF17D),Color(0xFF00D989)))).border(1.dp,Color(0xFF8DFF6B),RoundedCornerShape(22.dp)).padding(horizontal=16.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
+      Icon(Icons.Default.Bolt,null,tint=Color(0xFF062416),modifier=Modifier.size(31.dp));Spacer(Modifier.width(11.dp))
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"اتصال هوشمند","SMART CONNECT"),color=Color(0xFF041E12),fontSize=17.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"انتخاب سریع‌ترین سرور سالم","Find the fastest working server"),color=Color(0xFF17452D),fontSize=9.sp)}
+      Box(Modifier.size(39.dp).clip(CircleShape).background(Color(0xFF06351F).copy(alpha=.13f)).border(1.dp,Color(0xFF06351F).copy(alpha=.5f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Default.ArrowForward,null,tint=Color(0xFF062416),modifier=Modifier.size(22.dp))}
      }
     }
    }
-  }
-  Surface(color=Color(0xFF091511),shape=RoundedCornerShape(topStart=22.dp,topEnd=22.dp),border=androidx.compose.foundation.BorderStroke(1.dp,line)){
-   Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=15.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"سرور انتخابی","SELECTED SERVER"),color=muted,fontSize=7.sp,fontWeight=FontWeight.Bold);Text(chosen?.name?:nLabel(english,"سروری انتخاب نشده","No server selected"),color=paper,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)}
-    Button(onClick=onConnect,enabled=connected||(!refreshing&&chosen!=null&&chosen.protocol.lowercase() in setOf("vless","vmess","trojan","shadowsocks")&&chosen.host.isNotBlank()&&chosen.port in 1..65535),shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=17.dp,vertical=11.dp),colors=ButtonDefaults.buttonColors(containerColor=if(connected)Color(0xFFFF7187)else green,contentColor=Color(0xFF07180F))){Icon(if(connected)Icons.Default.PowerOff else Icons.Default.PowerSettingsNew,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(if(connected)nLabel(english,"قطع اتصال","DISCONNECT")else nLabel(english,"اتصال","CONNECT"),fontSize=10.sp,fontWeight=FontWeight.Black)}
+   item{
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(8.dp).clip(CircleShape).background(green));Spacer(Modifier.width(7.dp));Text(nLabel(english,"سرورهای رایگان","FREE SERVERS"),color=paper,fontSize=18.sp,fontWeight=FontWeight.Black)};Text(nLabel(english,"مسیرهای قابل آزمایش روی دستگاه","Routes tested on this device"),color=muted,fontSize=8.sp)}
+     Surface(onClick=onRefresh,enabled=!refreshing&&!smartScanning,color=Color(0xFF10251C),shape=RoundedCornerShape(22.dp),border=androidx.compose.foundation.BorderStroke(1.dp,stroke)){Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically){if(refreshing)CircularProgressIndicator(Modifier.size(15.dp),color=green,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=green,modifier=Modifier.size(17.dp));Spacer(Modifier.width(6.dp));Text(nLabel(english,"تست مجدد","RETEST"),color=paper,fontSize=9.sp,fontWeight=FontWeight.Bold)}}
+    }
+   }
+   if(syncError!=null)item{Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFF351A23)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Warning,null,tint=Color(0xFFFF8294),modifier=Modifier.size(17.dp));Spacer(Modifier.width(8.dp));Text(syncError,color=Color(0xFFFFB0B7),fontSize=9.sp,lineHeight=13.sp)}}
+   if(query.isNotBlank())item{OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی سرور","Search servers"),fontSize=10.sp,color=muted)},singleLine=true,shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=paper,unfocusedTextColor=paper,focusedBorderColor=green,unfocusedBorderColor=stroke,focusedContainerColor=panel,unfocusedContainerColor=panel))}
+   when{
+    servers.isEmpty()->item{Column(Modifier.fillMaxWidth().padding(vertical=25.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Default.CloudDownload,null,tint=green,modifier=Modifier.size(35.dp));Text(if(refreshing)nLabel(english,"در حال دریافت سرورها…","Loading servers…")else nLabel(english,"سروری دریافت نشده","No servers loaded"),color=paper,fontSize=12.sp,fontWeight=FontWeight.Bold);if(!refreshing)TextButton(onClick=onRefresh){Text(nLabel(english,"تلاش دوباره","TRY AGAIN"),color=green)}}}
+    filtered.isEmpty()->item{Box(Modifier.fillMaxWidth().padding(25.dp),contentAlignment=Alignment.Center){Text(nLabel(english,"سروری پیدا نشد","No servers found"),color=muted,fontSize=11.sp)}}
+    else->items(visible,key={"free-"+it.tag}){server->
+     val isSelected=selected==server.tag;val healthy=server.online==true;val down=server.online==false;val state=when{healthy->green;down->Color(0xFFFF8194);else->Color(0xFFFFBD68)}
+     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(if(isSelected)Color(0xFF102B1E)else panel).border(1.dp,if(isSelected)Color(0xFF57F49A)else stroke,RoundedCornerShape(21.dp)).clickable{onSelect(server.tag)}.padding(horizontal=11.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+      Box(Modifier.size(47.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF182B24)),contentAlignment=Alignment.Center){Text(nFlag(server.name+" "+server.tag),fontSize=26.sp)}
+      Spacer(Modifier.width(10.dp))
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(server.name,color=paper,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(state));Spacer(Modifier.width(5.dp));Text(if(healthy)nLabel(english,"پایدار","STABLE")else if(down)nLabel(english,"وصل نشد","FAILED")else nLabel(english,"در انتظار تست","NOT TESTED"),color=state,fontSize=9.sp,fontWeight=FontWeight.SemiBold);Text(" · "+server.protocol.uppercase(),color=muted,fontSize=8.sp)}}
+      Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(5.dp)){Text(server.latencyMs?.takeIf{healthy}?.toString()?.plus(" ms")?:"-- ms",color=if(healthy)green else muted,fontSize=12.sp,fontWeight=FontWeight.Black);Surface(onClick={if(isSelected)onConnect()else onSelect(server.tag)},enabled=healthy&&!connected&&!smartScanning,shape=RoundedCornerShape(13.dp),color=if(isSelected)Color(0xFF24E977)else Color(0xFF123A29)){Row(Modifier.padding(horizontal=11.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Text(if(isSelected)nLabel(english,"اتصال","CONNECT")else nLabel(english,"انتخاب","SELECT"),color=if(isSelected)Color(0xFF062416)else green,fontSize=9.sp,fontWeight=FontWeight.Black);if(isSelected){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Bolt,null,tint=Color(0xFF062416),modifier=Modifier.size(13.dp))}}}}
+     }
+    }
    }
   }
  }
