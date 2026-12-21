@@ -240,6 +240,9 @@ private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
             vnext?.optInt("port") ?: 0, server?.optInt("port") ?: 0,
             settings.optInt("port"), ob.optInt("port")
         ).firstOrNull { it in 1..65535 } ?: 0
+        // Keep the generated fallback tag inside the actual outbound JSON.
+        // Otherwise the UI-selected tag and the Xray outbound can diverge.
+        ob.put("tag", tag)
         val normalized = JSONObject().put("outbounds", JSONArray().put(JSONObject(ob.toString())))
         result += ServerEntry(tag, tag, protocol.uppercase(), host, port, normalized.toString())
     }
@@ -654,14 +657,15 @@ private fun YekiApp() {
                                         freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
                                     } else {
                                         val prepareIntent = VpnService.prepare(context)
-                                        pendingStartUrl = FREE_SERVERS_URL
+                                        // Free nodes are started from their exact converted outbound,
+                                        // never by refetching the public catalog as a subscription.
+                                        pendingStartUrl = null
                                         pendingStartTag = chosen.tag
                                         pendingStartOutboundJson = chosen.outboundJson
                                         if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
                                         else {
                                             val serviceIntent = Intent(context, YekiVpnService::class.java)
                                                 .setAction(YekiVpnService.ACTION_START)
-                                                .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, FREE_SERVERS_URL)
                                                 .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
                                                 .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, chosen.outboundJson)
                                             ContextCompat.startForegroundService(context, serviceIntent)
