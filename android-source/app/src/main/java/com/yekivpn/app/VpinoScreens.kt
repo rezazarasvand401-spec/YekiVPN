@@ -495,6 +495,7 @@ internal fun VpinoAccessScreen(
     activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    var confirmClear by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().background(vpBg()), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -519,8 +520,8 @@ internal fun VpinoAccessScreen(
                 Spacer(Modifier.height(10.dp))
                 VpGradientButton(vpLabel(english, "فعال‌سازی و ورود", "ACTIVATE & SIGN IN"), Modifier.fillMaxWidth(), enabled = !activating && key.isNotBlank(),
                     icon = { if (activating) CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp) else Icon(Icons.Default.Lock, null, tint = Color.White, modifier = Modifier.size(16.dp)) }, onClick = onActivate)
-                TextButton(onClick = onClear, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(vpLabel(english, "پاک کردن", "CLEAR"), color = vpSubtle(), fontSize = 9.sp)
+                TextButton(onClick = { confirmClear = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(vpLabel(english, "حذف اشتراک فعال", "REMOVE ACTIVE SUBSCRIPTION"), color = vpSubtle(), fontSize = 8.sp)
                 }
             }
         }
@@ -581,6 +582,16 @@ internal fun VpinoAccessScreen(
                     Text(vpLabel(english, "کپی لینک", "COPY LINK"), color = VpPurple, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+        if (confirmClear) item {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text(vpLabel(english, "حذف اشتراک", "Remove subscription"), color = vpText()) },
+                text = { Text(vpLabel(english, "اشتراک انتخاب‌شده از این دستگاه حذف می‌شود؛ کلید در ربات باطل نمی‌شود.", "The selected subscription is removed from this device; the key is not revoked in the bot."), color = vpSubtle()) },
+                confirmButton = { TextButton(onClick = { confirmClear = false; onClear() }) { Text(vpLabel(english, "حذف", "REMOVE"), color = VpRed) } },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(vpLabel(english, "انصراف", "CANCEL"), color = VpPurple) } },
+                containerColor = vpSurface()
+            )
         }
     }
 }
