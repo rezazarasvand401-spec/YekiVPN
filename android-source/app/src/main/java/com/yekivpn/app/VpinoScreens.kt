@@ -25,7 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.graphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -131,18 +131,18 @@ private fun VpSectionTitle(title: String, subtitle: String? = null, trailing: (@
 }
 
 @Composable
-private fun VpShield3D(modifier: Modifier = Modifier, size: Int = 104) {
+private fun VpShield3D(modifier: Modifier = Modifier, dimension: Int = 104) {
     val transition = rememberInfiniteTransition(label = "vp-shield")
     val pulse by transition.animateFloat(.97f, 1.035f, infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "shield-pulse")
-    Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(dimension.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(Brush.radialGradient(listOf(VpViolet.copy(alpha = .22f), Color.Transparent), c, size.minDimension * .49f), size.minDimension * .49f, c)
-            drawCircle(VpPurple.copy(alpha = .10f), size.minDimension * .39f, c, style = Stroke(2.dp.toPx()))
-            drawCircle(VpPink.copy(alpha = .12f), size.minDimension * .47f, c, style = Stroke(1.dp.toPx()))
+            val c = Offset(this.size.width / 2f, this.size.height / 2f)
+            drawCircle(Brush.radialGradient(listOf(VpViolet.copy(alpha = .22f), Color.Transparent), c, this.size.minDimension * .49f), size.minDimension * .49f, c)
+            drawCircle(VpPurple.copy(alpha = .10f), this.size.minDimension * .39f, c, style = Stroke(2.dp.toPx()))
+            drawCircle(VpPink.copy(alpha = .12f), this.size.minDimension * .47f, c, style = Stroke(1.dp.toPx()))
         }
         Box(
-            Modifier.size((size * .68f).dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+            Modifier.size((dimension * .68f).dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
                 .shadow(18.dp, RoundedCornerShape(25.dp))
                 .clip(RoundedCornerShape(25.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF9D5CFF), VpPurple, Color(0xFF2511A5))))
@@ -150,9 +150,9 @@ private fun VpShield3D(modifier: Modifier = Modifier, size: Int = 104) {
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(Color.White.copy(alpha = .13f), size.minDimension * .36f, Offset(size.width * .32f, size.height * .23f))
+                drawCircle(Color.White.copy(alpha = .13f), size.minDimension * .36f, Offset(this.size.width * .32f, this.size.height * .23f))
             }
-            Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size((size * .34f).dp))
+            Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size((dimension * .34f).dp))
         }
     }
 }
@@ -268,7 +268,7 @@ internal fun VpinoHomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                VpShield3D(size = 86)
+                VpShield3D(dimension = 86)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(vpLabel(english, "حریم خصوصی در اولویت", "PRIVACY FIRST"), color = vpText(), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
@@ -495,7 +495,7 @@ internal fun VpinoAccessScreen(
     LazyColumn(Modifier.fillMaxSize().background(vpBg()), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                VpShield3D(size = 112)
+                VpShield3D(dimension = 112)
                 Text(vpLabel(english, "به YekiVPN خوش اومدی", "WELCOME TO YEKIVPN"), color = VpPurple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                 Text(vpLabel(english, "ورود با کلید دسترسی", "SIGN IN WITH ACCESS KEY"), color = vpText(), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                 Text(vpLabel(english, "کلید خریداری‌شده از ربات را وارد کن تا سرویس فعال شود.", "Enter the access key from the Yeki bot to activate your service."), color = vpSubtle(), fontSize = 9.sp, textAlign = TextAlign.Center, lineHeight = 14.sp)
@@ -589,7 +589,7 @@ internal fun VpinoSettingsScreen(english: Boolean, selectedTheme: String, onLang
         VpSectionTitle(vpLabel(english, "حساب و تنظیمات", "Profile & settings"), vpLabel(english, "مدیریت تجربه و امنیت YekiVPN", "Manage your YekiVPN experience and security"))
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            VpShield3D(size = 76)
+            VpShield3D(dimension = 76)
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("YekiVPN", color = vpText(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -622,7 +622,7 @@ internal fun VpinoSettingsScreen(english: Boolean, selectedTheme: String, onLang
         Text(vpLabel(english, "پشتیبانی", "SUPPORT"), color = VpPurple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         VpCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.SupportAgent, null, tint = VpPurple, modifier = Modifier.size(23.dp))
+                Icon(Icons.Default.HelpOutline, null, tint = VpPurple, modifier = Modifier.size(23.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text("@AJIBMASTM", color = vpText(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
