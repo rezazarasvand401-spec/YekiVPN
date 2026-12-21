@@ -714,26 +714,30 @@ private fun YekiApp() {
                                 },
                                 onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
                                 onConnect = {
-                                    val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
-                                    if (chosen == null || chosen.online != true) {
-                                        freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
-                                        val prepareIntent = VpnService.prepare(context)
-                                        // Free nodes are started from their exact converted outbound,
-                                        // never by refetching the public catalog as a subscription.
-                                        pendingStartUrl = null
-                                        pendingStartTag = chosen.tag
-                                        pendingStartOutboundJson = chosen.outboundJson
-                                        if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
-                                        else {
-                                            val serviceIntent = Intent(context, YekiVpnService::class.java)
-                                                .setAction(YekiVpnService.ACTION_START)
-                                                .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
-                                                .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, chosen.outboundJson)
-                                            ContextCompat.startForegroundService(context, serviceIntent)
+                                        val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
+                                        if (chosen == null || chosen.online != true) {
+                                            freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
+                                        } else {
+                                            val prepareIntent = VpnService.prepare(context)
+                                            // Free nodes are started from their exact converted outbound,
+                                            // never by refetching the public catalog as a subscription.
                                             pendingStartUrl = null
-                                            pendingStartTag = null
-                                            pendingStartOutboundJson = null
+                                            pendingStartTag = chosen.tag
+                                            pendingStartOutboundJson = chosen.outboundJson
+                                            if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
+                                            else {
+                                                val serviceIntent = Intent(context, YekiVpnService::class.java)
+                                                    .setAction(YekiVpnService.ACTION_START)
+                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
+                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, chosen.outboundJson)
+                                                ContextCompat.startForegroundService(context, serviceIntent)
+                                                pendingStartUrl = null
+                                                pendingStartTag = null
+                                                pendingStartOutboundJson = null
+                                            }
                                         }
                                     }
                                 },
