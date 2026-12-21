@@ -873,8 +873,10 @@ private fun YekiApp() {
                                         freeValidationConnectingSeen = false
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
+                                        // Limit one scan session to the 40 best TCP candidates; each still needs a real VPN tunnel + HTTPS proof.
                                         val candidates = freeServers.filter { it.online == true }
                                             .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
+                                            .take(40)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
