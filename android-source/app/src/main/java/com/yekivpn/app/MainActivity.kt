@@ -1944,20 +1944,10 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
  LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF0B2028),RBg,yekiThemeColor(0xFF091712)))),
   contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
   item{
-   Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-    .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF173A43),yekiThemeColor(0xFF101D2A),yekiThemeColor(0xFF163329))))
-    .border(1.dp,RBlue.copy(alpha=.35f),RoundedCornerShape(24.dp)).padding(17.dp)){
-    Row(verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-      NeonLabel(if(english)"YEKI / CONTROL SYSTEM" else "YEKI / مرکز فرمان")
-      Text(txEnFirst(english,"Make Yeki yours.","شخصی‌سازی تجربهٔ یِکی"),color=RInk,fontSize=24.sp,fontWeight=FontWeight.Black,lineHeight=29.sp)
-      Text(txEnFirst(english,"Appearance, language, support and app integrity.","ظاهر، زبان، پشتیبانی و سلامت برنامه در یک‌جا."),color=RMuted,fontSize=9.sp,lineHeight=14.sp)
-     }
-     Box(Modifier.size(66.dp),contentAlignment=Alignment.Center){
-      Canvas(Modifier.fillMaxSize()){val center=Offset(size.width/2,size.height/2);val radius=size.minDimension*.43f;drawCircle(RBlue.copy(alpha=.22f),radius,center,style=Stroke(1.dp.toPx()));rotate(rotation,center){drawArc(Brush.sweepGradient(listOf(Color.Transparent,RGreen,RBlue,Color.Transparent)),0f,125f,false,Offset(center.x-radius,center.y-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}}
-      Icon(Icons.Default.Tune,null,tint=RGreen,modifier=Modifier.size(27.dp))
-     }
-    }
+   Column(Modifier.fillMaxWidth().padding(top=3.dp,bottom=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+    NeonLabel(if(english)"YEKI / CONTROL SYSTEM" else "YEKI / تنظیمات")
+    Text(txEnFirst(english,"Your Yeki settings","تنظیمات یِکی"),color=RInk,fontSize=18.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
+    Text(txEnFirst(english,"Language, appearance and app support.","زبان، ظاهر و پشتیبانی برنامه."),color=RMuted,fontSize=9.sp,lineHeight=13.sp)
    }
   }
   item{
