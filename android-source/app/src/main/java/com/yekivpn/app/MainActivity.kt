@@ -85,9 +85,10 @@ private val TextMuted = Color(0xFFA3ADA5)
 private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
-// VLESS-only ranked feed: the converter and tunnel engine support this format directly.
-private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 6
+// Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
+private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/best.txt"
+private const val FREE_SERVERS_MIRROR_URL = "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/best.txt"
+private const val FREE_SERVER_CATALOG_VERSION = 7
 
 internal data class ServerEntry(
     val tag: String,
@@ -166,12 +167,28 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
         lastIo
     )
 }
+
+private suspend fun readFreeServerPayload(): SubscriptionPayload {
+    val sources = listOf(FREE_SERVERS_URL, FREE_SERVERS_MIRROR_URL)
+    var lastError: Exception? = null
+    for (source in sources) {
+        try {
+            return readSubscriptionPayload(source, 10 * 1024 * 1024)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            lastError = error
+        }
+    }
+    throw IllegalStateException("دریافت فهرست سرورهای رایگان از هر دو منبع ناموفق بود: ${lastError?.message ?: "خطای شبکه"}", lastError)
+}
+
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
     server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
 
-// The upstream mini bundle was mislabeled: UUID-based VLESS links were emitted
-// with an ss:// prefix. Use the protocol-specific VLESS feed instead and cap
-// conversion to a small deterministic sample so startup stays responsive.
+// The upstream best bundle contains mixed Xray protocols and is ordered by
+// repeated reachability checks. Keep only protocols supported by this app's
+// current converter and tunnel path.
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
     val candidates = subscriptionText.lineSequence()
         .map { it.trim().removePrefix("\uFEFF") }
@@ -351,22 +368,28 @@ private suspend fun verifyTunnelInternet(): Boolean = withContext(Dispatchers.IO
         "https://connectivitycheck.gstatic.com/generate_204",
         "https://www.msftconnecttest.com/connecttest.txt"
     )
-    for (endpoint in probes) {
-        var connection: HttpURLConnection? = null
-        try {
-            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4500
-                readTimeout = 4500
-                instanceFollowRedirects = true
-                requestMethod = "GET"
-                setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+    // Let the tunnel settle, then retry independent HTTPS checks to avoid
+    // rejecting a working node during the first DNS/TLS warm-up.
+    repeat(3) { round ->
+        if (round > 0) delay(900L)
+        for (endpoint in probes) {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                    instanceFollowRedirects = true
+                    useCaches = false
+                    requestMethod = "GET"
+                    setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+                }
+                if (connection.responseCode in 200..299) return@withContext true
+            } catch (_: Exception) {
+                // Try the next independent endpoint and next warm-up round.
+            } finally {
+                connection?.disconnect()
             }
-            if (connection.responseCode in 200..299) return@withContext true
-        } catch (_: Exception) {
-            // Try the next independent connectivity endpoint.
-        } finally {
-            connection?.disconnect()
         }
     }
     false
@@ -647,7 +670,7 @@ private fun YekiApp() {
         if (freeCatalogNeedsMigration || freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
             refreshingFreeServers = true
             try {
-                val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL, 10 * 1024 * 1024) }
+                val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
                 val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                 freeServers = parsed
                 prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
@@ -2613,73 +2636,76 @@ internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit){
-    val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
-    val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
+private fun AetherHomeScreen(
+    english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
+    onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit
+) {
+    val connected = connectionStatus == "connected"
+    val connecting = connectionStatus == "connecting"
+    val failed = connectionStatus == "error"
+    val accent = when { connected -> Color(0xFF75E9C0); connecting -> Color(0xFFFFB76E); failed -> Color(0xFFFF647C); else -> AetherAcid }
     LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF101813),AetherVoid))),
-        contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        item{
-            Row(Modifier.fillMaxWidth().height(132.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Text(if(english)"YEKI / YOUR PRIVATE NETWORK"else"YEKI / شبکه خصوصی تو",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your world. One secure connection."else"دنیای تو؛ با یک اتصال امن.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"Freedom to connect. Confidence to explore."else"آزادانه وصل شو؛ با خیال راحت بگرد.",color=AetherMuted,fontSize=10.sp)
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(AetherAcid))
-                        Text(if(english)"PRIVATE • ENCRYPTED • YOURS"else"خصوصی • رمزگذاری‌شده • برای تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
-                    }
+        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=13.dp,bottom=18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("YEKI  /  PRIVATE NETWORK",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
+                    Text(if(english)"Your world. Your connection." else "دنیای تو؛ اتصال تو.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
+                    Text(if(english)"A smarter way to stay connected." else "راهی هوشمندتر برای همیشه متصل ماندن.",color=AetherMuted,fontSize=10.sp)
+                }
+                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text("Y",color=AetherAcid,fontSize=28.sp,fontWeight=FontWeight.Black)
+                    Box(Modifier.width(22.dp).height(2.dp).clip(CircleShape).background(AetherAcid))
                 }
             }
         }
-        item{
-            Column(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text(if(english)"THE CONNECTION CORE"else"مرکز فرمان اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI CORE  /  01"else"هسته یِکی  /  ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
-                        Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.45f))){
-                            Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp));Text(if(connected)if(english)"LIVE"else"فعال"else if(connecting)if(english)"LINKING"else"در حال اتصال"else if(failed)if(english)"ERROR"else"خطا"else if(english)"READY"else"آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)}
+        item {
+            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Text(if(english)"CONNECTION CORE" else "هستهٔ اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
+                        Text("YEKI / CORE 01",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+                    }
+                    Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.42f))) {
+                        Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp))
+                            Text(if(connected)if(english)"PROTECTED" else "محافظت فعال" else if(connecting)if(english)"CONNECTING" else "در حال اتصال" else if(failed)if(english)"RETRY" else "تلاش دوباره" else if(english)"READY" else "آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)
                         }
                     }
-                    CosmicConnectionCore(english,connected,connecting,failed,onConnect)
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ROUTE"else"مسیر",color=AetherMuted,fontSize=8.sp);Text(if(english)"ENCRYPTED"else"رمزگذاری‌شده",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Bold)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"NODES"else"سرورها",color=AetherMuted,fontSize=8.sp);Text(if(serverCount>0)serverCount.toString()else"—",color=AetherAcid,fontSize=14.sp,fontWeight=FontWeight.Black)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ENGINE"else"موتور",color=AetherMuted,fontSize=8.sp);Text("XRAY",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black)}
-                    }
+                }
+                // Keep the approved animated connection core exactly as it is.
+                CosmicConnectionCore(english,connected,connecting,failed,onConnect)
             }
         }
-        item{
-            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=AetherSurface,shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
-                    Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        Text(if(english)"YOUR SERVER"else"سرور انتخابی تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                        Text(server?:if(english)"Smart Connect"else"اتصال هوشمند",color=AetherPaper,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(if(english)"Explore and choose your connection"else"سرور مناسب خودت را انتخاب کن",color=AetherMuted,fontSize=9.sp)
-                    };Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF17231B)).clickable(onClick=onServers).padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF26382A)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(21.dp))}
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Text(if(english)"YOUR ROUTE" else "مسیر انتخابی تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+                    Text(server?:if(english)"Smart connection" else "اتصال هوشمند",color=AetherPaper,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(if(english)"$serverCount routes available · Change route" else "$serverCount مسیر در دسترس · تغییر سرور",color=AetherMuted,fontSize=9.sp)
                 }
+                Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
             }
         }
-        item{
-            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=AetherSurface,shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
-                    Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"YOUR SUBSCRIPTION"else"اشتراک و سرویس‌های من",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Activation key, plan and remaining data"else"کلید فعال‌سازی، طرح و حجم باقی‌مانده",color=AetherMuted,fontSize=9.sp)}
-                    Icon(Icons.Default.ChevronRight,null,tint=AetherMuted)
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(Color(0xFFB7F36B),Color(0xFF8DDB91)))).clickable(onClick=onActivate).padding(horizontal=15.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF233523).copy(alpha=.14f)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=Color(0xFF152216),modifier=Modifier.size(21.dp))}
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                    Text(if(english)"YEKI MEMBERSHIP" else "اشتراک اختصاصی یِکی",color=Color(0xFF172216),fontSize=12.sp,fontWeight=FontWeight.Black)
+                    Text(if(english)"Activate key · Manage your plan" else "فعال‌سازی کلید و مدیریت سرویس",color=Color(0xFF344A35),fontSize=9.sp)
                 }
+                Icon(Icons.Default.ArrowForward,null,tint=Color(0xFF172216))
             }
         }
-        item{
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf((if(english)"PRIVATE CONNECTION"else"اتصال خصوصی") to (if(english)"Your traffic stays encrypted"else"ترافیکت رمزگذاری می‌شود"),(if(english)"YOUR NETWORK"else"شبکه تو") to (if(english)"Free and subscription servers"else"سرورهای آزاد و اشتراکی")).forEachIndexed{index,pair->
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(AetherSurface).padding(horizontal=11.dp,vertical=12.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Icon(if(index==0)Icons.Default.VerifiedUser else Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(17.dp))
-                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp,lineHeight=12.sp)}
-                    }
-                }
+        item {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(7.dp))
+                Text(if(connected)if(english)"ENCRYPTED TUNNEL ACTIVE" else "تونل رمزگذاری‌شده فعاله" else if(connecting)if(english)"PREPARING SECURE ROUTE" else "در حال آماده‌سازی مسیر امن" else if(failed)if(english)"CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد" else if(english)"READY WHEN YOU ARE" else "هر وقت آماده‌ای، وصل شو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.7.sp)
+                Spacer(Modifier.weight(1f));Text("YEKI  •  2026",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
             }
         }
     }
 }
-
