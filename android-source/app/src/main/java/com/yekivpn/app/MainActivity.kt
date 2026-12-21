@@ -177,28 +177,34 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
 }
 
 private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
-    val collected = mutableListOf<ServerEntry>()
+    val sourceLists = mutableListOf<List<ServerEntry>>()
     val failures = mutableListOf<String>()
     for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE)) {
         try {
             val freshUrl = "$source?yeki_refresh=${System.currentTimeMillis()}"
             val payload = readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
             val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-            parsed.forEach { candidate ->
-                if (collected.none { it.tag == candidate.tag || (it.host == candidate.host && it.port == candidate.port) }) {
-                    collected += candidate.copy(online = null, latencyMs = null)
-                }
-            }
-            // Keep a wider candidate pool; the UI presents ten candidates.
-            // Each candidate is accepted only after a real device-side tunnel + HTTPS check.
-            if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) return collected.take(FREE_SERVER_CANDIDATE_LIMIT)
+            sourceLists += parsed.map { it.copy(online = null, latencyMs = null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failures += "${source.substringAfter("://").substringBefore("/")}: ${e.message ?: "fetch/parse failed"}"
         }
     }
-    if (collected.isNotEmpty()) return collected.take(FREE_SERVER_CANDIDATE_LIMIT)
+    // Interleave independently tested feeds instead of letting one stale source
+    // occupy all 40 slots before the fallback is even considered.
+    val collected = mutableListOf<ServerEntry>()
+    for (index in 0 until FREE_SERVER_CANDIDATE_LIMIT) {
+        for (sourceList in sourceLists) {
+            val candidate = sourceList.getOrNull(index) ?: continue
+            if (collected.none { it.tag == candidate.tag || (it.host == candidate.host && it.port == candidate.port) }) {
+                collected += candidate
+                if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
+            }
+        }
+        if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
+    }
+    if (collected.isNotEmpty()) return collected
     throw IllegalStateException("دریافت مسیرهای رایگان ناموفق بود: ${failures.joinToString(" | ").take(220)}")
 }
 
