@@ -85,17 +85,17 @@ private fun nFlag(value: String): String {
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF090F0B)).padding(horizontal=19.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF25133B)),contentAlignment=Alignment.Center) {
-            Text("Y",color=Color(0xFFB7F36B),fontSize=23.sp,fontWeight=FontWeight.Black)
+    Row(Modifier.fillMaxWidth().background(Color(0xFF040B08)).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF102B1D)).border(1.dp,Color(0xFF1B6843),RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center) {
+            Text("Y",color=Color(0xFFB9FF45),fontSize=25.sp,fontWeight=FontWeight.Black)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(11.dp))
         Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Text("YEKI VPN",color=I,fontSize=14.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp)
-            Text(nLabel(english,"شبکهٔ خصوصی تو","YOUR PRIVATE NETWORK"),color=M,fontSize=8.sp,letterSpacing=.5.sp)
+            Text("YekiVPN",color=Color(0xFFF2FBF6),fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=(-.5).sp)
+            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"اتصال سریع، امن و پایدار","FAST, SECURE & STABLE"),color=Color(0xFF91A69D),fontSize=8.sp);Spacer(Modifier.width(5.dp));Icon(Icons.Default.VerifiedUser,null,tint=Color(0xFF21F17D),modifier=Modifier.size(12.dp))}
         }
         Spacer(Modifier.weight(1f))
-        Text("01  /  26",color=B,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+        Text("Y / 01",color=Color(0xFFB9FF45),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
     }
 }
 @Composable
@@ -327,8 +327,8 @@ internal fun AtelierFreeServersScreen(
   LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=17.dp,end=17.dp,top=8.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    item{
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("YekiVPN",color=paper,fontSize=29.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp);Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"اتصال سریع، امن و پایدار","FAST, SECURE & STABLE"),color=muted,fontSize=9.sp);Spacer(Modifier.width(6.dp));Icon(Icons.Default.VerifiedUser,null,tint=green,modifier=Modifier.size(13.dp))}}
-     Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0D241B)).border(1.dp,stroke,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Text("Y",color=Color(0xFFB9FF45),fontSize=25.sp,fontWeight=FontWeight.Black)}
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"سرورهای رایگان","FREE SERVERS"),color=paper,fontSize=23.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سریع‌ترین مسیر قابل اتصال را پیدا کن","Find your fastest working route"),color=muted,fontSize=9.sp)}
+     Surface(onClick=onRefresh,enabled=!refreshing&&!smartScanning,shape=RoundedCornerShape(15.dp),color=Color(0xFF0D241B),border=androidx.compose.foundation.BorderStroke(1.dp,stroke)){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(18.dp),color=green,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=green,modifier=Modifier.size(21.dp))}}
     }
    }
    item{
