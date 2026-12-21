@@ -1105,7 +1105,11 @@ private fun YekiApp() {
                                 onActivate = { tab = Tab.SUBSCRIPTION },
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
-                                        pendingPaidValidation = null
+                                        pendingFreeValidation = null
+                                         autoFreeScanActive = false
+                                         smartFreeScanActive = false
+                                         autoFreeScanQueue = emptyList()
+                                         pendingPaidValidation = null
                                         paidValidationConnectingSeen = false
                                         paidSmartScanActive = false
                                         paidSmartScanQueue = emptyList()
