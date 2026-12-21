@@ -1,33 +1,6 @@
 package com.yekivpn.app
 
 
-/** Shared adaptive palette bridge for legacy literal colors.
- * Dark themes retain their exact colors; Light theme remaps dark surfaces and
- * pale foregrounds while preserving vivid brand accents.
- */
-internal fun yekiThemeColor(argb: Long): Color {
-    if (activeTheme != "light") return Color(argb)
-    // Keep dark foregrounds used on bright brand buttons at full contrast.
-    if (argb in setOf(0xFF061018L, 0xFF07110DL, 0xFF062416L, 0xFF041E12L, 0xFF172216L, 0xFF152216L, 0xFF344A35L)) return Color(argb)
-    val source = Color(argb)
-    val r = source.red
-    val g = source.green
-    val b = source.blue
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    val saturation = if (max <= 0f) 0f else (max - min) / max
-    val luminance = .2126f * r + .7152f * g + .0722f * b
-    return when {
-        saturation > .52f && luminance < .24f -> Color(0xFFE4F0E7)
-        saturation > .38f && luminance < .40f -> Color(0xFFEAF2EC)
-        saturation > .38f -> source
-        luminance < .16f -> Color(0xFFF5F7F4)
-        luminance < .34f -> Color(0xFFE8EEE9)
-        luminance < .70f -> Color(0xFF647168)
-        else -> Color(0xFF1B2920)
-    }.copy(alpha = source.alpha)
-}
-
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -61,15 +34,42 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Shared adaptive palette bridge for legacy literal colors.
+ * Dark themes retain their exact colors; Light theme remaps dark surfaces and
+ * pale foregrounds while preserving vivid brand accents.
+ */
+internal fun yekiThemeColor(argb: Long): Color {
+    if (activeTheme != "light") return Color(argb)
+    // Keep dark foregrounds used on bright brand buttons at full contrast.
+    if (argb in setOf(0xFF061018L, 0xFF07110DL, 0xFF062416L, 0xFF041E12L, 0xFF172216L, 0xFF152216L, 0xFF344A35L)) return Color(argb)
+    val source = Color(argb)
+    val r = source.red
+    val g = source.green
+    val b = source.blue
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val saturation = if (max <= 0f) 0f else (max - min) / max
+    val luminance = .2126f * r + .7152f * g + .0722f * b
+    return when {
+        saturation > .52f && luminance < .24f -> Color(0xFFE4F0E7)
+        saturation > .38f && luminance < .40f -> Color(0xFFEAF2EC)
+        saturation > .38f -> source
+        luminance < .16f -> Color(0xFFF5F7F4)
+        luminance < .34f -> Color(0xFFE8EEE9)
+        luminance < .70f -> Color(0xFF647168)
+        else -> Color(0xFF1B2920)
+    }.copy(alpha = source.alpha)
+}
+
 // YEKI / TRANSMISSION — a complete editorial visual language, not a dashboard.
-private val P = yekiThemeColor(0xFF080C0B)
-private val I = yekiThemeColor(0xFFF3F5EF)
-private val M = yekiThemeColor(0xFFA3ADA5)
-private val L = yekiThemeColor(0xFF2B3830)
-private val B = yekiThemeColor(0xFFB7F36B)
-private val A = yekiThemeColor(0xFF69DDBD)
-private val W = yekiThemeColor(0xFF141A17)
-private val R = yekiThemeColor(0xFFFF557F)
+private val P get() = yekiThemeColor(0xFF080C0B)
+private val I get() = yekiThemeColor(0xFFF3F5EF)
+private val M get() = yekiThemeColor(0xFFA3ADA5)
+private val L get() = yekiThemeColor(0xFF2B3830)
+private val B get() = yekiThemeColor(0xFFB7F36B)
+private val A get() = yekiThemeColor(0xFF69DDBD)
+private val W get() = yekiThemeColor(0xFF141A17)
+private val R get() = yekiThemeColor(0xFFFF557F)
 
 private fun nLabel(en: Boolean, fa: String, us: String) = if (en) us else fa
 private fun subscriptionBytes(bytes: Long): String {
@@ -202,69 +202,169 @@ internal fun AtelierServersScreen(
     onSelect:(String)->Unit,syncError:String?=null
 ) {
     var search by remember { mutableStateOf("") }
-    var onlyFavorites by remember { mutableStateOf(false) }
-    val filtered=remember(servers,search,favorites,onlyFavorites){servers.filter{(search.isBlank()||it.name.contains(search,true)||it.tag.contains(search,true)||it.protocol.contains(search,true)||it.host.contains(search,true))&&(!onlyFavorites||it.tag in favorites)}}
-    val ready=servers.count{it.online==true};val down=servers.count{it.online==false}
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,yekiThemeColor(0xFF111B14),P)))) {
-        Column(Modifier.padding(start=20.dp,end=20.dp,top=17.dp,bottom=11.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
+    var filter by remember { mutableStateOf("all") }
+    var protocolFilter by remember { mutableStateOf("all") }
+    var fastestFirst by remember { mutableStateOf(true) }
+    var expandedTag by remember { mutableStateOf<String?>(null) }
+    val ready=servers.count{it.online==true}
+    val down=servers.count{it.online==false}
+    val pending=servers.size-ready-down
+    val protocols=remember(servers){servers.map{it.protocol.uppercase()}.distinct().sorted()}
+    val fastest=servers.filter{it.online==true&&it.latencyMs!=null}.minByOrNull{it.latencyMs!!}
+    val filtered=remember(servers,search,favorites,filter,protocolFilter,fastestFirst){
+        servers.filter{
+            (search.isBlank()||it.name.contains(search,true)||it.tag.contains(search,true)||it.protocol.contains(search,true)||it.host.contains(search,true)) &&
+            (filter!="favorites"||it.tag in favorites) &&
+            (filter!="online"||it.online==true) &&
+            (filter!="offline"||it.online==false) &&
+            (protocolFilter=="all"||it.protocol.equals(protocolFilter,true))
+        }.sortedWith(
+            if(fastestFirst) compareBy<ServerEntry>{if(it.online==true)0 else if(it.online==null)1 else 2}.thenBy{it.latencyMs?:Long.MAX_VALUE}.thenBy{it.name}
+            else compareBy<ServerEntry>{it.name.lowercase()}
+        )
+    }
+    LazyColumn(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,yekiThemeColor(0xFF111B14),P))),
+        contentPadding=PaddingValues(start=16.dp,end=16.dp,top=15.dp,bottom=22.dp),
+        verticalArrangement=Arrangement.spacedBy(11.dp)
+    ) {
+        item {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     K("YEKI  /  PRIVATE ROUTES",B)
-                    Text(nLabel(english,"سرورهای اختصاصی","Your routes"),color=I,fontSize=28.sp,fontWeight=FontWeight.Black)
-                    Text(nLabel(english,"مسیرهای متصل به اشتراک تو","Routes linked to your subscription"),color=M,fontSize=10.sp)
+                    Text(nLabel(english,"مدیریت مسیرهای اختصاصی","Your private routes"),color=I,fontSize=24.sp,fontWeight=FontWeight.Black)
+                    Text(nLabel(english,"پایش، مرتب‌سازی و انتخاب مسیر اتصال","Monitor, filter and select your route"),color=M,fontSize=10.sp)
                 }
-                Surface(onClick=onRefresh,enabled=!refreshing,color=yekiThemeColor(0xFF1D2B21),shape=RoundedCornerShape(14.dp)) {
-                    Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=B,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=B)}
+                Surface(onClick=onRefresh,enabled=!refreshing,color=yekiThemeColor(0xFF1D2B21),shape=RoundedCornerShape(14.dp),border=androidx.compose.foundation.BorderStroke(1.dp,L)) {
+                    Box(Modifier.size(46.dp),contentAlignment=Alignment.Center) {
+                        if(refreshing) CircularProgressIndicator(Modifier.size(19.dp),color=B,strokeWidth=2.dp)
+                        else Icon(Icons.Default.Refresh,null,tint=B)
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                listOf(Triple(servers.size.toString(),nLabel(english,"کل مسیرها","TOTAL"),I),Triple(ready.toString(),nLabel(english,"پاسخ‌گو","REACHABLE"),B),Triple(down.toString(),nLabel(english,"بی‌پاسخ","OFFLINE"),R)).forEachIndexed{index,metric->
-                    if(index>0)Box(Modifier.width(1.dp).height(28.dp).background(L))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(metric.first,color=metric.third,fontSize=19.sp,fontWeight=FontWeight.Black);Text(metric.second,color=M,fontSize=8.sp,fontWeight=FontWeight.Bold)}
+        }
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(yekiThemeColor(0xFF121D16)).border(1.dp,L,RoundedCornerShape(17.dp)).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                listOf(
+                    Triple(servers.size.toString(),nLabel(english,"کل مسیرها","TOTAL"),I),
+                    Triple(ready.toString(),nLabel(english,"پاسخ‌گو","ONLINE"),B),
+                    Triple(down.toString(),nLabel(english,"بی‌پاسخ","OFFLINE"),R),
+                    Triple(pending.toString(),nLabel(english,"تست‌نشده","PENDING"),yekiThemeColor(0xFFFFC46B))
+                ).forEachIndexed{index,metric->
+                    if(index>0)Box(Modifier.width(1.dp).height(30.dp).background(L))
+                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+                        Text(metric.first,color=metric.third,fontSize=19.sp,fontWeight=FontWeight.Black)
+                        Text(metric.second,color=M,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                    }
                 }
-                if(lastSync!=null)Icon(Icons.Default.CloudDone,null,tint=A,modifier=Modifier.size(18.dp))
             }
-            OutlinedTextField(value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),
-                placeholder={Text(nLabel(english,"نام، کشور یا پروتکل را جست‌وجو کن","Search name, country or protocol"),fontSize=10.sp,color=M)},
+        }
+        item {
+            OutlinedTextField(
+                value=search,onValueChange={search=it},modifier=Modifier.fillMaxWidth(),
+                placeholder={Text(nLabel(english,"نام، آدرس، کشور یا پروتکل…","Search name, host, country or protocol…"),fontSize=10.sp,color=M)},
                 leadingIcon={Icon(Icons.Default.Search,null,tint=B)},
                 trailingIcon={if(search.isNotEmpty())IconButton(onClick={search=""}){Icon(Icons.Default.Close,null,tint=M)}},
                 singleLine=true,shape=RoundedCornerShape(15.dp),
-                colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=B,focusedBorderColor=B,unfocusedBorderColor=L,focusedContainerColor=yekiThemeColor(0xFF151F19),unfocusedContainerColor=yekiThemeColor(0xFF151F19)))
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(nLabel(english,"مسیر اتصال","CONNECTION ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f))
-                Surface(onClick={onlyFavorites=!onlyFavorites},color=if(onlyFavorites)yekiThemeColor(0xFF2A3A2C)else Color.Transparent,shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,if(onlyFavorites)B else L)) {
-                    Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Icon(if(onlyFavorites)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(onlyFavorites)R else M,modifier=Modifier.size(14.dp));Spacer(Modifier.width(5.dp));Text(nLabel(english,"علاقه‌مندی‌ها","FAVORITES"),color=if(onlyFavorites)B else M,fontSize=8.sp,fontWeight=FontWeight.Bold)}
+                colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=B,focusedBorderColor=B,unfocusedBorderColor=L,focusedContainerColor=yekiThemeColor(0xFF151F19),unfocusedContainerColor=yekiThemeColor(0xFF151F19))
+            )
+        }
+        item {
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(nLabel(english,"فیلتر مسیرها","FILTER ROUTES"),color=I,fontSize=10.sp,fontWeight=FontWeight.Black)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick={fastestFirst=!fastestFirst}) {
+                        Icon(Icons.Default.Sort,null,tint=B,modifier=Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if(fastestFirst)nLabel(english,"سریع‌ترین اول","FASTEST FIRST")else nLabel(english,"نام سرور","NAME"),color=B,fontSize=9.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf("all" to nLabel(english,"همه","ALL"),"online" to nLabel(english,"پاسخ‌گو","ONLINE"),"offline" to nLabel(english,"بی‌پاسخ","OFFLINE"),"favorites" to nLabel(english,"نشان‌شده","SAVED")).forEach{(id,label->
+                        val active=filter==id
+                        Surface(onClick={filter=id},modifier=Modifier.weight(1f),color=if(active)yekiThemeColor(0xFF263B2A)else yekiThemeColor(0xFF151F19),shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(active)B else L)){
+                            Box(Modifier.padding(vertical=9.dp,horizontal=2.dp),contentAlignment=Alignment.Center){Text(label,color=if(active)B else M,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)}
+                        }
+                    })
+                }
+                if(protocols.size>1)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    (listOf("all") + protocols).take(5).forEach{id->
+                        val active=protocolFilter==id
+                        Surface(onClick={protocolFilter=id},color=if(active)yekiThemeColor(0xFF263B2A)else Color.Transparent,shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,if(active)B else L)){
+                            Text(if(id=="all")nLabel(english,"همه پروتکل‌ها","ALL PROTOCOLS") else id,modifier=Modifier.padding(horizontal=10.dp,vertical=6.dp),color=if(active)B else M,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                        }
+                    }
                 }
             }
-            Surface(onClick={onSelect("smart")},color=if(selected=="smart")yekiThemeColor(0xFF25372A)else yekiThemeColor(0xFF151F19),shape=RoundedCornerShape(15.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected=="smart")B else L)) {
-                Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(yekiThemeColor(0xFF2C3D2E)),contentAlignment=Alignment.Center){Icon(Icons.Default.AutoAwesome,null,tint=B)}
+        }
+        item {
+            Surface(onClick={onSelect("smart")},color=if(selected=="smart")yekiThemeColor(0xFF25372A)else yekiThemeColor(0xFF151F19),shape=RoundedCornerShape(15.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(selected=="smart")B else L)){
+                Row(Modifier.fillMaxWidth().padding(13.dp),verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(yekiThemeColor(0xFF2C3D2E)),contentAlignment=Alignment.Center){Icon(Icons.Default.AutoAwesome,null,tint=B)}
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(nLabel(english,"انتخاب هوشمند","SMART ROUTE"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(nLabel(english,"انتخاب مسیر پاسخ‌گو به‌صورت خودکار","Automatically choose a reachable route"),color=M,fontSize=9.sp)}
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                        Text(nLabel(english,"انتخاب هوشمند","SMART ROUTE"),color=I,fontSize=11.sp,fontWeight=FontWeight.Black)
+                        Text(fastest?.let{nLabel(english,"بهترین نتیجه فعلی: ${it.name} · ${it.latencyMs} ms","Best measured: ${it.name} · ${it.latencyMs} ms")}?:nLabel(english,"انتخاب خودکار مسیر پس از بررسی","Auto-select after route checks"),color=M,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
                     if(selected=="smart")Icon(Icons.Default.CheckCircle,null,tint=B)
                 }
             }
-            if(vpnStatus=="connected"||vpnStatus=="connecting")Text(nLabel(english,"برای آزمایش تازهٔ تأخیر، ابتدا VPN را قطع کن.","Disconnect VPN before a fresh latency test."),color=yekiThemeColor(0xFFFFB76E),fontSize=9.sp)
-            if(syncError!=null)Surface(color=yekiThemeColor(0xFF351C24),shape=RoundedCornerShape(13.dp)){Column(Modifier.padding(11.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(nLabel(english,"همگام‌سازی ناموفق بود","SYNC FAILED"),color=R,fontSize=9.sp,fontWeight=FontWeight.Black);Text(syncError,color=I,fontSize=9.sp);TextButton(onClick=onRefresh,enabled=!refreshing){Text(nLabel(english,"تلاش دوباره","TRY AGAIN"),color=B)}}}
         }
-        when {
-            servers.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){Icon(Icons.Default.Dns,null,tint=B,modifier=Modifier.size(35.dp));Text(nLabel(english,"هنوز سروری از اشتراک دریافت نشده","No subscription routes loaded"),color=I,fontSize=13.sp,fontWeight=FontWeight.Bold);Text(nLabel(english,"کلید اشتراک را فعال کن و دوباره همگام‌سازی بزن.","Activate your key, then sync again."),color=M,fontSize=10.sp);Button(onClick=onRefresh,enabled=!refreshing,colors=ButtonDefaults.buttonColors(containerColor=B,contentColor=P)){Text(nLabel(english,"همگام‌سازی سرورها","SYNC ROUTES"))}}}
-            filtered.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(nLabel(english,"نتیجه‌ای پیدا نشد","No matching routes"),color=M,fontSize=11.sp)}
-            else->LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=17.dp,end=17.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                items(filtered,key={it.tag}){item->
-                    val chosen=selected==item.tag
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(chosen)yekiThemeColor(0xFF24372A)else yekiThemeColor(0xFF151F19)).border(1.dp,if(chosen)B.copy(alpha=.75f)else L,RoundedCornerShape(16.dp)).clickable{onSelect(item.tag)}.padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(nFlag(item.name+" "+item.tag),fontSize=23.sp);Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol.uppercase()+if(item.host.isNotBlank())"  ·  "+item.host else "",color=M,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.latencyMs?.let{"$it ms"}?:"—",color=if(item.online==true)B else M,fontSize=10.sp,fontWeight=FontWeight.Black);Text(if(item.online==true)nLabel(english,"پاسخ TCP","TCP OPEN")else if(item.online==false)nLabel(english,"بدون پاسخ","NO TCP")else nLabel(english,"تست نشده","NOT TESTED"),color=M,fontSize=7.sp)}
-                        IconButton(onClick={onToggleFavorite(item.tag)}){Icon(if(item.tag in favorites)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(item.tag in favorites)R else M,modifier=Modifier.size(16.dp))}
-                        if(chosen)Icon(Icons.Default.CheckCircle,null,tint=B,modifier=Modifier.size(17.dp))
+        item {
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text(nLabel(english,"فهرست سرورها","SERVER LIST"),color=I,fontSize=11.sp,fontWeight=FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Text("${filtered.size} / ${servers.size}",color=M,fontSize=9.sp)
+            }
+            if(vpnStatus=="connected"||vpnStatus=="connecting")Text(nLabel(english,"برای اندازه‌گیری دقیق‌تر، VPN را موقتاً قطع کن.","Disconnect VPN for a more accurate latency check."),color=yekiThemeColor(0xFFFFB76E),fontSize=9.sp,modifier=Modifier.padding(top=5.dp))
+            if(lastSync!=null)Text(nLabel(english,"آخرین همگام‌سازی: $lastSync","Last sync: $lastSync"),color=M,fontSize=8.sp,modifier=Modifier.padding(top=4.dp))
+            if(syncError!=null)Surface(Modifier.padding(top=7.dp),color=yekiThemeColor(0xFF351C24),shape=RoundedCornerShape(12.dp)){Column(Modifier.padding(10.dp)){Text(nLabel(english,"همگام‌سازی ناموفق بود","SYNC FAILED"),color=R,fontSize=9.sp,fontWeight=FontWeight.Black);Text(syncError,color=I,fontSize=9.sp);TextButton(onClick=onRefresh,enabled=!refreshing){Text(nLabel(english,"تلاش دوباره","RETRY"),color=B)}}}
+        }
+        if(servers.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().padding(vertical=28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Icon(Icons.Default.Dns,null,tint=B,modifier=Modifier.size(35.dp))
+                Text(nLabel(english,"هنوز سروری از اشتراک دریافت نشده","No subscription routes loaded"),color=I,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                Text(nLabel(english,"کلید اشتراک را فعال کن و همگام‌سازی بزن.","Activate your key, then sync routes."),color=M,fontSize=10.sp)
+                Button(onClick=onRefresh,enabled=!refreshing,colors=ButtonDefaults.buttonColors(containerColor=B,contentColor=P)){Text(nLabel(english,"همگام‌سازی سرورها","SYNC ROUTES"))}
+            }
+        }
+        else if(filtered.isEmpty()) item {
+            Text(nLabel(english,"با این فیلتر سروری پیدا نشد.","No routes match these filters."),color=M,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(vertical=22.dp),textAlign=TextAlign.Center)
+        }
+        else items(filtered,key={it.tag}){node->
+            val chosen=selected==node.tag
+            val statusColor=if(node.online==true)B else if(node.online==false)R else yekiThemeColor(0xFFFFC46B)
+            val expanded=expandedTag==node.tag
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(if(chosen)yekiThemeColor(0xFF20372A)else yekiThemeColor(0xFF151F19)).border(1.dp,if(chosen)B.copy(alpha=.8f)else L,RoundedCornerShape(17.dp))) {
+                Row(Modifier.fillMaxWidth().clickable{onSelect(node.tag)}.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF26372B)),contentAlignment=Alignment.Center){Text(nFlag(node.name+" "+node.tag).ifBlank{"🌐"},fontSize=21.sp)}
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Text(node.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(node.protocol.uppercase()+"  ·  "+node.host,color=M,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(statusColor));Spacer(Modifier.width(5.dp));Text(if(node.online==true)nLabel(english,"پاسخ‌گو","REACHABLE")else if(node.online==false)nLabel(english,"بی‌پاسخ","NO RESPONSE")else nLabel(english,"تست‌نشده","NOT TESTED"),color=statusColor,fontSize=8.sp)}
                     }
+                    Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Text(node.latencyMs?.let{"$it ms"}?:if(node.online==false)"—" else "—",color=statusColor,fontSize=12.sp,fontWeight=FontWeight.Black)
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            IconButton(onClick={onToggleFavorite(node.tag)},modifier=Modifier.size(29.dp)){Icon(if(node.tag in favorites)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(node.tag in favorites)R else M,modifier=Modifier.size(16.dp))}
+                            IconButton(onClick={expandedTag=if(expanded)null else node.tag},modifier=Modifier.size(29.dp)){Icon(if(expanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,null,tint=M,modifier=Modifier.size(18.dp))}
+                            if(chosen)Icon(Icons.Default.CheckCircle,null,tint=B,modifier=Modifier.size(16.dp))
+                        }
+                    }
+                }
+                if(expanded)Column(Modifier.fillMaxWidth().background(yekiThemeColor(0xFF101A14)).padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text(nLabel(english,"جزئیات مسیر","ROUTE DETAILS"),color=B,fontSize=8.sp,fontWeight=FontWeight.Black)
+                    Text(nLabel(english,"آدرس: ${node.host}:${node.port}","Endpoint: ${node.host}:${node.port}"),color=I,fontSize=9.sp)
+                    Text(nLabel(english,"شناسه: ${node.tag}","Route ID: ${node.tag}"),color=M,fontSize=8.sp)
+                    Text(nLabel(english,"پروتکل: ${node.protocol.uppercase()}","Protocol: ${node.protocol.uppercase()}"),color=M,fontSize=8.sp)
                 }
             }
         }
     }
 }
+
 @Composable
 internal fun AtelierSubscriptionScreen(
     english:Boolean,key:String,activation:ActivationResult?,subscriptions:List<ActivationResult>,
