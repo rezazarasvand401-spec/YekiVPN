@@ -1007,13 +1007,22 @@ private fun YekiApp() {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
                 val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
-                // Never carry old latency into a fresh catalog; each displayed RTT must come from this scan.
-                val initial = parsed
+                // Keep the last measured RTT while the VPN is active, because a fresh
+                // direct TCP scan cannot run through the active TUN without changing its route.
+                val canMeasureNow = currentVpnStatus != "connected" && currentVpnStatus != "connecting"
+                val initial = if (canMeasureNow) parsed else parsed.map { fresh ->
+                    val previous = servers.firstOrNull { it.tag == fresh.tag }
+                    fresh.copy(
+                        latencyMs = previous?.latencyMs,
+                        online = previous?.online,
+                        latencySource = previous?.latencySource
+                    )
+                }
                 // Show the refreshed server list immediately; latency results stream in batch by batch.
                 servers = initial
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
                 if (!startupReady) completeStartupInitialization()
-                val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
+                val measured = if (canMeasureNow) {
                     pingServerCatalog(initial) { progress ->
                         servers = progress
                         prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
@@ -1258,13 +1267,21 @@ private fun YekiApp() {
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                                             val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
                                             subscriptionUsage = payload.usage
-                                            // Do not show stale cached measurements as if they were live.
-                                            val initial = parsed
+                                            // Retain the last measured values while the active VPN owns the device route.
+                                            // A new direct TCP scan is run as soon as the tunnel is disconnected.
+                                            val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
+                                            val initial = if (canMeasurePing) parsed else parsed.map { fresh ->
+                                                val previous = servers.firstOrNull { it.tag == fresh.tag }
+                                                fresh.copy(
+                                                    latencyMs = previous?.latencyMs,
+                                                    online = previous?.online,
+                                                    latencySource = previous?.latencySource
+                                                )
+                                            }
                                             // Fetching and parsing the subscription is the refresh operation.
                                             // A failed latency probe must not turn a successful refresh into a failure.
                                             servers = initial
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
-                                            val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
                                             var pingWarning: String? = null
                                             val measured = if (canMeasurePing) {
                                                 try {
