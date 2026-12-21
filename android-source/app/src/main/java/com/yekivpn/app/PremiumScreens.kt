@@ -60,7 +60,10 @@ private fun FreshHeading(kicker:String,title:String,subtitle:String?=null,action
 private fun FreshRule(modifier:Modifier=Modifier) { HorizontalDivider(modifier,color=PLine,thickness=1.dp) }
 
 @Composable
-internal fun YekiPremiumHeader(english:Boolean) {
+internal fun YekiPremiumHeader(english:Boolean,status:String) {
+    val protected=status=="connected"
+    val pending=status=="connecting"||status=="disconnecting"
+    val stateColor=if(protected)PAqua else if(pending)Color(0xFFFFC46B) else PMint
     Row(Modifier.fillMaxWidth().background(PBg).padding(horizontal=19.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(PMint),contentAlignment=Alignment.Center) {
             Text("Y",color=PBg,fontSize=23.sp,fontWeight=FontWeight.Black)
@@ -72,8 +75,8 @@ internal fun YekiPremiumHeader(english:Boolean) {
         }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(PMint))
-            Text(pl(english,"آماده","READY"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+            Box(Modifier.size(7.dp).clip(CircleShape).background(stateColor))
+            Text(when{protected->pl(english,"محافظت‌شده","PROTECTED");pending->pl(english,"در حال اتصال","CONNECTING");else->pl(english,"خصوصی","PRIVATE")},color=stateColor,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp)
         }
     }
 }
