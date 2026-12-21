@@ -608,7 +608,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> AtelierHomeScreen(
+                            Tab.HOME -> AetherHomeScreen(
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
@@ -1852,12 +1852,12 @@ private fun MotionHomeScreen(
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
  * New visual system; all VPN, subscription and server actions remain delegated to existing callbacks.
  */
-private val AetherVoid get() = if (activeTheme == "light") Color(0xFFF2F6FA) else Color(0xFF050914)
-private val AetherSurface get() = if (activeTheme == "light") Color(0xFFFFFFFF) else Color(0xFF0C1726)
-private val AetherPaper get() = if (activeTheme == "light") Color(0xFF15283A) else Color(0xFFF1F7FF)
-private val AetherMuted get() = if (activeTheme == "light") Color(0xFF60758A) else Color(0xFF8DA5BC)
-private val AetherAcid get() = if (activeTheme == "light") Color(0xFF087FA3) else if (activeTheme == "forest") Color(0xFF7BE8B7) else Color(0xFF68DFFF)
-private val AetherLine get() = if (activeTheme == "light") Color(0xFFD8E4EE) else Color(0xFF203A52)
+private val AetherVoid get() = if (activeTheme == "light") Color(0xFFF8F2FF) else Color(0xFF070311)
+private val AetherSurface get() = if (activeTheme == "light") Color(0xFFFFFFFF) else Color(0xFF160B2B)
+private val AetherPaper get() = if (activeTheme == "light") Color(0xFF241034) else Color(0xFFFFF8FF)
+private val AetherMuted get() = if (activeTheme == "light") Color(0xFF76618A) else Color(0xFFC3ADD9)
+private val AetherAcid get() = if (activeTheme == "light") Color(0xFF8B24D8) else if (activeTheme == "forest") Color(0xFFE35BFF) else Color(0xFFB83CFF)
+private val AetherLine get() = if (activeTheme == "light") Color(0xFFE5D5F2) else Color(0xFF452263)
 private val AetherOrange = Color(0xFFFFA86B)
 
 @Composable
