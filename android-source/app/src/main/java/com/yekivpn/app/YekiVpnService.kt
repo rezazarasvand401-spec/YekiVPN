@@ -57,6 +57,7 @@ class YekiVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                YekiVpnRuntime.update("disconnecting")
                 serviceScope.launch {
                     lifecycleMutex.withLock {
                         stopping.set(true)
