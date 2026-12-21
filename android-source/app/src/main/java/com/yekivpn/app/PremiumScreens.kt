@@ -256,18 +256,18 @@ internal fun YekiPremiumFreeScreen(
     english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,smartScanning:Boolean,
     onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean
 ) {
-    val good=servers.count{it.online==true}; val failed=servers.count{it.online==false}; val waiting=(servers.size-good-failed).coerceAtLeast(0)
+    val tunnelGood=servers.count{it.online==true && it.latencySource=="TUNNEL"}; val tcpGood=servers.count{it.online==true && it.latencySource!="TUNNEL"}; val failed=servers.count{it.online==false}; val waiting=(servers.size-tunnelGood-tcpGood-failed).coerceAtLeast(0)
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))).padding(horizontal=18.dp)) {
         PRouteHero(english,true,refreshing,onRefresh)
         Spacer(Modifier.height(17.dp))
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
-            PStat(good.toString(),pl(english,"پاسخ‌گوی TCP","TCP REACHABLE"),PMint)
-            PStat(failed.toString(),pl(english,"ناموفق","FAILED"),PRed)
-            PStat(waiting.toString(),pl(english,"در انتظار","PENDING"),Color(0xFFFFC46B))
+            PStat(tunnelGood.toString(),pl(english,"تونل تأییدشده","VPN VERIFIED"),PMint)
+            PStat(tcpGood.toString(),pl(english,"فقط پاسخ TCP","TCP ONLY"),PAqua)
+            PStat((failed+waiting).toString(),pl(english,"نیازمند بررسی","UNVERIFIED"),Color(0xFFFFC46B))
         }
         HorizontalDivider(color=PLine)
         Text(pl(english,"آزمایش پورت، تضمین عبور ترافیک VPN نیست؛ اتصال واقعی جداگانه بررسی می‌شود.","A port probe does not guarantee a working VPN tunnel; real traffic is validated separately."),color=PMuted,fontSize=8.sp,lineHeight=13.sp,modifier=Modifier.padding(vertical=10.dp))
-        Row(Modifier.fillMaxWidth().clickable(enabled=!smartScanning&&good>0&&!connected,onClick=onSmartConnect).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(enabled=!smartScanning&&servers.isNotEmpty()&&!connected,onClick=onSmartConnect).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.size(39.dp).clip(CircleShape).background(Brush.linearGradient(listOf(PMint,PAqua))),contentAlignment=Alignment.Center){if(smartScanning)CircularProgressIndicator(Modifier.size(19.dp),color=PBg,strokeWidth=2.dp)else Icon(Icons.Default.AutoAwesome,null,tint=PBg)}
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(pl(english,"اتصال هوشمند","SMART CONNECT"),color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Black);Text(pl(english,"بهترین گزینه را با آزمون تونل پیدا کن","Find the best candidate using tunnel validation"),color=PMuted,fontSize=8.sp)}
