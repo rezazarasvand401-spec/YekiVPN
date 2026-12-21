@@ -86,7 +86,7 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 9
+private const val FREE_SERVER_CATALOG_VERSION = 10
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
 private val FREE_SERVER_SOURCES = listOf(
     "https://radarhub.top/v2ray.txt",
