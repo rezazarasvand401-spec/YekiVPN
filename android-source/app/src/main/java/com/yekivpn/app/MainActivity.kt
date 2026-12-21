@@ -654,6 +654,7 @@ private fun YekiApp() {
             freeValidationConnectingSeen = false
             autoFreeScanActive = false
             autoFreeScanQueue = emptyList()
+            if (!outboundJson.isNullOrBlank()) YekiVpnRuntime.update("disconnected")
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -978,6 +979,7 @@ private fun YekiApp() {
                                             freeServerError = "در حال آزمایش تونل واقعی سرورها از اینترنت گوشی…"
                                             val prepareIntent = VpnService.prepare(context)
                                             if (prepareIntent != null) {
+                                                YekiVpnRuntime.update("connecting")
                                                 pendingFreeValidation = first.tag
                                                 pendingStartUrl = null
                                                 pendingStartTag = first.tag
