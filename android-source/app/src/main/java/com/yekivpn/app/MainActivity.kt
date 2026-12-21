@@ -91,7 +91,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 13
+private const val FREE_SERVER_CATALOG_VERSION = 14
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
@@ -175,8 +175,9 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
 }
 
 private suspend fun readFreeServerPayload(): SubscriptionPayload {
-    // Hourly upstream feed: Xray verifies an HTTP request through each node before publishing.
-    return readSubscriptionPayload(FREE_SERVER_SOURCE, 2 * 1024 * 1024)
+    // Cache-bust GitHub's raw CDN so manual refreshes do not keep returning a stale catalog.
+    val freshUrl = "$FREE_SERVER_SOURCE?yeki_refresh=${System.currentTimeMillis()}"
+    return readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
