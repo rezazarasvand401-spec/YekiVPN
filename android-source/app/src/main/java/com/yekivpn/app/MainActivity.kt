@@ -596,6 +596,7 @@ private fun YekiApp() {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var key by remember { mutableStateOf("") }
     var selectedServer by remember { mutableStateOf("smart") }
+    var connectionMode by remember { mutableStateOf(prefs.getString("connection_mode", "paid") ?: "paid") }
     var favoriteServers by remember { mutableStateOf(prefs.getStringSet("favorite_servers", emptySet())?.toSet() ?: emptySet()) }
     var subscriptions by remember {
         mutableStateOf(
@@ -648,7 +649,7 @@ private fun YekiApp() {
     }
     val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val subscriptionUrl = pendingStartUrl ?: activation?.subscriptionUrl
+            val subscriptionUrl = if (!pendingStartOutboundJson.isNullOrBlank()) null else pendingStartUrl ?: activation?.subscriptionUrl
             val outboundTag = pendingStartTag ?: if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
             val outboundJson = pendingStartOutboundJson
             pendingStartUrl = null
@@ -719,6 +720,21 @@ private fun YekiApp() {
             YekiVpnRuntime.update("error", freeServerError)
             message = freeServerError
         }
+    }
+    fun startFreeConnection(smart: Boolean) {
+        if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") { freeServerError = "برای شروع اتصال رایگان، ابتدا اتصال فعلی را قطع کن."; return }
+        val valid = freeServers.filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }.distinctBy { it.tag }
+        val ordered = valid.sortedWith(compareBy<ServerEntry> { when { it.online == true && it.latencySource == "TUNNEL" -> 0; it.online == true -> 1; it.online == null -> 2; else -> 3 } }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+        val candidates = if (smart) ordered.take(10) else (listOfNotNull(valid.firstOrNull { it.tag == selectedFreeServer }) + ordered.filter { it.tag != selectedFreeServer }).take(FREE_SERVER_CANDIDATE_LIMIT)
+        val first = candidates.firstOrNull()
+        if (first == null) { freeServerError = "هیچ کانفیگ رایگان معتبری پیدا نشد؛ فهرست را تازه‌سازی کن."; return }
+        autoFreeScanQueue = candidates.map { it.tag }; autoFreeScanIndex = 0; autoFreeScanActive = true; smartFreeScanActive = smart
+        smartFreeBestTag = null; smartFreeBestLatencyMs = null; selectedFreeServer = first.tag; connectionMode = "free"
+        prefs.edit().putString("selected_free_server", first.tag).putString("connection_mode", "free").apply()
+        freeServerError = if (smart) "اتصال هوشمند: تا ۱۰ کانفیگ رایگان با عبور واقعی ترافیک بررسی می‌شوند…" else "سرور انتخابی در حال اتصال است؛ در صورت شکست مسیر بعدی آزمایش می‌شود…"
+        val prepareIntent = VpnService.prepare(context)
+        if (prepareIntent != null) { YekiVpnRuntime.update("connecting"); pendingFreeValidation = first.tag; pendingStartUrl = null; pendingStartTag = first.tag; pendingStartOutboundJson = first.outboundJson; vpnPermissionLauncher.launch(prepareIntent) }
+        else startFreeCandidate(first)
     }
     fun startPaidCandidate(candidate: ServerEntry) {
         val url = activation?.subscriptionUrl
@@ -1074,14 +1090,14 @@ private fun YekiApp() {
                         when (target) {
                             Tab.HOME -> PrismHomeScreen(
                                 english,
-                                if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
-                                servers.size, vpnState.status,
+                                if (connectionMode == "free") freeServers.firstOrNull { it.tag == selectedFreeServer }?.name ?: tx(english, "شبکه رایگان · هوشمند", "Free network · Smart") else if (selectedServer == "smart") tx(english, "اشتراک · هوشمند", "Membership · Smart") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
+                                if (connectionMode == "free") freeServers.size else servers.size, vpnState.status,
                                 freeServerCount = freeServers.size,
-                                readyServerCount = servers.count { it.online == true },
+                                readyServerCount = if (connectionMode == "free") freeServers.count { it.online == true } else servers.count { it.online == true },
                                 hasSubscription = activation != null,
                                 usage = subscriptionUsage,
-                                onServers = { tab = Tab.SERVERS },
-                                onFree = { tab = Tab.FREE },
+                                onServers = { connectionMode = "paid"; prefs.edit().putString("connection_mode", "paid").apply(); tab = Tab.SERVERS },
+                                onFree = { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply(); tab = Tab.FREE },
                                 onActivate = { tab = Tab.SUBSCRIPTION },
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
@@ -1091,7 +1107,9 @@ private fun YekiApp() {
                                         paidSmartScanQueue = emptyList()
                                         paidSmartScanIndex = 0
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                                    } else if (activation == null) {
+                                    } else if (connectionMode == "free") {
+                                         startFreeConnection(smart = false)
+                                     } else if (activation == null) {
                                         tab = Tab.SUBSCRIPTION
                                     } else {
                                         val validRoutes = servers.filter {
@@ -1172,84 +1190,26 @@ private fun YekiApp() {
                                 },
                                 smartScanning = smartFreeScanActive,
                                 onSmartConnect = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
-                                        freeServerError = "برای اجرای اتصال هوشمند، ابتدا اتصال فعلی را قطع کن."
-                                    } else if (!refreshingFreeServers && !smartFreeScanActive) {
-                                        // Try all ten routes shown in the free-server screen, preferring routes
-                                        // previously verified on this device; stop at the first real tunnel.
-                                        val candidates = freeServers
-                                            .filter { it.online != false && isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
-                                            .distinctBy { it.tag }
-                                            .sortedWith(compareBy<ServerEntry> { if (it.online == true) 0 else 1 }
-                                                .thenBy { it.latencyMs ?: Long.MAX_VALUE })
-                                            .take(10)
-                                        val first = candidates.firstOrNull()
-                                        if (first == null) {
-                                            freeServerError = "ابتدا فهرست سرورها را به‌روزرسانی کن."
-                                        } else {
-                                            autoFreeScanQueue = candidates.map { it.tag }
-                                            autoFreeScanIndex = 0
-                                            autoFreeScanActive = true
-                                            smartFreeScanActive = true
-                                            smartFreeBestTag = null
-                                            smartFreeBestLatencyMs = null
-                                            selectedFreeServer = first.tag
-                                            prefs.edit().putString("selected_free_server", first.tag).apply()
-                                            freeServerError = "در حال آزمایش حداکثر ۱۰ سرور تا پیدا شدن اولین اتصال واقعی…"
-                                            val prepareIntent = VpnService.prepare(context)
-                                            if (prepareIntent != null) {
-                                                YekiVpnRuntime.update("connecting")
-                                                pendingFreeValidation = first.tag
-                                                pendingStartUrl = null
-                                                pendingStartTag = first.tag
-                                                pendingStartOutboundJson = first.outboundJson
-                                                vpnPermissionLauncher.launch(prepareIntent)
-                                            } else startFreeCandidate(first)
-                                        }
-                                    }
-                                },
-                                onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
+                                     connectionMode = "free"
+                                     prefs.edit().putString("connection_mode", "free").apply()
+                                     if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = true)
+                                 },
+                                 onSelect = { tag ->
+                                     connectionMode = "free"
+                                     selectedFreeServer = tag
+                                     prefs.edit().putString("connection_mode", "free").putString("selected_free_server", tag).apply()
+                                 },
+ tag).apply() },
                                 onConnect = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
-                                        autoFreeScanActive = false
-                                        smartFreeScanActive = false
-                                        autoFreeScanQueue = emptyList()
-                                        pendingFreeValidation = null
-                                        freeValidationConnectingSeen = false
-                                        context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                                    } else {
-                                        // Skip candidates already proven broken on this device. Try a selected node first,
-                                        // then remaining unknown nodes; only a full HTTPS-through-tunnel check marks a node healthy.
-                                        val candidates = (listOfNotNull(freeServers.firstOrNull { it.tag == selectedFreeServer && it.online != false }) +
-                                            freeServers.filter { it.tag != selectedFreeServer && it.online != false })
-                                            .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
-                                            .distinctBy { it.tag }
-                                            .take(FREE_SERVER_CANDIDATE_LIMIT)
-                                        val first = candidates.firstOrNull()
-                                        if (first == null) {
-                                            freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
-                                        } else {
-                                            autoFreeScanQueue = candidates.map { it.tag }
-                                            autoFreeScanIndex = 0
-                                            autoFreeScanActive = true
-                                            selectedFreeServer = first.tag
-                                            prefs.edit().putString("selected_free_server", first.tag).apply()
-                                            freeServerError = "در حال آزمایش تونل واقعی سرورها از اینترنت گوشی…"
-                                            val prepareIntent = VpnService.prepare(context)
-                                            if (prepareIntent != null) {
-                                                YekiVpnRuntime.update("connecting")
-                                                pendingFreeValidation = first.tag
-                                                pendingStartUrl = null
-                                                pendingStartTag = first.tag
-                                                pendingStartOutboundJson = first.outboundJson
-                                                vpnPermissionLauncher.launch(prepareIntent)
-                                            } else {
-                                                startFreeCandidate(first)
-                                            }
-                                        }
-                                    }
-                                },
-                                connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
+                                     connectionMode = "free"
+                                     prefs.edit().putString("connection_mode", "free").apply()
+                                     if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
+                                         autoFreeScanActive = false; smartFreeScanActive = false; autoFreeScanQueue = emptyList()
+                                         pendingFreeValidation = null; freeValidationConnectingSeen = false
+                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                     } else if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = false)
+                                 },
+connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
                             )
                             Tab.SERVERS -> YekiPremiumServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
@@ -1426,7 +1386,11 @@ private fun YekiApp() {
             })
                         }
                     }
-                    YekiPremiumBottomNavigation(tab, english) { tab = it }
+                    YekiPremiumBottomNavigation(tab, english) { next ->
+                        if (next == Tab.FREE) { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply() }
+                        else if (next == Tab.SERVERS) { connectionMode = "paid"; prefs.edit().putString("connection_mode", "paid").apply() }
+                        tab = next
+                    }
                 }
                 }
                 message?.let { msg ->
