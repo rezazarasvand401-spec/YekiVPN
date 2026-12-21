@@ -75,7 +75,9 @@ private fun nFlag(value: String): String {
 @Composable
 internal fun AtelierHeader(english: Boolean) {
  Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF080C0B), Color(0xFF0D1410), Color(0xFF080C0B)))).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-  YekiRobotMascot(Modifier.size(48.dp))
+  Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(B),contentAlignment=Alignment.Center) {
+   Text("Y/",color=P,fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
+  }
   Spacer(Modifier.width(10.dp))
   Column { Text("YEKI VPN",color=I,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp); Text(nLabel(english,"اتصال خصوصی تو","YOUR PRIVATE CONNECTION"),color=M,fontSize=8.sp) }
   Spacer(Modifier.weight(1f)); Box(Modifier.size(8.dp).clip(CircleShape).background(A))
