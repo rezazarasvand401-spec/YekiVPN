@@ -631,7 +631,10 @@ private fun YekiApp() {
                 autoFreeScanIndex = nextIndex
                 scope.launch {
                     context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                    delay(650)
+                    withTimeoutOrNull(5000) {
+                        while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
+                    }
+                    delay(350)
                     val next = updated.firstOrNull {
                         it.tag == autoFreeScanQueue[autoFreeScanIndex] && isFreeXrayProtocol(it) &&
                             it.host.isNotBlank() && it.port in 1..65535
@@ -688,19 +691,21 @@ private fun YekiApp() {
             prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
         }
     }
-    LaunchedEffect(vpnState.status, pendingFreeValidation) {
+    LaunchedEffect(vpnState.status, vpnState.message, pendingFreeValidation) {
         val tag = pendingFreeValidation
         if (tag == null) {
             freeValidationConnectingSeen = false
             return@LaunchedEffect
         }
+        // Do not leave the free-server scanner stuck when the engine fails before
+        // Compose observes the transient "connecting" state.
         if (vpnState.status == "connecting") {
             freeValidationConnectingSeen = true
             return@LaunchedEffect
         }
         if (vpnState.status == "connected") {
             freeValidationConnectingSeen = false
-            val internetWorks = verifyTunnelInternet()
+            val internetWorks = withTimeoutOrNull(12000) { verifyTunnelInternet() } ?: false
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (internetWorks) {
                 pendingFreeValidation = null
@@ -710,8 +715,17 @@ private fun YekiApp() {
             } else {
                 rejectFreeCandidate(tag)
             }
-        } else if ((vpnState.status == "error" || vpnState.status == "disconnected") && freeValidationConnectingSeen) {
+        } else if (vpnState.status == "error" || vpnState.status == "disconnected") {
             freeValidationConnectingSeen = false
+            if (!vpnState.message.isNullOrBlank()) freeServerError = vpnState.message
+            rejectFreeCandidate(tag)
+        }
+    }
+    LaunchedEffect(pendingFreeValidation) {
+        val tag = pendingFreeValidation ?: return@LaunchedEffect
+        delay(25000)
+        if (pendingFreeValidation == tag && vpnState.status != "connected") {
+            freeServerError = vpnState.message ?: "زمان اتصال این سرور تمام شد؛ سرور بعدی آزمایش می‌شود."
             rejectFreeCandidate(tag)
         }
     }
