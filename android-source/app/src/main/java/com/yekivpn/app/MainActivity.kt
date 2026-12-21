@@ -86,7 +86,7 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 3
+private const val FREE_SERVER_CATALOG_VERSION = 4
 
 internal data class ServerEntry(
     val tag: String,
@@ -334,6 +334,37 @@ private suspend fun pingServerCatalog(
 private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
     servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }
 
+// Run only after a free-node tunnel is up. VpnService routes this ordinary
+// app request through the active TUN, so this verifies usable internet access,
+// not merely that the remote TCP port accepts connections.
+private suspend fun verifyTunnelInternet(): Boolean = withContext(Dispatchers.IO) {
+    val probes = listOf(
+        "https://cp.cloudflare.com/generate_204",
+        "https://www.gstatic.com/generate_204",
+        "https://connectivitycheck.gstatic.com/generate_204",
+        "https://www.msftconnecttest.com/connecttest.txt"
+    )
+    for (endpoint in probes) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4500
+                readTimeout = 4500
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+            }
+            if (connection.responseCode in 200..299) return@withContext true
+        } catch (_: Exception) {
+            // Try the next independent connectivity endpoint.
+        } finally {
+            connection?.disconnect()
+        }
+    }
+    false
+}
+
 private fun encodeServerCache(items: List<ServerEntry>): String {
     val array = JSONArray()
     items.forEach { item -> array.put(JSONObject().put("tag", item.tag).put("name", item.name)
@@ -490,6 +521,7 @@ private fun YekiApp() {
     var selectedFreeServer by remember { mutableStateOf(prefs.getString("selected_free_server", null) ?: "") }
     var refreshingFreeServers by remember { mutableStateOf(false) }
     var freeServerError by remember { mutableStateOf<String?>(null) }
+    var pendingFreeValidation by remember { mutableStateOf<String?>(null) }
     var pendingStartUrl by remember { mutableStateOf<String?>(null) }
     var pendingStartTag by remember { mutableStateOf<String?>(null) }
     var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
@@ -559,6 +591,30 @@ private fun YekiApp() {
         if (freeServers.isNotEmpty() && freeServers.none { it.tag == selectedFreeServer }) {
             selectedFreeServer = bestServer(freeServers)?.tag ?: freeServers.first().tag
             prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
+        }
+    }
+    LaunchedEffect(vpnState.status, pendingFreeValidation) {
+        val tag = pendingFreeValidation ?: return@LaunchedEffect
+        if (vpnState.status == "connected") {
+            val internetWorks = verifyTunnelInternet()
+            if (pendingFreeValidation != tag) return@LaunchedEffect
+            pendingFreeValidation = null
+            if (internetWorks) {
+                message = "این سرور علاوه بر اتصال، دسترسی اینترنت را هم تأیید کرد."
+            } else {
+                val updated = freeServers.map { server ->
+                    if (server.tag == tag) server.copy(online = false, latencyMs = null) else server
+                }
+                freeServers = updated
+                selectedFreeServer = bestServer(updated)?.tag ?: updated.firstOrNull()?.tag.orEmpty()
+                prefs.edit().putString("free_server_catalog", encodeServerCache(updated))
+                    .putString("selected_free_server", selectedFreeServer).apply()
+                freeServerError = "تونل برقرار شد اما اینترنت از این سرور عبور نکرد؛ سرور از فهرست سالم‌ها کنار گذاشته شد."
+                message = freeServerError
+                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+            }
+        } else if (vpnState.status == "error" || vpnState.status == "disconnected") {
+            pendingFreeValidation = null
         }
     }
     LaunchedEffect(Unit) {
@@ -713,12 +769,14 @@ private fun YekiApp() {
                                 onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                        pendingFreeValidation = null
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
                                         val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
                                         if (chosen == null || chosen.online != true) {
                                             freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
                                         } else {
+                                            pendingFreeValidation = chosen.tag
                                             val prepareIntent = VpnService.prepare(context)
                                             // Free nodes are started from their exact converted outbound,
                                             // never by refetching the public catalog as a subscription.
@@ -1900,12 +1958,12 @@ private fun MotionHomeScreen(
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
  * New visual system; all VPN, subscription and server actions remain delegated to existing callbacks.
  */
-private val AetherVoid get() = if (activeTheme == "light") Color(0xFFF8F2FF) else Color(0xFF070311)
-private val AetherSurface get() = if (activeTheme == "light") Color(0xFFFFFFFF) else Color(0xFF160B2B)
-private val AetherPaper get() = if (activeTheme == "light") Color(0xFF241034) else Color(0xFFFFF8FF)
-private val AetherMuted get() = if (activeTheme == "light") Color(0xFF76618A) else Color(0xFFC3ADD9)
-private val AetherAcid get() = if (activeTheme == "light") Color(0xFF8B24D8) else if (activeTheme == "forest") Color(0xFFE35BFF) else Color(0xFFB83CFF)
-private val AetherLine get() = if (activeTheme == "light") Color(0xFFE5D5F2) else Color(0xFF452263)
+private val AetherVoid get() = if (activeTheme == "light") Color(0xFFF5F7F2) else Color(0xFF080C0B)
+private val AetherSurface get() = if (activeTheme == "light") Color(0xFFFFFFFF) else Color(0xFF141A17)
+private val AetherPaper get() = if (activeTheme == "light") Color(0xFF182019) else Color(0xFFF3F5EF)
+private val AetherMuted get() = if (activeTheme == "light") Color(0xFF647066) else Color(0xFFA3ADA5)
+private val AetherAcid get() = if (activeTheme == "light") Color(0xFF527F22) else Color(0xFFB7F36B)
+private val AetherLine get() = if (activeTheme == "light") Color(0xFFDCE4D8) else Color(0xFF2B3830)
 private val AetherOrange = Color(0xFFFFA86B)
 
 @Composable
@@ -2536,7 +2594,7 @@ internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
 private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit){
     val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
     val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF170A2A),AetherVoid))),
+    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF101813),AetherVoid))),
         contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{
             Row(Modifier.fillMaxWidth().height(132.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -2570,9 +2628,9 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             }
         }
         item{
-            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xC9160828),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
+            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=AetherSurface,shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF173650)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
                     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text(if(english)"YOUR SERVER"else"سرور انتخابی تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
                         Text(server?:if(english)"Smart Connect"else"اتصال هوشمند",color=AetherPaper,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -2582,9 +2640,9 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             }
         }
         item{
-            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0xC9160828),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF5C2B7C))){
+            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=AetherSurface,shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
                 Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF183B52)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
+                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF202A24)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
                     Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"YOUR SUBSCRIPTION"else"اشتراک و سرویس‌های من",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Activation key, plan and remaining data"else"کلید فعال‌سازی، طرح و حجم باقی‌مانده",color=AetherMuted,fontSize=9.sp)}
                     Icon(Icons.Default.ChevronRight,null,tint=AetherMuted)
                 }
@@ -2592,9 +2650,10 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
         }
         item{
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf((if(english)"PRIVATE CONNECTION"else"اتصال خصوصی") to (if(english)"Your traffic stays encrypted"else"ترافیکت رمزگذاری می‌شود"),(if(english)"YOUR NETWORK"else"شبکه تو") to (if(english)"Free and subscription servers"else"سرورهای آزاد و اشتراکی")).forEach{pair->
-                    Surface(Modifier.weight(1f),color=Color(0x80101E30),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Icon(Icons.Default.VerifiedUser,null,tint=AetherAcid,modifier=Modifier.size(17.dp));Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp)}
+                listOf((if(english)"PRIVATE CONNECTION"else"اتصال خصوصی") to (if(english)"Your traffic stays encrypted"else"ترافیکت رمزگذاری می‌شود"),(if(english)"YOUR NETWORK"else"شبکه تو") to (if(english)"Free and subscription servers"else"سرورهای آزاد و اشتراکی")).forEachIndexed{index,pair->
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(AetherSurface).padding(horizontal=11.dp,vertical=12.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Icon(if(index==0)Icons.Default.ShieldCheck else Icons.Default.Hub,null,tint=AetherAcid,modifier=Modifier.size(17.dp))
+                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp,lineHeight=12.sp)}
                     }
                 }
             }
