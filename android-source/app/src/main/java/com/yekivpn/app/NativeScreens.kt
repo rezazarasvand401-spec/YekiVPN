@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -285,7 +286,6 @@ internal fun AtelierServersScreen(
         }
     }
 }
-@Composable
 private fun subscriptionBytes(value: Long): String {
     if (value < 1024L) return "$value B"
     val units = arrayOf("KB", "MB", "GB", "TB")
@@ -298,6 +298,7 @@ private fun subscriptionBytes(value: Long): String {
     return String.format(java.util.Locale.US, "%.1f %s", amount, units[index])
 }
 
+@Composable
 internal fun AtelierSubscriptionScreen(
     english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
     selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit,
