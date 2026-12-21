@@ -85,7 +85,8 @@ private val TextMuted = Color(0xFFA3ADA5)
 private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
-private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/mini.txt"
+private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
+private const val FREE_SERVER_CATALOG_VERSION = 2
 
 internal data class ServerEntry(
     val tag: String,
@@ -104,7 +105,7 @@ internal data class SubscriptionUsage(val upload: Long, val download: Long, val 
 }
 private data class SubscriptionPayload(val text: String, val usage: SubscriptionUsage?)
 
-private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload = withContext(Dispatchers.IO) {
+private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
     var lastIo: java.io.IOException? = null
@@ -136,7 +137,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
                         val n = input.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > 4 * 1024 * 1024) throw IllegalStateException("حجم فایل اشتراک بیش از حد مجاز است.")
+                        if (total > maxBytes) throw IllegalStateException("حجم فایل اشتراک بیش از حد مجاز است.")
                         out.write(buf, 0, n)
                     }
                     out.toByteArray()
@@ -167,11 +168,29 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
     server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
 
-// Keep automatic and manual free-catalog refresh on the same Xray-only parser.
+// The upstream mini bundle was mislabeled: UUID-based VLESS links were emitted
+// with an ss:// prefix. Use the protocol-specific VLESS feed instead and cap
+// conversion to a small deterministic sample so startup stays responsive.
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
-    val compatible = parseServerCatalog(subscriptionText).filter(::isFreeXrayProtocol)
+    val candidates = subscriptionText.lineSequence()
+        .map { it.trim().removePrefix("\uFEFF") }
+        .filter { line ->
+            line.startsWith("vless://", true) ||
+                line.startsWith("vmess://", true) ||
+                line.startsWith("trojan://", true) ||
+                line.startsWith("ss://", true)
+        }
+        .take(120)
+        .joinToString("\n")
+    if (candidates.isBlank()) {
+        throw IllegalStateException("منبع رایگان هیچ لینک VLESS/VMess/Trojan/Shadowsocks معتبری ندارد.")
+    }
+    val compatible = parseServerCatalog(candidates)
+        .filter(::isFreeXrayProtocol)
+        .filter { it.host.isNotBlank() && it.port in 1..65535 }
+        .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
     if (compatible.isEmpty()) {
-        throw IllegalStateException("منبع رایگان کانفیگ سازگار با موتور Xray ندارد؛ فقط VLESS، VMess، Trojan و Shadowsocks پشتیبانی می‌شوند.")
+        throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
     return compatible.take(40)
 }
@@ -518,17 +537,17 @@ private fun YekiApp() {
         }
     }
     LaunchedEffect(Unit) {
-        if (freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
+        if (prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION || freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
             refreshingFreeServers = true
             try {
-                val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
+                val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL, 10 * 1024 * 1024) }
                 val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                 freeServers = parsed
                 prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
                 if (selectedFreeServer.isBlank()) selectedFreeServer = bestServer(parsed)?.tag ?: parsed.firstOrNull()?.tag.orEmpty()
                 val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                 freeServers = measured
-                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putLong("free_server_sync_at", System.currentTimeMillis()).apply()
+                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                 if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
                 prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
             } catch (e: CancellationException) { throw e }
@@ -2351,23 +2370,100 @@ private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Bo
 }
 
 @Composable
+private fun YekiRobotMascot(modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "yeki-mascot-motion")
+    val bob by motion.animateFloat(-5f, 5f,
+        infiniteRepeatable(tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "robot-bob")
+    val pulse by motion.animateFloat(.72f, 1f,
+        infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "robot-glow")
+    Box(modifier.graphicsLayer { translationY = bob; rotationY = -5f; cameraDistance = 22f * density }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width * .50f, size.height * .52f)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFF9E3BFF).copy(alpha = .24f * pulse), Color.Transparent), c, size.minDimension * .52f),
+                size.minDimension * .52f, c)
+            drawArc(Color(0xFFB64DFF).copy(alpha = .35f), 205f, 130f, false,
+                Offset(size.width * .08f, size.height * .13f),
+                androidx.compose.ui.geometry.Size(size.width * .84f, size.height * .72f),
+                style = Stroke(1.5.dp.toPx()))
+            drawCircle(Color(0xFF5DE7FF).copy(alpha = .8f), 2.2.dp.toPx(), Offset(size.width * .13f, size.height * .36f))
+            drawCircle(Color(0xFFD58BFF).copy(alpha = .9f), 2.dp.toPx(), Offset(size.width * .87f, size.height * .58f))
+        }
+        // Rear antenna and shoulder silhouette.
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).width(7.dp).height(25.dp)
+            .shadow(7.dp, RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFEBB5FF), Color(0xFF7B25D9)))))
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 0.dp).size(13.dp)
+            .shadow(9.dp, CircleShape).background(Color(0xFF70E9FF), CircleShape))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).width(124.dp).height(83.dp)
+            .shadow(18.dp, RoundedCornerShape(topStart = 35.dp, topEnd = 35.dp, bottomStart = 25.dp, bottomEnd = 25.dp))
+            .clip(RoundedCornerShape(topStart = 35.dp, topEnd = 35.dp, bottomStart = 25.dp, bottomEnd = 25.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFFB45BFF), Color(0xFF5C20A8), Color(0xFF261044))))
+            .border(1.dp, Color(0xFFE0A6FF).copy(alpha = .7f), RoundedCornerShape(35.dp))) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).width(58.dp).height(9.dp)
+                .clip(CircleShape).background(Color(0xFF160A29)))
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).width(46.dp).height(4.dp)
+                .clip(CircleShape).background(Color(0xFF7DEBFF).copy(alpha = .9f)))
+        }
+        // Arms, built as separate dimensional pieces.
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 34.dp).width(24.dp).height(57.dp)
+            .graphicsLayer { rotationZ = 18f }.shadow(9.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(0xFFD08AFF), Color(0xFF57208E)))))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 34.dp).width(24.dp).height(57.dp)
+            .graphicsLayer { rotationZ = -18f }.shadow(9.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(0xFFD08AFF), Color(0xFF57208E)))))
+        // Head shell and side audio/ear modules.
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 25.dp).width(126.dp).height(112.dp)
+            .shadow(22.dp, RoundedCornerShape(38.dp)).clip(RoundedCornerShape(38.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFFE5B8FF), Color(0xFF9A48E8), Color(0xFF4C188F))))
+            .border(1.dp, Color(0xFFF0CFFF), RoundedCornerShape(38.dp))) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).width(78.dp).height(5.dp)
+                .clip(CircleShape).background(Color.White.copy(alpha = .35f)))
+            Box(Modifier.align(Alignment.Center).padding(horizontal = 12.dp).fillMaxWidth().height(64.dp)
+                .shadow(7.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF180C2A), Color(0xFF080611), Color(0xFF2B1047))))
+                .border(1.dp, Color(0xFFB86BFF), RoundedCornerShape(24.dp))) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Box(Modifier.size(14.dp).shadow(8.dp, CircleShape).background(Color(0xFF72E9FF), CircleShape))
+                    Box(Modifier.width(13.dp).height(3.dp).clip(CircleShape).background(Color(0xFF9B69C7)))
+                    Box(Modifier.size(14.dp).shadow(8.dp, CircleShape).background(Color(0xFF72E9FF), CircleShape))
+                }
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).width(20.dp).height(3.dp)
+                    .clip(CircleShape).background(Color(0xFFE8A9FF)))
+            }
+        }
+        Box(Modifier.align(Alignment.TopStart).padding(start = 9.dp, top = 61.dp).size(21.dp, 35.dp)
+            .shadow(8.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFDAA0FF), Color(0xFF6C28B1)))))
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 9.dp, top = 61.dp).size(21.dp, 35.dp)
+            .shadow(8.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFDAA0FF), Color(0xFF6C28B1)))))
+    }
+}
+
+@Composable
 private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit){
     val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
     val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF0A1B2B),AetherVoid))),
+    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF170A2A),AetherVoid))),
         contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(Modifier.fillMaxWidth().height(190.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                     Text(if(english)"YEKI / QUANTUM ACCESS"else"YEKI / دسترسی هوشمند",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=25.sp,fontWeight=FontWeight.Black)
+                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=24.sp,lineHeight=29.sp,fontWeight=FontWeight.Black)
                     Text(if(english)"A living connection engine."else"یک هسته اتصال زنده و هوشمند.",color=AetherMuted,fontSize=10.sp)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(AetherAcid))
+                        Text(if(english)"SECURE • PRIVATE • FAST"else"امن • خصوصی • سریع",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+                    }
                 }
-                Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF122940)).border(1.dp,Color(0xFF31536B),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){YekiGlyph(Modifier.size(27.dp),AetherAcid)}
+                YekiRobotMascot(Modifier.width(158.dp).height(185.dp))
             }
         }
         item{
-            Surface(Modifier.fillMaxWidth(),color=Color(0xB90C1A2B),shape=RoundedCornerShape(28.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A4D67)),shadowElevation=18.dp){
+            Surface(Modifier.fillMaxWidth(),color=Color(0xD9150826),shape=RoundedCornerShape(28.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF6B3292)),shadowElevation=18.dp){
                 Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){Text(if(english)"CONNECTION ENGINE"else"هسته اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI / CORE 01"else"YEKI / هسته ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
@@ -2387,7 +2483,7 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             }
         }
         item{
-            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xA9142940),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
+            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xC9160828),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF173650)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
                     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -2399,7 +2495,7 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             }
         }
         item{
-            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0x99121D31),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A405A))){
+            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0xC9160828),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF5C2B7C))){
                 Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF183B52)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
                     Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"MEMBERSHIP ACCESS"else"دسترسی اشتراک",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Manage keys, services and data"else"مدیریت کلید، سرویس و حجم مصرفی",color=AetherMuted,fontSize=9.sp)}
