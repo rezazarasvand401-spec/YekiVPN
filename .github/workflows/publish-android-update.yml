@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (for example 0.9.7)"
+        description: "Release version (for example 1.0.1)"
         required: true
-        default: "0.9.7"
+        default: "1.0.1"
       release_notes:
         description: "What is new in this version"
         required: true
-        default: "YekiVPN 0.9.7: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience."
+        default: "YekiVPN 1.0.1: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience."
 
 permissions:
   contents: write
@@ -32,7 +32,7 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-          ref: release-source/yeki-0.9.7
+          ref: release-source/yeki-1.0.1
 
       - name: Validate signing credentials
         env:
@@ -87,7 +87,7 @@ jobs:
 
       - name: Set requested release version
         env:
-          RELEASE_VERSION: ${{ inputs.version || '0.9.7' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -103,6 +103,13 @@ jobs:
           s = re.sub(r'versionName = "[^"]+"', f'versionName = "{version}"', s, count=1)
           p.write_text(s)
           PY
+
+      - name: Verify update version is newer than YekiVPN 1.0.0
+        run: |
+          set -euo pipefail
+          grep -q 'versionName = "1.0.1"' android-source/app/build.gradle.kts
+          grep -q 'versionCode = 10100' android-source/app/build.gradle.kts
+          grep -q 'applicationId = "com.yekivpn.app"' android-source/app/build.gradle.kts
 
       - name: Configure SDK and Compose compatibility
         run: |
@@ -177,13 +184,13 @@ jobs:
             echo "Signing certificate mismatch; refusing to publish an incompatible update." >&2
             exit 1
           fi
-          echo "Signing certificate matches the currently published v0.9.5 APK."
+          echo "Signing certificate matches the currently published v0.9.6 APK."
 
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version || '0.9.6' }}
-          name: YekiVPN v${{ inputs.version || '0.9.6' }}
-          body: "${{ inputs.release_notes || 'YekiVPN 0.9.7: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience.' }}"
+          tag_name: v${{ inputs.version || '1.0.1' }}
+          name: YekiVPN v${{ inputs.version || '1.0.1' }}
+          body: "${{ inputs.release_notes || 'YekiVPN 1.0.1: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience.' }}"
           files: android-source/app/build/outputs/apk/release/app-release.apk
           make_latest: true
