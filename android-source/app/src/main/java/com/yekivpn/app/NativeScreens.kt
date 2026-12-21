@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -115,7 +116,7 @@ private fun nFlag(value:String):String {
         }
         Box(Modifier.size((diameter*.48f).dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF28483F),Color(0xFF0D2827),Color(0xFF071114)))).border(1.dp,tint.copy(alpha=.75f),CircleShape),contentAlignment=Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-                drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.35f),Color.Transparent)),size.minDimension*.5f)
+                drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.35f),Color.Transparent)),this.size.minDimension*.5f)
                 drawCircle(Color.White.copy(alpha=.13f),style=Stroke(1.dp.toPx()))
                 drawArc(tint.copy(alpha=.9f),210f,120f,false,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
             }
