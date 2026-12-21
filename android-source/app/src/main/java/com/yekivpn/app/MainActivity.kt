@@ -598,7 +598,8 @@ private fun YekiApp() {
         }
     }
     LaunchedEffect(vpnState.status, pendingFreeValidation) {
-        val tag = pendingFreeValidation ?: run {
+        val tag = pendingFreeValidation
+        if (tag == null) {
             freeValidationConnectingSeen = false
             return@LaunchedEffect
         }
