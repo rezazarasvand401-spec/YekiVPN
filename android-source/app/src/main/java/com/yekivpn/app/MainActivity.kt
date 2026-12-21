@@ -1084,7 +1084,7 @@ private fun YekiApp() {
                     AtelierStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    YekiPremiumHeader(english)
+                    YekiPremiumHeader(english,vpnState.status)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
