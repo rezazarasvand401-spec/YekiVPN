@@ -1153,54 +1153,39 @@ private fun YekiApp() {
                                 },
                             )
                             Tab.FREE -> YekiPremiumFreeScreen(
-                                english = english,
-                                servers = freeServers,
-                                selected = selectedFreeServer,
-                                refreshing = refreshingFreeServers,
-                                syncError = freeServerError,
-                                onRefresh = {
-                                    if (!refreshingFreeServers) scope.launch {
-                                        refreshingFreeServers = true
-                                        freeServerError = null
-                                        try {
-                                            val catalog = loadFreeServerCatalog()
-                                            if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
-                                            // Refresh must actively test every displayed server; fetching the feed alone
-                                            // leaves all rows at "waiting for test" forever.
-                                            val untested = catalog.map { it.copy(online = null, latencyMs = null) }
-                                            freeServers = untested
-                                            if (untested.none { it.tag == selectedFreeServer }) selectedFreeServer = untested.first().tag
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(untested))
-                                                .putString("selected_free_server", selectedFreeServer)
-                                                .putLong("free_server_sync_at", System.currentTimeMillis())
-                                                .putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
-                                            val measured = pingServerCatalog(untested) { progress ->
-                                                freeServers = progress
-                                                prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
-                                            }
-                                            freeServers = measured
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
-                                            val reachable = measured.count { it.online == true }
-                                            freeServerError = null
-                                            message = "آزمایش تمام شد: از ${measured.size} سرور، $reachable سرور از نظر اتصال TCP پاسخ دادند. این پینگ، تست پورت سرور است نه تأیید تونل VPN."
-                                        } catch (e: CancellationException) { throw e }
-                                        catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
-                                        finally { refreshingFreeServers = false }
-                                    }
-                                },
-                                smartScanning = smartFreeScanActive,
-                                onSmartConnect = {
+                                 english = english,
+                                 servers = freeServers,
+                                 selected = selectedFreeServer,
+                                 refreshing = refreshingFreeServers,
+                                 syncError = freeServerError,
+                                 onRefresh = {
                                      connectionMode = "free"
                                      prefs.edit().putString("connection_mode", "free").apply()
-                                     if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = true)
+                                     if (!refreshingFreeServers) scope.launch {
+                                         refreshingFreeServers = true
+                                         freeServerError = null
+                                         try {
+                                             val catalog = loadFreeServerCatalog()
+                                             if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
+                                             val untested = catalog.map { it.copy(online = null, latencyMs = null, latencySource = null) }
+                                             freeServers = untested
+                                             if (untested.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(untested)?.tag ?: untested.first().tag
+                                             prefs.edit().putString("free_server_catalog", encodeServerCache(untested)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                             val measured = pingServerCatalog(untested) { progress -> freeServers = progress; prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply() }
+                                             freeServers = measured
+                                             prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
+                                             val reachable = measured.count { it.online == true }
+                                             freeServerError = null
+                                             message = "آزمایش تمام شد: ${measured.size} سرور دریافت شد؛ ${reachable} پورت پاسخ TCP داد. سلامت تونل فقط هنگام اتصال واقعی تأیید می‌شود."
+                                         } catch (e: CancellationException) { throw e }
+                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+                                         finally { refreshingFreeServers = false }
+                                     }
                                  },
-                                 onSelect = { tag ->
-                                     connectionMode = "free"
-                                     selectedFreeServer = tag
-                                     prefs.edit().putString("connection_mode", "free").putString("selected_free_server", tag).apply()
-                                 },
- tag).apply() },
-                                onConnect = {
+                                 smartScanning = smartFreeScanActive,
+                                 onSmartConnect = { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply(); if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = true) },
+                                 onSelect = { tag -> connectionMode = "free"; selectedFreeServer = tag; prefs.edit().putString("connection_mode", "free").putString("selected_free_server", tag).apply() },
+                                 onConnect = {
                                      connectionMode = "free"
                                      prefs.edit().putString("connection_mode", "free").apply()
                                      if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
@@ -1209,9 +1194,9 @@ private fun YekiApp() {
                                          context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                      } else if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = false)
                                  },
-connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
-                            )
-                            Tab.SERVERS -> YekiPremiumServersScreen(
+                                 connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
+                             )
+                             Tab.SERVERS -> YekiPremiumServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
                                 onToggleFavorite = { tag ->
                                     favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
