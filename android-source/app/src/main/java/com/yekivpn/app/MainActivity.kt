@@ -90,7 +90,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 12
+private const val FREE_SERVER_CATALOG_VERSION = 13
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
@@ -216,7 +216,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     if (compatible.isEmpty()) {
         throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
     }
-    return compatible.take(10)
+    return compatible.take(60)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
@@ -731,7 +731,7 @@ private fun YekiApp() {
                 try {
                     val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
                     val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                    val verified = parsed.take(10).map { it.copy(online = true) }
+                    val verified = parsed.map { it.copy(online = null, latencyMs = null) }
                     if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
                     freeServers = verified
                     if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
@@ -860,7 +860,7 @@ private fun YekiApp() {
                                         try {
                                             val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
                                             val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-                                            val verified = parsed.take(10).map { it.copy(online = true) }
+                                            val verified = parsed.map { it.copy(online = null, latencyMs = null) }
                                             if (verified.isEmpty()) throw IllegalStateException("منبع هیچ سرور تأییدشده‌ای منتشر نکرد.")
                                             freeServers = verified
                                             if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
@@ -883,8 +883,7 @@ private fun YekiApp() {
                                         // Try every compatible candidate (up to the 100-node catalog limit) and accept only HTTPS-verified tunnels.
                                         val candidates = freeServers
                                             .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
-                                            .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
-                                            .take(10)
+                                            .take(60)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
