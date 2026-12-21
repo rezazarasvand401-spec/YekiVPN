@@ -333,9 +333,9 @@ internal fun AtelierFreeServersScreen(
    }
    item{
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C2021),Color(0xFF071713),Color(0xFF071F18)))).border(1.dp,Color(0xFF176B4A),RoundedCornerShape(28.dp)).padding(horizontal=11.dp,vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(1.dp)){
-     FreeServerGlowCore(smartScanning,onSmartConnect)
-     Text(if(connected)nLabel(english,"اتصال برقرار است","CONNECTED")else if(smartScanning)nLabel(english,"در حال پیدا کردن سرور سالم","FINDING A WORKING SERVER")else nLabel(english,"اتصال قطع است","DISCONNECTED"),color=if(connected)green else paper,fontSize=18.sp,fontWeight=FontWeight.Black)
-     Text(if(smartScanning)nLabel(english,"در حال آزمایش اتصال واقعی","Testing real connectivity")else nLabel(english,"برای اتصال، دکمه را بزنید","Tap the core to connect"),color=muted,fontSize=10.sp)
+     FreeServerGlowCore(smartScanning,if(connected)onConnect else onSmartConnect)
+     Text(if(smartScanning)nLabel(english,"در حال پیدا کردن سرور سالم","FINDING A WORKING SERVER")else if(connected)nLabel(english,"اتصال برقرار است","CONNECTED")else nLabel(english,"اتصال قطع است","DISCONNECTED"),color=if(connected)green else paper,fontSize=18.sp,fontWeight=FontWeight.Black)
+     Text(if(smartScanning)nLabel(english,"در حال آزمایش اتصال واقعی","Testing real connectivity")else if(connected)nLabel(english,"برای قطع اتصال هسته را لمس کن","Tap the core to disconnect")else nLabel(english,"برای اتصال، دکمه را بزنید","Tap the core to connect"),color=muted,fontSize=10.sp)
     }
    }
    item{
