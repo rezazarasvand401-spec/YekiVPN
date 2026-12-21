@@ -304,8 +304,22 @@ private fun decodeServerCache(raw: String?): List<ServerEntry> {
     return try {
         val a = JSONArray(raw); (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
-            ServerEntry(o.optString("tag"), o.optString("name"), o.optString("protocol"),
-                o.optString("host"), o.optInt("port"), o.optString("outboundJson"),
+            val tag = o.optString("tag")
+            val rawOutbound = o.optString("outboundJson")
+            val normalizedOutbound = runCatching {
+                val wrapper = JSONObject(rawOutbound)
+                val array = wrapper.optJSONArray("outbounds")
+                if (array != null) {
+                    for (index in 0 until array.length()) {
+                        array.optJSONObject(index)?.let { outbound ->
+                            if (outbound.optString("tag").isBlank()) outbound.put("tag", tag.ifBlank { "yeki-node-$index" })
+                        }
+                    }
+                }
+                wrapper.toString()
+            }.getOrDefault(rawOutbound)
+            ServerEntry(tag, o.optString("name"), o.optString("protocol"),
+                o.optString("host"), o.optInt("port"), normalizedOutbound,
                 if (o.isNull("latencyMs")) null else o.optLong("latencyMs"),
                 if (o.isNull("online")) null else o.optBoolean("online"))
         }
