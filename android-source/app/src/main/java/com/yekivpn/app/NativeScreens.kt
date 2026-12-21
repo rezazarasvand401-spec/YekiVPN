@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +74,7 @@ private fun nFlag(value: String): String {
 
 @Composable
 internal fun AtelierHeader(english: Boolean) {
- Row(Modifier.fillMaxWidth().background(P).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+ Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
   Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(B),contentAlignment=Alignment.Center){Text("Y",color=P,fontSize=24.sp,fontWeight=FontWeight.Black)}
   Spacer(Modifier.width(10.dp))
   Column { Text("YEKI VPN",color=I,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp); Text(nLabel(english,"اتصال خصوصی تو","YOUR PRIVATE CONNECTION"),color=M,fontSize=8.sp) }
@@ -104,7 +105,7 @@ internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: I
  onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit, servers: List<ServerEntry> = emptyList(), onSelectServer: (String) -> Unit = {}) {
  val connected=connectionStatus=="connected"; val busy=connectionStatus=="connecting"; val failed=connectionStatus=="error"
  val accent=if(connected) A else if(failed) R else B
- LazyColumn(Modifier.fillMaxSize().background(P),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+ LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))),contentPadding=PaddingValues(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
   item { Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
     Text(nLabel(english,"خوش اومدی","WELCOME BACK"),color=B,fontSize=10.sp,fontWeight=FontWeight.Bold)
@@ -167,7 +168,7 @@ internal fun AtelierServersScreen(
     }
     val online = servers.count { it.online == true }
     val offline = servers.count { it.online == false }
-    Column(Modifier.fillMaxSize().background(P)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311))))) {
         Column(Modifier.padding(horizontal = 18.dp).padding(top = 13.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             K("YEKI / PAID ROUTES", B)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +309,7 @@ internal fun AtelierSubscriptionScreen(
     var confirmRemove by remember { mutableStateOf<String?>(null) }
     val selected = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     LazyColumn(
-        Modifier.fillMaxSize().background(P),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -462,7 +463,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
  onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
  var query by remember { mutableStateOf("") }
  val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
- Column(Modifier.fillMaxSize().background(P)) {
+ Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311))))) {
   Column(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
    Row(verticalAlignment=Alignment.CenterVertically) {
     Column(Modifier.weight(1f)){Text(nLabel(english,"دسترسی رایگان","FREE ACCESS"),color=A,fontSize=10.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای عمومی","PUBLIC SERVERS"),color=I,fontSize=24.sp,fontWeight=FontWeight.ExtraBold);Text(nLabel(english,"مستقل از اشتراک تلگرام","Separate from Telegram subscription"),color=M,fontSize=10.sp)}
@@ -497,7 +498,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
 
 @Composable
 internal fun AtelierSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().background(P).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 17.dp)) {
         K("YEKI / PREFERENCES     04", B)
         Spacer(Modifier.height(8.dp))
         Heading(nLabel(english, "فضای تو.", "YOUR SPACE."), nLabel(english, "تنظیمات ساده، کنترل کامل.", "A few choices. Full control."))
@@ -559,7 +560,7 @@ internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)-
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    Box(Modifier.fillMaxSize().background(P), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Y/", color = B, fontSize = 100.sp, lineHeight = 100.sp, fontWeight = FontWeight.Black, letterSpacing = (-12).sp)
             Text("YEKI", color = I, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
