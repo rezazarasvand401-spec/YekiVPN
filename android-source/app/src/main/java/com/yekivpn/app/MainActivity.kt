@@ -85,9 +85,9 @@ private val TextMuted = Color(0xFFA3ADA5)
 private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
-// A smaller, upstream-ranked bundle is refreshed daily and avoids dumping a huge stale list on mobile.
-private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/lite.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 5
+// VLESS-only ranked feed: the converter and tunnel engine support this format directly.
+private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
+private const val FREE_SERVER_CATALOG_VERSION = 6
 
 internal data class ServerEntry(
     val tag: String,
