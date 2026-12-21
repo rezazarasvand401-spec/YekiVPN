@@ -2541,12 +2541,12 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
         item{
             Row(Modifier.fillMaxWidth().height(132.dp),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    Text(if(english)"YEKI / QUANTUM ACCESS"else"YEKI / دسترسی هوشمند",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"One intelligent core. One secure connection."else"یک هسته هوشمند؛ یک اتصال امن.",color=AetherMuted,fontSize=10.sp)
+                    Text(if(english)"YEKI / YOUR PRIVATE NETWORK"else"YEKI / شبکه خصوصی تو",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
+                    Text(if(english)"Your world. One secure connection."else"دنیای تو؛ با یک اتصال امن.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
+                    Text(if(english)"Freedom to connect. Confidence to explore."else"آزادانه وصل شو؛ با خیال راحت بگرد.",color=AetherMuted,fontSize=10.sp)
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(AetherAcid))
-                        Text(if(english)"SECURE • PRIVATE • FAST"else"امن • خصوصی • سریع",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+                        Text(if(english)"PRIVATE • ENCRYPTED • YOURS"else"خصوصی • رمزگذاری‌شده • برای تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
                     }
                 }
             }
@@ -2554,7 +2554,7 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
         item{
             Column(Modifier.fillMaxWidth().padding(horizontal=2.dp,vertical=2.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text(if(english)"CONNECTION ENGINE"else"هسته اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI / CORE 01"else"YEKI / هسته ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
+                        Column(Modifier.weight(1f)){Text(if(english)"THE CONNECTION CORE"else"مرکز فرمان اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI CORE  /  01"else"هسته یِکی  /  ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
                         Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.45f))){
                             Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp));Text(if(connected)if(english)"LIVE"else"فعال"else if(connecting)if(english)"LINKING"else"در حال اتصال"else if(failed)if(english)"ERROR"else"خطا"else if(english)"READY"else"آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)}
                         }
@@ -2574,9 +2574,9 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF173650)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
                     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        Text(if(english)"ACTIVE ROUTE"else"مسیر انتخاب‌شده",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+                        Text(if(english)"YOUR SERVER"else"سرور انتخابی تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
                         Text(server?:if(english)"Smart Connect"else"اتصال هوشمند",color=AetherPaper,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(if(english)"Tap to inspect available destinations"else"برای مشاهده و انتخاب سرورها لمس کن",color=AetherMuted,fontSize=9.sp)
+                        Text(if(english)"Explore and choose your connection"else"سرور مناسب خودت را انتخاب کن",color=AetherMuted,fontSize=9.sp)
                     };Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
                 }
             }
@@ -2585,14 +2585,14 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0xC9160828),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF5C2B7C))){
                 Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF183B52)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
-                    Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"MEMBERSHIP ACCESS"else"دسترسی اشتراک",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Manage keys, services and data"else"مدیریت کلید، سرویس و حجم مصرفی",color=AetherMuted,fontSize=9.sp)}
+                    Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"YOUR SUBSCRIPTION"else"اشتراک و سرویس‌های من",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Activation key, plan and remaining data"else"کلید فعال‌سازی، طرح و حجم باقی‌مانده",color=AetherMuted,fontSize=9.sp)}
                     Icon(Icons.Default.ChevronRight,null,tint=AetherMuted)
                 }
             }
         }
         item{
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf((if(english)"PRIVATE BY DESIGN"else"حریم خصوصی") to (if(english)"Protected route"else"مسیر محافظت‌شده"),(if(english)"SMART ROUTING"else"مسیر هوشمند") to (if(english)"Best available node"else"انتخاب سرور مناسب")).forEach{pair->
+                listOf((if(english)"PRIVATE CONNECTION"else"اتصال خصوصی") to (if(english)"Your traffic stays encrypted"else"ترافیکت رمزگذاری می‌شود"),(if(english)"YOUR NETWORK"else"شبکه تو") to (if(english)"Free and subscription servers"else"سرورهای آزاد و اشتراکی")).forEach{pair->
                     Surface(Modifier.weight(1f),color=Color(0x80101E30),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Icon(Icons.Default.VerifiedUser,null,tint=AetherAcid,modifier=Modifier.size(17.dp));Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp)}
                     }
