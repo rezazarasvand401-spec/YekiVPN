@@ -86,9 +86,14 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
-private const val FREE_SERVERS_MIRROR_URL = "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/vless.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 8
+private const val FREE_SERVER_CATALOG_VERSION = 9
+// Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
+private val FREE_SERVER_SOURCES = listOf(
+    "https://radarhub.top/v2ray.txt",
+    "https://raw.githubusercontent.com/735754647/Free-Nodes/main/v2ray-raw.txt",
+    "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt",
+    "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/vless.txt"
+)
 
 internal data class ServerEntry(
     val tag: String,
@@ -168,19 +173,18 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
-private suspend fun readFreeServerPayload(): SubscriptionPayload {
-    val sources = listOf(FREE_SERVERS_URL, FREE_SERVERS_MIRROR_URL)
-    var lastError: Exception? = null
-    for (source in sources) {
-        try {
-            return readSubscriptionPayload(source, 10 * 1024 * 1024)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            lastError = error
+private suspend fun readFreeServerPayload(): SubscriptionPayload = coroutineScope {
+    val results = FREE_SERVER_SOURCES.map { source ->
+        async(Dispatchers.IO) {
+            try { source to readSubscriptionPayload(source, 10 * 1024 * 1024).text }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { source to null }
         }
-    }
-    throw IllegalStateException("دریافت فهرست سرورهای رایگان از هر دو منبع ناموفق بود: ${lastError?.message ?: "خطای شبکه"}", lastError)
+    }.awaitAll()
+    val usable = results.mapNotNull { it.second }.distinct().filter { it.isNotBlank() }
+    if (usable.isEmpty()) throw IllegalStateException("هیچ‌کدام از منابع عمومی سرور رایگان پاسخ معتبر ندادند.")
+    // Keep each feed separated by newlines; LibXray also handles base64-wrapped feeds.
+    SubscriptionPayload(usable.joinToString("\n"), null)
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
@@ -553,6 +557,9 @@ private fun YekiApp() {
     var freeServerError by remember { mutableStateOf<String?>(null) }
     var pendingFreeValidation by remember { mutableStateOf<String?>(null) }
     var freeValidationConnectingSeen by remember { mutableStateOf(false) }
+    var autoFreeScanActive by remember { mutableStateOf(false) }
+    var autoFreeScanQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var autoFreeScanIndex by remember { mutableStateOf(0) }
     var pendingStartUrl by remember { mutableStateOf<String?>(null) }
     var pendingStartTag by remember { mutableStateOf<String?>(null) }
     var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
@@ -595,6 +602,52 @@ private fun YekiApp() {
     var activationError by remember { mutableStateOf<String?>(null) }
     var activating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    fun startFreeCandidate(candidate: ServerEntry) {
+        selectedFreeServer = candidate.tag
+        prefs.edit().putString("selected_free_server", candidate.tag).apply()
+        pendingFreeValidation = candidate.tag
+        freeValidationConnectingSeen = false
+        val serviceIntent = Intent(context, YekiVpnService::class.java)
+            .setAction(YekiVpnService.ACTION_START)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, candidate.tag)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, candidate.outboundJson)
+        ContextCompat.startForegroundService(context, serviceIntent)
+    }
+    fun rejectFreeCandidate(tag: String) {
+        val updated = freeServers.map { server ->
+            if (server.tag == tag) server.copy(online = false, latencyMs = null) else server
+        }
+        freeServers = updated
+        prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
+        if (autoFreeScanActive) {
+            val nextIndex = autoFreeScanQueue.indexOf(tag) + 1
+            if (nextIndex in autoFreeScanQueue.indices) {
+                autoFreeScanIndex = nextIndex
+                scope.launch {
+                    context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                    delay(650)
+                    val next = updated.firstOrNull { it.tag == autoFreeScanQueue[autoFreeScanIndex] && it.online == true }
+                    if (next != null) startFreeCandidate(next) else {
+                        autoFreeScanActive = false
+                        pendingFreeValidation = null
+                        freeServerError = "هیچ‌کدام از سرورها از اینترنت فعلی گوشی تونل سالم نساختند."
+                        message = freeServerError
+                    }
+                }
+            } else {
+                autoFreeScanActive = false
+                pendingFreeValidation = null
+                freeServerError = "همهٔ سرورهای آزمایش‌شده ناموفق بودند؛ بعداً دوباره جست‌وجو کن."
+                message = freeServerError
+                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+            }
+        } else {
+            pendingFreeValidation = null
+            freeServerError = "تونل بالا آمد اما ترافیک اینترنت عبور نکرد؛ سرور از فهرست سالم‌ها حذف شد."
+            message = freeServerError
+            context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+        }
+    }
     LaunchedEffect(Unit) {
         try {
             val latest = fetchLatestYekiRelease()
@@ -640,24 +693,17 @@ private fun YekiApp() {
             freeValidationConnectingSeen = false
             val internetWorks = verifyTunnelInternet()
             if (pendingFreeValidation != tag) return@LaunchedEffect
-            pendingFreeValidation = null
             if (internetWorks) {
-                message = "این سرور علاوه بر اتصال، دسترسی اینترنت را هم تأیید کرد."
+                pendingFreeValidation = null
+                autoFreeScanActive = false
+                autoFreeScanQueue = emptyList()
+                message = "اتصال واقعی و عبور اینترنت تأیید شد؛ این سرور روی شبکهٔ فعلی گوشی کار می‌کند."
             } else {
-                val updated = freeServers.map { server ->
-                    if (server.tag == tag) server.copy(online = false, latencyMs = null) else server
-                }
-                freeServers = updated
-                selectedFreeServer = bestFreeServer(updated)?.tag ?: updated.firstOrNull()?.tag.orEmpty()
-                prefs.edit().putString("free_server_catalog", encodeServerCache(updated))
-                    .putString("selected_free_server", selectedFreeServer).apply()
-                freeServerError = "تونل برقرار شد اما اینترنت از این سرور عبور نکرد؛ سرور از فهرست سالم‌ها کنار گذاشته شد."
-                message = freeServerError
-                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                rejectFreeCandidate(tag)
             }
         } else if ((vpnState.status == "error" || vpnState.status == "disconnected") && freeValidationConnectingSeen) {
-            pendingFreeValidation = null
             freeValidationConnectingSeen = false
+            rejectFreeCandidate(tag)
         }
     }
     LaunchedEffect(Unit) {
@@ -812,32 +858,31 @@ private fun YekiApp() {
                                 onSelect = { tag -> selectedFreeServer = tag; prefs.edit().putString("selected_free_server", tag).apply() },
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                        autoFreeScanActive = false
+                                        autoFreeScanQueue = emptyList()
                                         pendingFreeValidation = null
                                         freeValidationConnectingSeen = false
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
-                                        val chosen = freeServers.firstOrNull { it.tag == selectedFreeServer }
-                                        if (chosen == null || chosen.online != true) {
-                                            freeServerError = "این سرور در دسترس نیست؛ یک سرور دیگر انتخاب کن."
+                                        val candidates = freeServers.filter { it.online == true }
+                                            .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
+                                        val first = candidates.firstOrNull()
+                                        if (first == null) {
+                                            freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
                                         } else {
-                                            pendingFreeValidation = chosen.tag
-                                            freeValidationConnectingSeen = false
+                                            autoFreeScanQueue = candidates.map { it.tag }
+                                            autoFreeScanIndex = 0
+                                            autoFreeScanActive = true
+                                            freeServerError = "در حال آزمایش تونل واقعی سرورها از اینترنت گوشی…"
                                             val prepareIntent = VpnService.prepare(context)
-                                            // Free nodes are started from their exact converted outbound,
-                                            // never by refetching the public catalog as a subscription.
-                                            pendingStartUrl = null
-                                            pendingStartTag = chosen.tag
-                                            pendingStartOutboundJson = chosen.outboundJson
-                                            if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
-                                            else {
-                                                val serviceIntent = Intent(context, YekiVpnService::class.java)
-                                                    .setAction(YekiVpnService.ACTION_START)
-                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosen.tag)
-                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, chosen.outboundJson)
-                                                ContextCompat.startForegroundService(context, serviceIntent)
+                                            if (prepareIntent != null) {
+                                                pendingFreeValidation = first.tag
                                                 pendingStartUrl = null
-                                                pendingStartTag = null
-                                                pendingStartOutboundJson = null
+                                                pendingStartTag = first.tag
+                                                pendingStartOutboundJson = first.outboundJson
+                                                vpnPermissionLauncher.launch(prepareIntent)
+                                            } else {
+                                                startFreeCandidate(first)
                                             }
                                         }
                                     }
