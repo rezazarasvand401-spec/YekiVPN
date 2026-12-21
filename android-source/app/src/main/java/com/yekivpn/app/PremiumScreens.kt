@@ -58,54 +58,56 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
 }
 @Composable private fun PRefreshControl(english:Boolean,refreshing:Boolean,compact:Boolean=false,onClick:()->Unit) {
     val motion=rememberInfiniteTransition(label="route-refresh")
-    val angle by motion.animateFloat(0f,360f,infiniteRepeatable(tween(900, easing=LinearEasing),RepeatMode.Restart),label="refresh-angle")
-    Surface(onClick=onClick,enabled=!refreshing,shape=RoundedCornerShape(if(compact)14.dp else 16.dp),
-        color=Color(0xFF102A29),border=BorderStroke(1.dp,if(refreshing)PAqua.copy(alpha=.65f)else PMint.copy(alpha=.35f))) {
-        Row(Modifier.padding(horizontal=if(compact)10.dp else 13.dp,vertical=if(compact)9.dp else 11.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(if(compact)25.dp else 29.dp).clip(CircleShape).background(Brush.radialGradient(listOf(PMint.copy(alpha=.28f),PAqua.copy(alpha=.08f)))),
-                contentAlignment=Alignment.Center) {
-                Icon(if(refreshing)Icons.Default.Sync else Icons.Default.Refresh,null,tint=if(refreshing)PAqua else PMint,
-                    modifier=Modifier.size(17.dp).graphicsLayer { rotationZ=if(refreshing)angle else 0f })
+    val angle by motion.animateFloat(0f,360f,infiniteRepeatable(tween(900,easing=LinearEasing),RepeatMode.Restart),label="refresh-angle")
+    Row(Modifier.clickable(enabled=!refreshing,onClick=onClick).padding(horizontal=2.dp,vertical=5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.size(if(compact)31.dp else 35.dp),contentAlignment=Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(PMint.copy(alpha=.12f),style=Stroke(1.dp.toPx()))
+                drawArc(Brush.sweepGradient(listOf(Color.Transparent,PAqua,PMint,Color.Transparent)),if(refreshing)angle else 215f,if(refreshing)100f else 82f,false,style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
             }
-            Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                Text(if(refreshing)pl(english,"در حال بررسی","SCANNING") else pl(english,"تازه‌سازی","REFRESH"),
-                    color=if(refreshing)PAqua else PMint,fontSize=if(compact)8.sp else 9.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
-                Text(if(refreshing)pl(english,"دریافت و سنجش مسیرها","Updating routes") else pl(english,"بررسی مسیرها","Check routes"),
-                    color=PMuted,fontSize=7.sp)
-            }
+            Icon(if(refreshing)Icons.Default.Sync else Icons.Default.Refresh,null,tint=if(refreshing)PAqua else PMint,
+                modifier=Modifier.size(16.dp).graphicsLayer { rotationZ=if(refreshing)angle else 0f })
+        }
+        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+            Text(if(refreshing)pl(english,"در حال بررسی","SCANNING") else pl(english,"به‌روزرسانی","REFRESH"),
+                color=if(refreshing)PAqua else PMint,fontSize=if(compact)8.sp else 9.sp,fontWeight=FontWeight.Black,letterSpacing=.35.sp)
+            Text(if(refreshing)pl(english,"سنجش مسیرها","Testing routes") else pl(english,"بررسی دوباره","Check again"),color=PMuted,fontSize=7.sp)
         }
     }
 }
 
 @Composable private fun PRouteHero(english:Boolean,free:Boolean,refreshing:Boolean,onRefresh:()->Unit) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF123B3A),Color(0xFF10242D),Color(0xFF101B20))))
-        .border(1.dp,PAqua.copy(alpha=.22f),RoundedCornerShape(22.dp)).padding(15.dp)) {
-        Box(Modifier.align(Alignment.TopEnd).size(116.dp).clip(CircleShape)
-            .background(Brush.radialGradient(listOf(PMint.copy(alpha=.16f),Color.Transparent))))
-        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(if(free)"YEKI  /  OPEN NETWORK" else "YEKI  /  ROUTE INTELLIGENCE",
-                        color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(free)pl(english,"شبکهٔ آزاد","OPEN NETWORK") else pl(english,"مرکز مسیریابی","ROUTE CONTROL"),
-                        color=PWhite,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-.8).sp)
-                    Text(if(free)pl(english,"مسیرهای عمومی را بررسی کن و اتصال واقعی را بسنج.","Inspect public routes and validate a real tunnel.")
-                        else pl(english,"مسیر مناسب را با وضعیت و تأخیر اندازه‌گیری‌شده انتخاب کن.","Choose a route using measured status and latency."),
-                        color=PMuted,fontSize=9.sp,lineHeight=14.sp)
+    val motion=rememberInfiniteTransition(label="route-hero-motion")
+    val sweep by motion.animateFloat(0f,360f,infiniteRepeatable(tween(24000,easing=LinearEasing)),label="route-hero-sweep")
+    Column(Modifier.fillMaxWidth().padding(top=9.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.width(17.dp).height(2.dp).background(Brush.horizontalGradient(listOf(PMint,PAqua))))
+                    Text(if(free)"YEKI  /  OPEN NETWORK" else "YEKI  /  ROUTE INTELLIGENCE",color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
                 }
-                Box(Modifier.padding(start=8.dp)) {
-                    PRefreshControl(english,refreshing,true,onRefresh)
-                }
+                Text(if(free)pl(english,"شبکهٔ آزاد","OPEN NETWORK") else pl(english,"مرکز مسیریابی","ROUTE CONTROL"),
+                    color=PWhite,fontSize=27.sp,fontWeight=FontWeight.Black,letterSpacing=(-1.1).sp)
+                Text(if(free)pl(english,"مسیرهای عمومی را بررسی کن؛ اتصال واقعی را بسنج.","Inspect public routes. Validate the tunnel.")
+                    else pl(english,"انتخاب مسیر بر پایهٔ وضعیت و تأخیر واقعی.","Choose using measured status and latency."),
+                    color=PMuted,fontSize=9.sp,lineHeight=14.sp)
             }
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(if(refreshing)PAqua else PMint))
-                Text(if(refreshing)pl(english,"در حال همگام‌سازی و سنجش","SYNC AND DIAGNOSTICS IN PROGRESS")
-                    else pl(english,"سامانهٔ پایش مسیر Yeki فعال است","YEKI ROUTE MONITOR READY"),
-                    color=if(refreshing)PAqua else PMint,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=.45.sp)
-            }
+            Spacer(Modifier.width(8.dp))
+            PRefreshControl(english,refreshing,true,onRefresh)
         }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Canvas(Modifier.weight(1f).height(13.dp)) {
+                drawLine(Brush.horizontalGradient(listOf(PMint.copy(alpha=.55f),PAqua.copy(alpha=.18f),Color.Transparent)),Offset.Zero,Offset(size.width,size.height),1.dp.toPx())
+                val x=(sweep/360f)*size.width
+                drawCircle(PMint.copy(alpha=.22f),5.dp.toPx(),Offset(x,size.height*.5f))
+                drawCircle(PMint,1.8.dp.toPx(),Offset(x,size.height*.5f))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(if(refreshing)pl(english,"در حال همگام‌سازی","SYNCING") else pl(english,"پایش مسیر Yeki فعال","YEKI MONITOR ACTIVE"),
+                color=if(refreshing)PAqua else PMint,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=.4.sp)
+        }
+        HorizontalDivider(color=PLine.copy(alpha=.75f),thickness=.7.dp)
     }
 }
 
