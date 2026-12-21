@@ -1,6 +1,7 @@
 package com.yekivpn.app
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -215,105 +216,101 @@ internal fun YekiHomeScreen(
     usage: SubscriptionUsage?, onServers: () -> Unit, onFree: () -> Unit,
     onActivate: () -> Unit, onConnect: () -> Unit
 ) {
-    val connected=connectionStatus=="connected"
-    val accent=if(connected)Color(0xFF42E8D5) else Color(0xFF9B8CFF)
-    LazyColumn(
-        Modifier.fillMaxSize().background(Color(0xFF090A17)),
-        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=8.dp,bottom=22.dp),
-        verticalArrangement=Arrangement.spacedBy(13.dp)
-    ) {
+    val connected = connectionStatus == "connected"
+    val connecting = connectionStatus == "connecting" || connectionStatus == "disconnecting"
+    val stateColor = if (connected) Color(0xFF55D2FF) else if (connecting) Color(0xFFFFD15C) else Color(0xFF7288FF)
+    val bg = Color(0xFF202D43)
+    val blue = Color(0xFF536BFA)
+    val cyan = Color(0xFF55D2FF)
+    LazyColumn(Modifier.fillMaxSize().background(bg), contentPadding=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text("YEKI  /  PRIVATE NETWORK",color=Color(0xFF9B8CFF),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(nLabel(english,"اینترنت آزاد، با امضای یِکی","Your internet. Reimagined."),color=Color(0xFFF4F3FF),fontSize=22.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.65).sp)
-                    Text(nLabel(english,"محافظت هوشمند، بدون پیچیدگی","Intelligent protection. Effortless control."),color=Color(0xFF969BB8),fontSize=9.sp)
-                }
-                Box(Modifier.size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8B7CFF),Color(0xFF37DCCF)))),contentAlignment=Alignment.Center) {
-                    Text("Y",color=Color(0xFF090A17),fontSize=23.sp,fontWeight=FontWeight.Black)
-                }
-            }
-        }
-        item { YekiConnectSwitch(english,connectionStatus,onConnect) }
-        item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF14162B)).border(1.dp,Color(0xFF2D3158),RoundedCornerShape(18.dp)).clickable(onClick=onServers).padding(horizontal=14.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF25234A)),contentAlignment=Alignment.Center) {
-                    Icon(Icons.Default.Public,null,tint=Color(0xFF9B8CFF),modifier=Modifier.size(21.dp))
-                }
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text(nLabel(english,"موقعیت فعلی اتصال","CURRENT LOCATION"),color=Color(0xFF969BB8),fontSize=7.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
-                    Text(server?:nLabel(english,"انتخاب هوشمند","Smart location"),color=Color(0xFFF4F3FF),fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                }
-                Text(nLabel(english,"تغییر","CHANGE"),color=Color(0xFF9B8CFF),fontSize=8.sp,fontWeight=FontWeight.Black)
-                Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF9B8CFF),modifier=Modifier.size(18.dp))
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    Triple(serverCount,nLabel(english,"موقعیت","LOCATIONS"),Color(0xFF9B8CFF)),
-                    Triple(readyServerCount,nLabel(english,"پاسخ‌گو","REACHABLE"),Color(0xFF42E8D5)),
-                    Triple(freeServerCount,nLabel(english,"رایگان","FREE ROUTES"),Color(0xFFFFC56E))
-                ).forEach { (value,label,tint) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF111329)).padding(horizontal=11.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Text(value.toString(),color=tint,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
-                        Text(label,color=Color(0xFF969BB8),fontSize=7.sp,fontWeight=FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().padding(top=4.dp,bottom=1.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(nLabel(english,"دسترسی سریع","QUICK ACCESS"),color=Color(0xFFF4F3FF),fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.1.sp)
+            Row(Modifier.fillMaxWidth().padding(top=4.dp), verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF344760)),contentAlignment=Alignment.Center){Icon(Icons.Default.Menu,null,tint=Color.White,modifier=Modifier.size(19.dp))}
                 Spacer(Modifier.weight(1f))
-                Text("03",color=Color(0xFF656A8A),fontSize=8.sp,fontWeight=FontWeight.Bold)
+                Row(Modifier.clip(RoundedCornerShape(22.dp)).background(Color(0xFF3A286B)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.Star,null,tint=Color(0xFFFFD45C),modifier=Modifier.size(15.dp)); Spacer(Modifier.width(6.dp))
+                    Text("Yeki Premium",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF344760)),contentAlignment=Alignment.Center){Icon(Icons.Default.Settings,null,tint=Color.White,modifier=Modifier.size(19.dp))}
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                listOf(
-                    Triple(Icons.Default.Dns,nLabel(english,"سرورها","SERVERS"),onServers),
-                    Triple(Icons.Default.Wifi,nLabel(english,"رایگان","FREE"),onFree),
-                    Triple(Icons.Default.VpnKey,nLabel(english,"اشتراک","ACCESS"),onActivate)
-                ).forEachIndexed { index,item ->
-                    val tint=when(index){0->Color(0xFF9B8CFF);1->Color(0xFF42E8D5);else->Color(0xFFFFC56E)}
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(Color(0xFF14162B)).clickable(onClick=item.third).padding(vertical=13.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                        Icon(item.first,null,tint=tint,modifier=Modifier.size(21.dp))
-                        Text(item.second,color=Color(0xFFE9E8FA),fontSize=8.sp,fontWeight=FontWeight.Bold)
-                    }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center) {
+                Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A286B)).padding(horizontal=13.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Default.VerifiedUser,null,tint=Color.White,modifier=Modifier.size(14.dp)); Spacer(Modifier.width(6.dp))
+                    Text(if(connected)nLabel(english,"اتصال امن برقرار است","CONNECTION SECURE") else if(connecting)nLabel(english,"در حال اتصال","CONNECTING") else nLabel(english,"آمادهٔ اتصال","READY TO CONNECT"),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)
                 }
             }
         }
-        if(usage!=null) item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF14162B)).border(1.dp,Color(0xFF2D3158),RoundedCornerShape(17.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(nLabel(english,"مصرف اشتراک","DATA USAGE"),color=Color(0xFF969BB8),fontSize=7.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
-                        Text(subscriptionBytes(usage.remaining)+" "+nLabel(english,"باقی‌مانده","LEFT"),color=accent,fontSize=15.sp,fontWeight=FontWeight.ExtraBold)
+        item {
+            Box(Modifier.fillMaxWidth().height(250.dp),contentAlignment=Alignment.Center) {
+                Canvas(Modifier.size(250.dp)) {
+                    val c=Offset(size.width/2f,size.height/2f); val r=size.minDimension*.42f
+                    drawCircle(Color(0xFF657FFF).copy(alpha=.10f),size.minDimension*.49f,c)
+                    listOf(.55f,.70f,.86f,1f).forEachIndexed{i,f->drawCircle(Color(0xFF9BB1FF).copy(alpha=.12f+i*.035f),r*f,c,style=Stroke(width=(1.2f+i*.45f).dp.toPx()))}
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF6A8BFF).copy(alpha=.28f),Color.Transparent),c,r*1.3f),r*1.3f,c)
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent,cyan,blue,Color.Transparent)),205f,128f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(width=3.dp.toPx(),cap=StrokeCap.Round))
+                }
+                Surface(onClick=onConnect,modifier=Modifier.size(136.dp),shape=CircleShape,color=Color(0xFF4C35A7),border=BorderStroke(7.dp,Color(0xFF9DAAFF)),shadowElevation=18.dp) {
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF8B9CFF),Color(0xFF5146CF),Color(0xFF33266F)))),contentAlignment=Alignment.Center) {
+                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.PowerSettingsNew,null,tint=Color.White,modifier=Modifier.size(34.dp))
+                            Text(if(connected)nLabel(english,"قطع","STOP") else nLabel(english,"شروع","START"),color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Light,letterSpacing=1.2.sp)
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Default.DataUsage,null,tint=accent,modifier=Modifier.size(20.dp))
+                }
+            }
+            Text(if(connected)nLabel(english,"متصل","CONNECTED") else if(connecting)nLabel(english,"در حال اتصال","CONNECTING") else nLabel(english,"قطع","DISCONNECTED"),Modifier.fillMaxWidth(),color=stateColor,fontSize=14.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+        }
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(blue).clickable(onClick=onServers).padding(horizontal=13.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(nFlag(server?: "USA"),fontSize=24.sp); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text(nLabel(english,"موقعیت","LOCATION"),color=Color.White.copy(alpha=.78f),fontSize=9.sp)
+                    Text(server?:nLabel(english,"انتخاب هوشمند","Smart location"),color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Default.ExpandMore,null,tint=Color.White,modifier=Modifier.size(22.dp))
+            }
+        }
+        item {
+            val metrics=listOf(
+                Triple(nLabel(english,"سرورها","SERVERS"),serverCount.toString(),blue),
+                Triple(nLabel(english,"پینگ","PING"),"—",Color(0xFF16BFD2)),
+                Triple(nLabel(english,"رایگان","FREE"),freeServerCount.toString(),blue),
+                Triple(nLabel(english,"پاسخ‌گو","ONLINE"),readyServerCount.toString(),Color(0xFF16BFD2))
+            )
+            Column(verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                metrics.chunked(2).forEach { group -> Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    group.forEach { m -> Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(m.third).padding(horizontal=13.dp,vertical=11.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Text(m.first,color=Color.White.copy(alpha=.78f),fontSize=9.sp); Text(m.second,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                    } }
+                } }
+            }
+        }
+        if(hasSubscription && usage!=null) item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF2B3A52)).padding(13.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(nLabel(english,"مصرف اشتراک","DATA USAGE"),color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    Spacer(Modifier.weight(1f)); Text(subscriptionBytes(usage.remaining)+" "+nLabel(english,"باقی‌مانده","LEFT"),color=cyan,fontSize=9.sp,fontWeight=FontWeight.Bold)
                 }
                 val fraction=if(usage.total>0L)(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)else 0f
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0xFF2A2D4C))) {
-                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF8B7CFF),Color(0xFF42E8D5)))))
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text(nLabel(english,"مصرف‌شده ","USED ")+subscriptionBytes(usage.used),color=Color(0xFF969BB8),fontSize=8.sp)
-                    Text(nLabel(english,"کل ","TOTAL ")+subscriptionBytes(usage.total),color=Color(0xFF969BB8),fontSize=8.sp)
-                }
+                LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),color=cyan,trackColor=Color(0xFF465872))
             }
         }
-        if(!hasSubscription) item {
-            Row(Modifier.fillMaxWidth().clickable(onClick=onActivate).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Default.LockOpen,null,tint=Color(0xFFFFC56E),modifier=Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(nLabel(english,"برای امکانات کامل، کلید اختصاصی یِکی را فعال کن","Unlock your Yeki access key"),color=Color(0xFFFFC56E),fontSize=8.sp,fontWeight=FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.ArrowForward,null,tint=Color(0xFFFFC56E),modifier=Modifier.size(14.dp))
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick=onFree,modifier=Modifier.weight(1f).height(44.dp),shape=RoundedCornerShape(9.dp),colors=ButtonDefaults.buttonColors(containerColor=blue)) {
+                    Icon(Icons.Default.Wifi,null,modifier=Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(nLabel(english,"سرور رایگان","FREE SERVERS"),fontSize=9.sp,fontWeight=FontWeight.Bold)
+                }
+                OutlinedButton(onClick=onActivate,modifier=Modifier.weight(1f).height(44.dp),shape=RoundedCornerShape(9.dp),border=BorderStroke(1.dp,Color(0xFF8FA5C6))) {
+                    Icon(Icons.Default.Key,null,tint=Color.White,modifier=Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(nLabel(english,"اشتراک","SUBSCRIPTION"),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                }
             }
         }
     }
 }
+
 @Composable
 private fun HomeActionTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
