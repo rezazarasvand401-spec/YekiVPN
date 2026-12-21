@@ -90,7 +90,8 @@ private const val FREE_SERVER_CATALOG_VERSION = 9
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
 private val FREE_SERVER_SOURCES = listOf(
     "https://radarhub.top/v2ray.txt",
-    "https://raw.githubusercontent.com/735754647/Free-Nodes/main/v2ray-raw.txt",
+    "https://raw.githubusercontent.com/3inker/v2ray-subscription/main/subs/all_not_ru.txt",
+    "https://735754647.github.io/Free-Nodes/v2ray-raw.txt",
     "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt",
     "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/vless.txt"
 )
