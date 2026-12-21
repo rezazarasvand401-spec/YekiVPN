@@ -993,11 +993,15 @@ private fun YekiApp() {
             if (due && !refreshingFreeServers) {
                 refreshingFreeServers = true
                 try {
-                    val verified = loadFreeServerCatalog()
-                    if (verified.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
-                    freeServers = verified
-                    selectedFreeServer = verified.first().tag
-                    prefs.edit().putString("free_server_catalog", encodeServerCache(verified))
+                    val catalog = loadFreeServerCatalog()
+                    if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
+                    val measured = if (vpnState.status != "connected" && vpnState.status != "connecting") pingServerCatalog(catalog) { progress ->
+                        freeServers = progress
+                        prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
+                    } else catalog
+                    freeServers = measured
+                    if (selectedFreeServer.isBlank() || measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.first().tag
+                    prefs.edit().putString("free_server_catalog", encodeServerCache(measured))
                         .putString("selected_free_server", selectedFreeServer)
                         .putLong("free_server_sync_at", System.currentTimeMillis())
                         .putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
