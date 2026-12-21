@@ -668,14 +668,14 @@ private fun YekiApp() {
                                         refreshingFreeServers = true
                                         freeServerError = null
                                         try {
-                                            val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
+                                            val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL, 10 * 1024 * 1024) }
                                             val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                                             freeServers = parsed
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
                                             val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                                             freeServers = measured
                                             if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).apply()
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
