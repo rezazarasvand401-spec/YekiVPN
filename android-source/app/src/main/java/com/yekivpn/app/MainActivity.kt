@@ -2068,114 +2068,79 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
     val context=LocalContext.current
     var showGuide by remember{mutableStateOf(false)}
     var showAbout by remember{mutableStateOf(false)}
-    val bg=Color(0xFF090B10)
-    val panel=Color(0xFF151923)
-    val line=Color(0xFF292F3D)
-    val ink=Color(0xFFF5F3EF)
-    val muted=Color(0xFF9298A7)
-    val mint=Color(0xFFFF7548)
-    val aqua=Color(0xFFA78BFA)
-    LazyColumn(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF111621),bg,Color(0xFF0D1018)))),
-        contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),
-        verticalArrangement=Arrangement.spacedBy(13.dp)
-    ){
+    val bg=Color(0xFF0A0E0C); val ink=Color(0xFFF4F6F0); val muted=Color(0xFF9AA59B)
+    val line=Color(0xFF2A342D); val accent=Color(0xFFC5F36B); val surface=Color(0xFF151B17)
+    LazyColumn(Modifier.fillMaxSize().background(bg),contentPadding=PaddingValues(horizontal=18.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
         item{
-            Column(Modifier.fillMaxWidth().padding(top=3.dp,bottom=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Text(if(english)"YEKI / SYSTEM PREFERENCES" else "YEKI / تنظیمات سیستم",color=aqua,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-                Text(if(english)"Settings" else "تنظیمات برنامه",color=ink,fontSize=20.sp,fontWeight=FontWeight.Bold,lineHeight=25.sp)
-                Text(if(english)"One consistent control space for your Yeki experience." else "زبان، ظاهر، راهنما و به‌روزرسانی؛ هماهنگ با بقیهٔ برنامه.",color=muted,fontSize=10.sp,lineHeight=16.sp)
+            Column(Modifier.padding(top=10.dp,bottom=15.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text("YEKI  /  PREFERENCES",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
+                Text(txEnFirst(english,"تنظیمات","Settings"),color=ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold)
+                Text(txEnFirst(english,"کنترل‌های برنامه و تجربهٔ اتصال","App controls and connection experience"),color=muted,fontSize=9.sp)
             }
         }
         item{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-                Text(if(english)"PREFERENCES" else "ترجیحات برنامه",color=mint,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Icon(Icons.Default.Language,null,tint=aqua,modifier=Modifier.size(19.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                        Text(if(english)"Interface language" else "زبان برنامه",color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
-                        Text(if(english)"English" else "فارسی",color=muted,fontSize=9.sp)
-                    }
-                    Surface(onClick=onLanguage,color=Color(0xFF34231F),shape=RoundedCornerShape(10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,mint.copy(alpha=.45f))){
-                        Text(if(english)"SWITCH TO FA" else "تغییر زبان",Modifier.padding(horizontal=12.dp,vertical=9.dp),color=mint,fontSize=8.sp,fontWeight=FontWeight.Black)
-                    }
+            Row(Modifier.fillMaxWidth().clickable(onClick=onLanguage).padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+                Icon(Icons.Default.Language,null,tint=accent,modifier=Modifier.size(20.dp));Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    Text(txEnFirst(english,"زبان برنامه","App language"),color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    Text(if(english)"English" else "فارسی",color=muted,fontSize=9.sp)
                 }
+                Text(txEnFirst(english,"تغییر","CHANGE"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)
+                Icon(Icons.Default.ChevronRight,null,tint=muted)
             }
+            HorizontalDivider(color=line)
         }
         item{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
-                Text(if(english)"APPEARANCE" else "پوستهٔ برنامه",color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                Text(if(english)"Choose your atmosphere" else "فضای دلخواهت را انتخاب کن",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                Text(if(english)"Your choice is saved on this device." else "انتخابت روی همین دستگاه ذخیره می‌شود.",color=muted,fontSize=8.sp)
+            Column(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Text(txEnFirst(english,"ظاهر برنامه","APPEARANCE"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(txEnFirst(english,"پوستهٔ دلخواهت را انتخاب کن","Choose your appearance"),color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                    listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Midnight","نیمه‌شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
+                    listOf("yeki" to txEnFirst(english,"یِکی","Yeki"),"midnight" to txEnFirst(english,"نیمه‌شب","Midnight"),"forest" to txEnFirst(english,"جنگل","Forest"),"light" to txEnFirst(english,"روشن","Light")).forEach{(id,label)->
                         val chosen=selectedTheme==id
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                .background(if(chosen)Color(0xFF34231F) else Color(0xFF171B25))
-                                .border(1.dp,if(chosen)mint else line,RoundedCornerShape(11.dp))
-                                .clickable{onTheme(id)}.padding(vertical=10.dp),
-                            horizontalAlignment=Alignment.CenterHorizontally,
-                            verticalArrangement=Arrangement.spacedBy(5.dp)
-                        ){
-                            Box(Modifier.size(19.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
-                            Text(label,color=if(chosen)mint else muted,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
-                            if(chosen)Icon(Icons.Default.CheckCircle,null,tint=mint,modifier=Modifier.size(12.dp))
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if(chosen)Color(0xFF26351E)else surface).border(1.dp,if(chosen)accent else line,RoundedCornerShape(9.dp)).clickable{onTheme(id)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE9EFE8);"midnight"->Color(0xFF8F9DA8);"forest"->Color(0xFF66D9C0);else->accent}))
+                            Text(label,color=if(chosen)accent else muted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
                         }
                     }
                 }
             }
+            HorizontalDivider(color=line)
         }
         item{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(horizontal=13.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
-                Text(if(english)"HELP & SUPPORT" else "راهنما و پشتیبانی",Modifier.padding(top=8.dp,bottom=3.dp),color=aqua,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
-                RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Contact Yeki support","ارتباط با پشتیبانی یِکی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
-                HorizontalDivider(color=line.copy(alpha=.75f))
-                RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · routes · Smart Connect","فعال‌سازی · سرورها · اتصال هوشمند")){showGuide=true}
+            Column(Modifier.fillMaxWidth().padding(vertical=5.dp)){
+                Text(txEnFirst(english,"راهنما و پشتیبانی","HELP & SUPPORT"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp,modifier=Modifier.padding(top=12.dp,bottom=4.dp))
+                RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"پشتیبانی Yeki","Yeki support"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
+                HorizontalDivider(color=line)
+                RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"راهنمای اتصال","Connection guide"),txEnFirst(english,"فعال‌سازی · انتخاب سرور · اتصال","Activation · locations · connect")){showGuide=true}
             }
         }
         item{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-                Text(if(english)"APPLICATION UPDATES" else "به‌روزرسانی برنامه",color=mint,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
-                Text(if(english)"YekiVPN update center" else "مرکز به‌روزرسانی YekiVPN",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                Text(if(english)"Check and install app updates using the existing update system." else "بررسی و نصب نسخه‌های جدید با همان سامانهٔ به‌روزرسانی فعلی.",color=muted,fontSize=8.sp)
+            Column(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(txEnFirst(english,"به‌روزرسانی برنامه","APP UPDATES"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(txEnFirst(english,"همیشه از نسخهٔ رسمی و امن استفاده کن.","Keep YekiVPN up to date."),color=muted,fontSize=9.sp)
                 AppUpdateCard(english)
             }
+            HorizontalDivider(color=line)
         }
         item{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(horizontal=13.dp,vertical=5.dp)){
-                RSettingRow(Icons.Default.Info,txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),"YEKI VPN · ANDROID"){showAbout=true}
-            }
+            RSettingRow(Icons.Default.Info,txEnFirst(english,"دربارهٔ YekiVPN","About YekiVPN"),"YEKI VPN  ·  ANDROID"){showAbout=true}
+            Text("YEKI  /  PRIVATE BY DESIGN",color=muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp,modifier=Modifier.fillMaxWidth().padding(vertical=14.dp),textAlign=TextAlign.Center)
         }
-        item{Text("YEKI  /  PRIVATE BY DESIGN",color=muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.3.sp,modifier=Modifier.fillMaxWidth().padding(vertical=10.dp),textAlign=TextAlign.Center)}
     }
-    if(showGuide)AlertDialog(
-        onDismissRequest={showGuide=false},
-        title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=ink)},
-        text={Text(txEnFirst(english,"1. Add your key in Subscription.\n2. Select your active service.\n3. Open Servers and choose Smart Route or a node.\n4. Return Home and connect.\n\nFor a fresh latency test, disconnect VPN first.","۱. کلید را در بخش اشتراک وارد کن.\n۲. سرویس فعال را انتخاب کن.\n۳. در بخش سرورها مسیر هوشمند یا یک سرور را انتخاب کن.\n۴. به خانه برگرد و متصل شو.\n\nبرای سنجش تازهٔ پینگ، ابتدا VPN را قطع کن."),color=muted)},
-        confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=mint)}},
-        containerColor=panel
-    )
-    if(showAbout)AlertDialog(
-        onDismissRequest={showAbout=false},
-        title={Text("YEKI VPN",color=ink)},
-        text={Text(txEnFirst(english,"Private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot.","اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی."),color=muted)},
-        confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=mint)}},
-        containerColor=panel
-    )
+    if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"راهنمای اتصال","Connection guide"),color=ink)},text={Text(txEnFirst(english,"۱. در بخش حساب، کلید خود را فعال کن.\n۲. از بخش سرورها یک موقعیت یا انتخاب هوشمند را برگزین.\n۳. به خانه برگرد و اتصال را روشن کن.\n۴. برای سنجش پینگ تازه، ابتدا VPN را قطع کن.","1. Activate your key in Account.\n2. Choose a location or Smart Route.\n3. Return Home and connect.\n4. Disconnect VPN before a fresh latency scan."),color=muted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=accent)}},containerColor=surface)
+    if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=ink)},text={Text(txEnFirst(english,"اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی.","Private connectivity powered by Xray, with subscription management through the Yeki Telegram bot."),color=muted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=accent)}},containerColor=surface)
 }
 
 @Composable
 private fun RSettingRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,onClick:()->Unit){
-    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-        Icon(icon,null,tint=Color(0xFFA78BFA),modifier=Modifier.size(19.dp))
-        Spacer(Modifier.width(11.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+        Icon(icon,null,tint=Color(0xFF66D9C0),modifier=Modifier.size(19.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(title,color=Color(0xFFF5F3EF),fontWeight=FontWeight.Bold,fontSize=10.sp)
-            Text(detail,color=Color(0xFF9298A7),fontSize=8.sp)
+            Text(title,color=Color(0xFFF4F6F0),fontWeight=FontWeight.Bold,fontSize=10.sp)
+            Text(detail,color=Color(0xFF9AA59B),fontSize=8.sp)
         }
-        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF9298A7),modifier=Modifier.size(15.dp))
+        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF718077),modifier=Modifier.size(15.dp))
     }
 }
 
