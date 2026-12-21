@@ -2137,7 +2137,7 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
                             horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(5.dp)
                         ){
-                            Box(Modifier.size(19.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF}))
+                            Box(Modifier.size(19.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
                             Text(label,color=if(chosen)mint else muted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
                             if(chosen)Icon(Icons.Default.CheckCircle,null,tint=mint,modifier=Modifier.size(12.dp))
                         }
