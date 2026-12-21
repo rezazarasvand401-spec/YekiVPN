@@ -143,38 +143,57 @@ internal fun YekiPremiumServersScreen(
         servers.filter { (search.isBlank() || it.name.contains(search,true) || it.host.contains(search,true) || it.protocol.contains(search,true)) &&
             (filter!="ready" || it.online==true) && (filter!="favorites" || it.tag in favorites) }
     }
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))).padding(horizontal=18.dp)) {
-        PHeading("YEKI  /  ROUTE INTELLIGENCE",pl(english,"مسیر اتصال","CONNECTION ROUTES"),pl(english,"مسیر مناسب را با وضعیت و تأخیر واقعی انتخاب کن.","Choose a route using measured reachability and latency.")) {
-            IconButton(onClick=onRefresh,enabled=!refreshing) { if(refreshing) CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp) else Icon(Icons.Default.Refresh,null,tint=PMint) }
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D2226),PBg,Color(0xFF091511)))).padding(horizontal=17.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top=5.dp,bottom=9.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text("YEKI  /  ROUTE INTELLIGENCE",color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
+                Text(pl(english,"سرورهای اتصال","CONNECTION SERVERS"),color=PWhite,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-.6).sp)
+                Text(pl(english,"مسیرت را بر اساس وضعیت و پینگ واقعی انتخاب کن","Choose a route by measured status and latency"),color=PMuted,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(PSurface).clickable(enabled=!refreshing,onClick=onRefresh),contentAlignment=Alignment.Center) {
+                if(refreshing) CircularProgressIndicator(Modifier.size(18.dp),color=PMint,strokeWidth=2.dp)
+                else Icon(Icons.Default.Refresh,null,tint=PMint,modifier=Modifier.size(20.dp))
+            }
         }
-        Spacer(Modifier.height(15.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(PSurface).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-            Icon(Icons.Default.Search,null,tint=PMuted,modifier=Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            BasicTextField(search,{search=it},Modifier.weight(1f),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=PWhite,fontSize=11.sp),decorationBox={inner->if(search.isEmpty())Text(pl(english,"جست‌وجوی کشور، سرور یا آدرس","Search country, server or address"),color=PMuted,fontSize=10.sp);inner()})
-            if(search.isNotEmpty()) IconButton(onClick={search=""},modifier=Modifier.size(22.dp)){Icon(Icons.Default.Close,null,tint=PMuted,modifier=Modifier.size(15.dp))}
+            Icon(Icons.Default.Search,null,tint=PAqua,modifier=Modifier.size(18.dp))
+            Spacer(Modifier.width(9.dp))
+            Box(Modifier.weight(1f)) {
+                if(search.isEmpty()) Text(pl(english,"جست‌وجوی کشور، نام یا آدرس سرور","Search country, name or server address"),color=PMuted,fontSize=10.sp)
+                BasicTextField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=PWhite,fontSize=11.sp))
+            }
+            if(search.isNotEmpty()) Icon(Icons.Default.Close,null,tint=PMuted,modifier=Modifier.size(16.dp).clickable{search=""})
         }
-        Spacer(Modifier.height(11.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(17.dp),verticalAlignment=Alignment.CenterVertically) {
-            listOf("all" to pl(english,"همه","ALL"),"ready" to pl(english,"پاسخ‌گو","READY"),"favorites" to pl(english,"نشان‌شده","SAVED")).forEach { (id,label)->
+        Spacer(Modifier.height(9.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+            listOf("all" to pl(english,"همه","ALL"),"ready" to pl(english,"پاسخ‌گو","ONLINE"),"favorites" to pl(english,"علاقه‌مندی","SAVED")).forEach { (id,label) ->
                 val active=filter==id
-                Column(Modifier.clickable{filter=id}.padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text(label,color=if(active)PMint else PMuted,fontSize=9.sp,fontWeight=FontWeight.Bold)
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if(active)PMint else Color.Transparent))
+                Surface(onClick={filter=id},shape=RoundedCornerShape(9.dp),color=if(active)Color(0xFF203B30)else Color(0xFF101B1E),border=BorderStroke(1.dp,if(active)PMint.copy(alpha=.65f)else PLine)) {
+                    Text(label,Modifier.padding(horizontal=12.dp,vertical=7.dp),color=if(active)PMint else PMuted,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("${filtered.size} / ${servers.size}",color=PMuted,fontSize=8.sp)
+            Text("${filtered.size}/${servers.size}",color=PMuted,fontSize=9.sp,fontWeight=FontWeight.Bold)
         }
-        Row(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text(pl(english,"وضعیت اتصال","NETWORK STATUS"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
-            Text(if(vpnStatus=="connected")pl(english,"محافظت فعال","PROTECTED") else pl(english,"آمادهٔ انتخاب","READY TO SELECT"),color=if(vpnStatus=="connected")PAqua else PMint,fontSize=8.sp,fontWeight=FontWeight.Black)
+        Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=7.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if(vpnStatus=="connected")PAqua else PMint))
+            Spacer(Modifier.width(7.dp))
+            Text(if(vpnStatus=="connected")pl(english,"اتصال محافظت‌شده فعال است","PROTECTED CONNECTION") else pl(english,"آمادهٔ انتخاب سرور","READY TO SELECT"),color=if(vpnStatus=="connected")PAqua else PMint,fontSize=8.sp,fontWeight=FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(lastSync?.let { pl(english,"به‌روزرسانی $it","Updated $it") } ?: pl(english,"هنوز همگام‌سازی نشده","NOT SYNCED"),color=PMuted,fontSize=7.sp,maxLines=1)
         }
-        if(syncError!=null) Text(syncError,color=PRed,fontSize=9.sp,modifier=Modifier.padding(bottom=7.dp))
-        Text(lastSync?.let { pl(english,"آخرین بروزرسانی: $it","Last updated: $it") } ?: pl(english,"هنوز همگام‌سازی نشده","Not synchronized yet"),color=PMuted,fontSize=8.sp)
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=5.dp,bottom=18.dp)) {
-            items(filtered,key={it.tag}) { s -> PServerRow(s,s.tag==selected,s.tag in favorites,true,{onSelect(s.tag)},{onToggleFavorite(s.tag)}) }
-            if(filtered.isEmpty()) item { Text(pl(english,"سروری با این مشخصات پیدا نشد.","No routes match your search."),color=PMuted,fontSize=11.sp,modifier=Modifier.padding(24.dp)) }
+        if(syncError!=null) Text(syncError,color=PRed,fontSize=9.sp,modifier=Modifier.padding(bottom=5.dp))
+        HorizontalDivider(color=PLine.copy(alpha=.8f),thickness=.7.dp)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(top=3.dp,bottom=12.dp)) {
+            items(filtered,key={it.tag}) { server ->
+                PServerRow(server,server.tag==selected,server.tag in favorites,true,{onSelect(server.tag)},{onToggleFavorite(server.tag)})
+            }
+            if(filtered.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(top=38.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.TravelExplore,null,tint=PMuted,modifier=Modifier.size(30.dp))
+                    Text(pl(english,"سروری با این مشخصات پیدا نشد","No matching servers found"),color=PMuted,fontSize=11.sp)
+                }
+            }
         }
     }
 }
