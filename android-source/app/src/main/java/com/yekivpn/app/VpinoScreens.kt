@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
  * YekiVPN visual implementation based on the freely shared Vpino demo UI kit.
  * The original connection, activation, server and subscription callbacks are
  * intentionally preserved; this file changes presentation only.
+ * Source reference: free Vpino community demo, file 966307008375539967.
  */
 private val VpPurple = Color(0xFF5426E8)
 private val VpViolet = Color(0xFF8A35F2)
