@@ -1179,12 +1179,20 @@ private fun YekiApp() {
                                              freeServers = untested
                                              if (untested.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(untested)?.tag ?: untested.first().tag
                                              prefs.edit().putString("free_server_catalog", encodeServerCache(untested)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
-                                             val measured = pingServerCatalog(untested) { progress -> freeServers = progress; prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply() }
+                                             val tunnelActive = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
+                                             val measured = if (tunnelActive) untested else pingServerCatalog(untested) { progress ->
+                                                 freeServers = progress
+                                                 prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
+                                             }
                                              freeServers = measured
                                              prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
                                              val reachable = measured.count { it.online == true }
                                              freeServerError = null
-                                             message = "آزمایش تمام شد: ${measured.size} سرور دریافت شد؛ ${reachable} پورت پاسخ TCP داد. سلامت تونل فقط هنگام اتصال واقعی تأیید می‌شود."
+                                             message = if (tunnelActive) {
+                                                 "فهرست ${measured.size} سرور تازه شد؛ سنجش پورت برای جلوگیری از عبور آزمایش از تونل فعال انجام نشد."
+                                             } else {
+                                                 "آزمایش تمام شد: ${measured.size} سرور دریافت شد؛ ${reachable} پورت پاسخ TCP داد. سلامت تونل فقط هنگام اتصال واقعی تأیید می‌شود."
+                                             }
                                          } catch (e: CancellationException) { throw e }
                                          catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                          finally { refreshingFreeServers = false }
