@@ -2402,8 +2402,8 @@ private fun AetherTopHeader(english: Boolean) {
 
 @Composable
 private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,top=5.dp,bottom=9.dp).shadow(22.dp,RoundedCornerShape(26.dp)),
-        color=Color(0xD90C1A2B),shape=RoundedCornerShape(26.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color.White.copy(alpha=.14f))) {
+    Surface(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,top=5.dp,bottom=9.dp).shadow(18.dp,RoundedCornerShape(24.dp)),
+        color=AetherSurface,shape=RoundedCornerShape(24.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)) {
         Row(Modifier.fillMaxWidth().padding(5.dp),verticalAlignment=Alignment.CenterVertically) {
             val entries=listOf(
                 Triple(Tab.HOME,Icons.Default.Bolt,txEnFirst(english,"Home","خانه")),
@@ -2412,8 +2412,8 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
                 Triple(Tab.SETTINGS,Icons.Default.Tune,txEnFirst(english,"Settings","تنظیمات")))
             entries.forEach { (tab,icon,label) ->
                 val selected=current==tab
-                Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(selected)Color(0xFF68DFFF).copy(alpha=.16f)else Color.Transparent,
-                    shape=RoundedCornerShape(18.dp),border=if(selected)androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF68DFFF).copy(alpha=.5f))else null) {
+                Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(selected)AetherAcid.copy(alpha=.13f)else Color.Transparent,
+                    shape=RoundedCornerShape(18.dp),border=if(selected)androidx.compose.foundation.BorderStroke(1.dp,AetherAcid.copy(alpha=.45f))else null) {
                     Column(Modifier.padding(vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(icon,null,tint=if(selected)AetherAcid else AetherMuted,modifier=Modifier.size(19.dp))
                         Spacer(Modifier.height(4.dp))
