@@ -525,5 +525,17 @@ internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)-
 }
 
 @Composable internal fun AtelierStartupScreen(english:Boolean,ready:Boolean) {
-    Stage { Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) { HoloCore("connecting",{}) ; Spacer(Modifier.height(15.dp));Text("YekiVPN",color=White,fontSize=30.sp,fontWeight=FontWeight.Black);Eyebrow(if(ready)"SECURE NETWORK READY" else "INITIALIZING CORE",Mint) } }
+    val pulse=rememberInfiniteTransition(label="yeki-startup")
+    val scale by pulse.animateFloat(.97f,1.03f,infiniteRepeatable(tween(1000),RepeatMode.Reverse),label="startup-scale")
+    Box(Modifier.fillMaxSize().background(Void),contentAlignment=Alignment.Center) {
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(11.dp)) {
+            Box(Modifier.size(76.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(22.dp)).background(Mint),contentAlignment=Alignment.Center) {
+                Text("Y",color=Void,fontSize=48.sp,fontWeight=FontWeight.Black)
+            }
+            Text("YekiVPN",color=White,fontSize=28.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.6).sp)
+            Text(nLabel(english,"شبکهٔ خصوصی، آمادهٔ اتصال","PRIVATE NETWORK  /  INITIALIZING"),color=Dim,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.1.sp)
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(modifier=Modifier.width(90.dp).height(3.dp).clip(CircleShape),color=Mint,trackColor=Edge)
+        }
+    }
 }
