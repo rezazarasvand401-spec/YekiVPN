@@ -181,11 +181,22 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
                 line.startsWith("ss://", true)
         }
         .take(120)
-        .joinToString("\n")
-    if (candidates.isBlank()) {
+        .toList()
+    if (candidates.isEmpty()) {
         throw IllegalStateException("منبع رایگان هیچ لینک VLESS/VMess/Trojan/Shadowsocks معتبری ندارد.")
     }
-    val compatible = parseServerCatalog(candidates)
+
+    // Parse in small batches. A single stale public node must not poison the
+    // entire free catalog; if a batch fails, isolate and skip only bad lines.
+    val parsed = mutableListOf<ServerEntry>()
+    candidates.chunked(20).forEach { batch ->
+        val batchResult = runCatching { parseServerCatalog(batch.joinToString("\n")) }
+        val items = batchResult.getOrElse {
+            batch.flatMap { line -> runCatching { parseServerCatalog(line) }.getOrDefault(emptyList()) }
+        }
+        parsed += items
+    }
+    val compatible = parsed
         .filter(::isFreeXrayProtocol)
         .filter { it.host.isNotBlank() && it.port in 1..65535 }
         .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
@@ -537,7 +548,13 @@ private fun YekiApp() {
         }
     }
     LaunchedEffect(Unit) {
-        if (prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION || freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
+        val freeCatalogNeedsMigration = prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION
+        if (freeCatalogNeedsMigration) {
+            freeServers = emptyList()
+            selectedFreeServer = ""
+            prefs.edit().remove("free_server_catalog").remove("selected_free_server").apply()
+        }
+        if (freeCatalogNeedsMigration || freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
             refreshingFreeServers = true
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL, 10 * 1024 * 1024) }
