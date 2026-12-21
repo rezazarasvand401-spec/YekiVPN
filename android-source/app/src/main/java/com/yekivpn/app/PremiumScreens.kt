@@ -54,7 +54,7 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(kicker,color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-            Text(title,color=PWhite,fontSize=18.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.35).sp,lineHeight=22.sp)
+            Text(title,color=PWhite,fontSize=19.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.35).sp,lineHeight=24.sp)
             if(subtitle!=null) Text(subtitle,color=PMuted,fontSize=10.sp,lineHeight=15.sp)
         }
         if(action!=null) action()
@@ -77,7 +77,7 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 Text(if(free)"YEKI  /  OPEN NETWORK" else "YEKI  /  ROUTE INTELLIGENCE",
-                    color=PAqua,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=1.25.sp)
+                    color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.25.sp)
                 Text(if(free)pl(english,"شبکهٔ رایگان","FREE NETWORK") else pl(english,"سرورها","SERVERS"),
                     color=PWhite,fontSize=18.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.35).sp,lineHeight=22.sp)
                 Text(if(free)pl(english,"آزمون مسیرهای عمومی و بررسی اتصال واقعی.","Test public routes and validate the tunnel.")
@@ -93,7 +93,7 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
 @Composable private fun PStat(value:String,label:String,accent:Color=PMint,modifier:Modifier=Modifier) {
     Column(modifier.padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Text(value,color=accent,fontSize=19.sp,fontWeight=FontWeight.Black,maxLines=1)
-        Text(label,color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
+        Text(label,color=PMuted,fontSize=9.sp,fontWeight=FontWeight.Bold,maxLines=1)
     }
 }
 @Composable private fun PTextAction(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String?=null,accent:Color=PMint,onClick:()->Unit) {
@@ -102,7 +102,7 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text(title,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold)
-            if(detail!=null) Text(detail,color=PMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(detail!=null) Text(detail,color=PMuted,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
         Icon(Icons.Default.ChevronRight,null,tint=PMuted,modifier=Modifier.size(17.dp))
     }
@@ -114,7 +114,7 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
             .background(if(selected)Color(0xFF18372F)else PSurface)
             .border(1.dp,if(selected)PMint.copy(alpha=.78f)else PLine,RoundedCornerShape(15.dp))
-            .clickable(onClick=onSelect).padding(horizontal=11.dp,vertical=10.dp),
+            .clickable(onClick=onSelect).padding(horizontal=12.dp,vertical=11.dp),
         verticalAlignment=Alignment.CenterVertically
     ) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if(selected)Color(0xFF285541)else Color(0xFF14282A)),contentAlignment=Alignment.Center) {
@@ -123,9 +123,9 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(server.name,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(server.name,color=PWhite,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
             Text("${server.protocol.uppercase()}  ·  ${server.host}:${server.port}",color=PMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            if(selected) Text(pl(english,"مسیر انتخاب‌شده","SELECTED ROUTE"),color=PMint,fontSize=7.sp,fontWeight=FontWeight.Black,letterSpacing=.7.sp)
+            if(selected) Text(pl(english,"مسیر انتخاب‌شده","SELECTED ROUTE"),color=PMint,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=.7.sp)
         }
         Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Surface(color=pingColor.copy(alpha=.12f),shape=RoundedCornerShape(8.dp),border=BorderStroke(1.dp,pingColor.copy(alpha=.35f))) {
