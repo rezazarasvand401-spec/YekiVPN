@@ -286,7 +286,7 @@ internal fun AtelierServersScreen(
                         Surface(onClick={filter=id},modifier=Modifier.weight(1f),color=if(active)yekiThemeColor(0xFF263B2A)else yekiThemeColor(0xFF151F19),shape=RoundedCornerShape(11.dp),border=androidx.compose.foundation.BorderStroke(1.dp,if(active)B else L)){
                             Box(Modifier.padding(vertical=9.dp,horizontal=2.dp),contentAlignment=Alignment.Center){Text(label,color=if(active)B else M,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)}
                         }
-                    })
+                    }
                 }
                 if(protocols.size>1)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     (listOf("all") + protocols).take(5).forEach{id->
