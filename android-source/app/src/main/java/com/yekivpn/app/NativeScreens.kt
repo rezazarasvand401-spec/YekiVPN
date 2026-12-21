@@ -286,6 +286,18 @@ internal fun AtelierServersScreen(
     }
 }
 @Composable
+private fun subscriptionBytes(value: Long): String {
+    if (value < 1024L) return "$value B"
+    val units = arrayOf("KB", "MB", "GB", "TB")
+    var amount = value.toDouble()
+    var index = -1
+    do {
+        amount /= 1024.0
+        index++
+    } while (amount >= 1024.0 && index < units.lastIndex)
+    return String.format(java.util.Locale.US, "%.1f %s", amount, units[index])
+}
+
 internal fun AtelierSubscriptionScreen(
     english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
     selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit,
@@ -407,11 +419,11 @@ internal fun AtelierSubscriptionScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
                                     Text(nLabel(english, "مصرف‌شده", "USED"), color = M, fontSize = 8.sp)
-                                    Text(formatBytes(usage.used), color = I, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(subscriptionBytes(usage.used), color = I, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(nLabel(english, "باقی‌مانده", "REMAINING"), color = M, fontSize = 8.sp)
-                                    Text(formatBytes(usage.remaining), color = B, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(subscriptionBytes(usage.remaining), color = B, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else if (chosen) {
