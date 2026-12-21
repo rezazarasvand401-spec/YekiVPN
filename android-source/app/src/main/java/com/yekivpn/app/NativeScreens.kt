@@ -296,56 +296,318 @@ internal fun AtelierSubscriptionScreen(
     if(confirmRemove!=null)AlertDialog(onDismissRequest={confirmRemove=null},title={Text(nLabel(english,"حذف سرویس؟","Remove service?"))},text={Text(nLabel(english,"این سرویس از فهرست همین دستگاه حذف می‌شود.","This service will be removed from this device."))},confirmButton={TextButton(onClick={confirmRemove?.let(onRemoveSubscription);confirmRemove=null}){Text(nLabel(english,"حذف","REMOVE"),color=R)}},dismissButton={TextButton(onClick={confirmRemove=null}){Text(nLabel(english,"انصراف","CANCEL"))}})
 }
 @Composable
-internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,smartScanning:Boolean,onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
+internal fun AtelierFreeServersScreen(
+    english: Boolean,
+    servers: List<ServerEntry>,
+    selected: String,
+    refreshing: Boolean,
+    syncError: String?,
+    smartScanning: Boolean,
+    onRefresh: () -> Unit,
+    onSmartConnect: () -> Unit,
+    onSelect: (String) -> Unit,
+    onConnect: () -> Unit,
+    connected: Boolean
+) {
     var query by remember { mutableStateOf("") }
-    val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
-    // Show ten candidates; only a full tunnel + HTTPS check can mark one as working.
-    // Smart-connect controls are kept separate from manual server selection.
-    val visible=remember(filtered,selected){(filtered.filter{it.tag==selected}.take(1)+filtered.filterNot{it.tag==selected}.take(9)).distinctBy{it.tag}}
-    val verifiedCount=servers.count{it.online==true}
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,Color(0xFF102019),P)))) {
-        Column(Modifier.padding(start=20.dp,end=20.dp,top=17.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){K("YEKI  /  OPEN NETWORK",A);Text(nLabel(english,"دسترسی آزاد","Open access"),color=I,fontSize=28.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سرورهای عمومی، بدون کلید اشتراک","Public routes · no subscription key"),color=M,fontSize=10.sp)}
-                Surface(onClick=onRefresh,enabled=!refreshing,color=Color(0xFF1B3027),shape=RoundedCornerShape(14.dp)){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=A,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=A)}}
-            }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF19291F)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(verifiedCount.toString()+"  "+nLabel(english,"اتصال تأییدشده","VPN VERIFIED"),color=A,fontSize=14.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"فقط سروری سبز می‌شود که تونل واقعی و عبور اینترنت روی همین گوشی تأیید شود.","Only a server with a working tunnel and internet on this phone is marked verified."),color=M,fontSize=8.sp,lineHeight=12.sp)}
-                Icon(Icons.Default.Info,null,tint=A,modifier=Modifier.size(18.dp))
-            }
-            OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا پروتکل","Search country or protocol"),fontSize=10.sp,color=M)},leadingIcon={Icon(Icons.Default.Search,null,tint=A)},singleLine=true,shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=A,focusedBorderColor=A,unfocusedBorderColor=L,focusedContainerColor=Color(0xFF151F19),unfocusedContainerColor=Color(0xFF151F19)))
-            Button(onClick=onSmartConnect,enabled=!refreshing&&!smartScanning&&!connected&&servers.isNotEmpty(),modifier=Modifier.fillMaxWidth().height(46.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB6F36A),contentColor=Color(0xFF101810))) {
-                if(smartScanning) CircularProgressIndicator(Modifier.size(17.dp),strokeWidth=2.dp,color=Color(0xFF101810))
-                else Icon(Icons.Default.Bolt,null,modifier=Modifier.size(19.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if(smartScanning)nLabel(english,"در حال تست پینگ واقعی سرورها…","TESTING REAL SERVER RTT…")else nLabel(english,"اتصال هوشمند · انتخاب سریع‌ترین","SMART CONNECT · FASTEST SERVER"),fontSize=11.sp,fontWeight=FontWeight.Black)
-            }
-            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(visible.size.toString()+" / 10  "+nLabel(english,"سرور نمایش‌داده‌شده","SERVERS SHOWN"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
-            if(syncError!=null)Surface(color=Color(0xFF351C24),shape=RoundedCornerShape(12.dp)){Text(syncError,Modifier.padding(11.dp),color=R,fontSize=9.sp)}
+    val filtered = remember(servers, query) {
+        servers.filter {
+            query.isBlank() || it.name.contains(query, true) ||
+                it.protocol.contains(query, true) || it.host.contains(query, true)
         }
-        when{
-            servers.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){Icon(Icons.Default.CloudDownload,null,tint=A,modifier=Modifier.size(35.dp));Text(if(refreshing)nLabel(english,"در حال دریافت فهرست…","Loading public routes…")else nLabel(english,"هنوز سروری دریافت نشده","No public routes loaded"),color=I,fontSize=12.sp,fontWeight=FontWeight.Bold);if(!refreshing)Button(onClick=onRefresh,colors=ButtonDefaults.buttonColors(containerColor=A,contentColor=P)){Text(nLabel(english,"دریافت سرورها","LOAD ROUTES"))}}}
-            filtered.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(nLabel(english,"نتیجه‌ای پیدا نشد","No matching routes"),color=M,fontSize=11.sp)}
-            else->LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=17.dp,end=17.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                items(visible,key={"free-"+it.tag}){item->
-                    val chosen=selected==item.tag
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(chosen)Color(0xFF20372B)else Color(0xFF151F19)).border(1.dp,if(chosen)A.copy(alpha=.75f)else L,RoundedCornerShape(16.dp)).clickable{onSelect(item.tag)}.padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(nFlag(item.name+" "+item.tag),fontSize=21.sp);Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol.uppercase(),color=M,fontSize=8.sp)}
-                        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.latencyMs?.let{"$it ms"}?:"—",color=if(item.online==true)A else M,fontSize=10.sp,fontWeight=FontWeight.Black);Text(if(item.online==true)nLabel(english,"VPN سالم","VPN WORKS")else if(item.online==false)nLabel(english,"روی این گوشی ناموفق","FAILED HERE")else nLabel(english,"آمادهٔ آزمایش","READY TO TEST"),color=M,fontSize=7.sp)}
-                        if(chosen)Icon(Icons.Default.CheckCircle,null,tint=A,modifier=Modifier.padding(start=8.dp))
+    }
+    val visible = remember(filtered, selected) {
+        (filtered.filter { it.tag == selected }.take(1) +
+            filtered.filterNot { it.tag == selected }.take(9)).distinctBy { it.tag }
+    }
+    val verifiedCount = servers.count { it.online == true }
+    val failedCount = servers.count { it.online == false }
+    val selectedServer = servers.firstOrNull { it.tag == selected }
+    val accent = Color(0xFFB8F36B)
+    val background = Color(0xFF080F0C)
+    val panel = Color(0xFF121D17)
+    val muted = Color(0xFF84958A)
+    val text = Color(0xFFEAF3EC)
+
+    Column(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF0B1510), background, Color(0xFF0A120E)))
+        )
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YEKI  /  OPEN NETWORK", color = accent, fontSize = 8.sp,
+                        fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                    Text(nLabel(english, "شبکهٔ آزاد", "OPEN NETWORK"), color = text,
+                        fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = (-.6).sp)
+                    Text(nLabel(english, "مسیرهای عمومی؛ بدون نیاز به کلید اشتراک",
+                        "Public routes · no subscription key"), color = muted, fontSize = 10.sp)
+                }
+                Surface(
+                    onClick = onRefresh,
+                    enabled = !refreshing && !smartScanning,
+                    color = Color(0xFF1B2B21),
+                    shape = RoundedCornerShape(15.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF304638))
+                ) {
+                    Box(Modifier.size(45.dp), contentAlignment = Alignment.Center) {
+                        if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), color = accent, strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Refresh, null, tint = accent, modifier = Modifier.size(21.dp))
+                    }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                        .background(panel).border(1.dp, Color(0xFF263B2D), RoundedCornerShape(17.dp))
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(nLabel(english, "اتصال تأییدشده", "VERIFIED"), color = muted,
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(verifiedCount.toString(), color = if (verifiedCount > 0) accent else text,
+                            fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text(" / ${servers.size}", color = muted, fontSize = 10.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                        .background(panel).border(1.dp, Color(0xFF263B2D), RoundedCornerShape(17.dp))
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(nLabel(english, "نیازمند آزمایش", "UNTESTED / FAILED"), color = muted,
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .4.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text((servers.size - verifiedCount).toString(), color = text,
+                            fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text(nLabel(english, " مسیر", " ROUTES"), color = muted,
+                            fontSize = 9.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onSmartConnect,
+                enabled = !refreshing && !smartScanning && !connected && servers.isNotEmpty(),
+                color = Color.Transparent,
+                shape = RoundedCornerShape(19.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .65f))
+            ) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFB8F36B), Color(0xFF78C98C))))
+                        .padding(horizontal = 15.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF1A3522).copy(alpha = .13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (smartScanning) CircularProgressIndicator(Modifier.size(21.dp),
+                            color = Color(0xFF17311E), strokeWidth = 2.4.dp)
+                        else Icon(Icons.Default.Bolt, null, tint = Color(0xFF17311E),
+                            modifier = Modifier.size(23.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            if (smartScanning) nLabel(english, "در حال پیدا کردن مسیر سالم", "FINDING A WORKING ROUTE")
+                            else nLabel(english, "اتصال هوشمند", "SMART CONNECT"),
+                            color = Color(0xFF102116), fontSize = 14.sp, fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            if (smartScanning) nLabel(english, "سرورها یکی‌یکی با اینترنت واقعی آزمایش می‌شوند",
+                                "Testing routes one by one with real traffic")
+                            else nLabel(english, "تا پیدا شدن اولین سرور واقعاً متصل ادامه می‌دهد",
+                                "Tries routes until a real connection works"),
+                            color = Color(0xFF294A31), fontSize = 9.sp
+                        )
+                    }
+                    Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF17311E))
+                }
+            }
+
+            if (smartScanning || syncError != null) {
+                val isProgress = smartScanning
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (isProgress) Color(0xFF282719) else Color(0xFF2B1A20))
+                        .border(1.dp, if (isProgress) Color(0xFF75652E) else Color(0xFF69313B),
+                            RoundedCornerShape(14.dp))
+                        .padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(if (isProgress) Icons.Default.Sync else Icons.Default.Info, null,
+                        tint = if (isProgress) Color(0xFFFFD36E) else Color(0xFFFF8290),
+                        modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        if (isProgress) nLabel(english, "در حال آزمایش حداکثر ۱۰ مسیر؛ لطفاً صبر کن…",
+                            "Testing up to 10 routes…")
+                        else syncError.orEmpty(),
+                        color = if (isProgress) Color(0xFFFFD98B) else Color(0xFFFFA0AA),
+                        fontSize = 9.sp, lineHeight = 14.sp
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(nLabel(english, "جست‌وجوی کشور یا پروتکل", "Search country or protocol"),
+                    fontSize = 10.sp, color = muted) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = accent) },
+                singleLine = true,
+                shape = RoundedCornerShape(15.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = text, unfocusedTextColor = text, cursorColor = accent,
+                    focusedBorderColor = accent, unfocusedBorderColor = Color(0xFF304438),
+                    focusedContainerColor = panel, unfocusedContainerColor = panel
+                )
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(nLabel(english, "سرورهای عمومی", "PUBLIC ROUTES"), color = text,
+                    fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.weight(1f))
+                Text("${visible.size} / 10", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        when {
+            servers.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.CloudDownload, null, tint = accent, modifier = Modifier.size(38.dp))
+                    Text(if (refreshing) nLabel(english, "در حال دریافت سرورها…", "Loading routes…")
+                        else nLabel(english, "هنوز سروری دریافت نشده", "No routes loaded"),
+                        color = text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (!refreshing) Button(onClick = onRefresh,
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = background)) {
+                        Text(nLabel(english, "دریافت سرورها", "LOAD ROUTES"))
+                    }
+                }
+            }
+            filtered.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(nLabel(english, "نتیجه‌ای پیدا نشد", "No matching routes"), color = muted, fontSize = 11.sp)
+            }
+            else -> LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 17.dp, end = 17.dp, top = 2.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(visible, key = { "free-" + it.tag }) { item ->
+                    val chosen = selected == item.tag
+                    val healthy = item.online == true
+                    val failed = item.online == false
+                    val stateColor = when {
+                        healthy -> Color(0xFF7DE4B4)
+                        failed -> Color(0xFFFF8792)
+                        else -> Color(0xFFFFC96B)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                            .background(if (chosen) Color(0xFF1B3024) else panel)
+                            .border(1.dp, if (chosen) accent.copy(alpha = .78f) else Color(0xFF293A30),
+                                RoundedCornerShape(18.dp))
+                            .clickable { onSelect(item.tag) }
+                            .padding(horizontal = 13.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(43.dp).clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF213329)),
+                            contentAlignment = Alignment.Center
+                        ) { Text(nFlag(item.name + " " + item.tag), fontSize = 20.sp) }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.name, color = text, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(item.protocol.uppercase(), color = muted, fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                                Box(Modifier.padding(horizontal = 6.dp).size(3.dp).clip(CircleShape)
+                                    .background(Color(0xFF607267)))
+                                Text(
+                                    when {
+                                        healthy -> nLabel(english, "اتصال تأییدشده", "VERIFIED")
+                                        failed -> nLabel(english, "ناموفق روی این گوشی", "FAILED ON DEVICE")
+                                        else -> nLabel(english, "هنوز آزمایش نشده", "NOT TESTED")
+                                    },
+                                    color = stateColor, fontSize = 8.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.latencyMs?.let { "${it} ms" } ?: "—",
+                                color = if (healthy) stateColor else muted, fontSize = 11.sp,
+                                fontWeight = FontWeight.Black)
+                            if (chosen) Text(nLabel(english, "انتخاب‌شده", "SELECTED"),
+                                color = accent, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Icon(
+                            when {
+                                healthy -> Icons.Default.CheckCircle
+                                failed -> Icons.Default.ErrorOutline
+                                chosen -> Icons.Default.RadioButtonChecked
+                                else -> Icons.Default.RadioButtonUnchecked
+                            },
+                            null, tint = if (chosen) accent else stateColor, modifier = Modifier.size(19.dp)
+                        )
                     }
                 }
             }
         }
-        Surface(color=Color(0xFF131D17),shape=RoundedCornerShape(topStart=20.dp,topEnd=20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,L)){
-            Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"سرور انتخاب‌شده","SELECTED ROUTE"),color=M,fontSize=8.sp,fontWeight=FontWeight.Bold);Text(servers.firstOrNull{it.tag==selected}?.name?:nLabel(english,"انتخاب کن","Choose a route"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                Button(onClick=onConnect,enabled=connected||(!refreshing&&servers.any{it.tag==selected&&it.protocol.lowercase() in setOf("vless","vmess","trojan","shadowsocks")&&it.host.isNotBlank()&&it.port in 1..65535}),shape=RoundedCornerShape(13.dp),colors=ButtonDefaults.buttonColors(containerColor=if(connected)R else A,contentColor=P)){Icon(if(connected)Icons.Default.PowerOff else Icons.Default.PowerSettingsNew,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(if(connected)nLabel(english,"قطع اتصال","DISCONNECT")else nLabel(english,"اتصال رایگان","CONNECT FREE"),fontSize=10.sp,fontWeight=FontWeight.Bold)}
+
+        Surface(
+            color = Color(0xFF111B15),
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3D31))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(nLabel(english, "مسیر انتخاب‌شده", "SELECTED ROUTE"),
+                        color = muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(selectedServer?.name ?: nLabel(english, "انتخاب کن", "Choose a route"),
+                        color = text, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(
+                    onClick = onConnect,
+                    enabled = connected || (!refreshing && selectedServer != null &&
+                        selectedServer.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks") &&
+                        selectedServer.host.isNotBlank() && selectedServer.port in 1..65535),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (connected) Color(0xFFFF6F86) else accent,
+                        contentColor = Color(0xFF101810)
+                    )
+                ) {
+                    Icon(if (connected) Icons.Default.PowerOff else Icons.Default.PowerSettingsNew,
+                        null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (connected) nLabel(english, "قطع اتصال", "DISCONNECT")
+                        else nLabel(english, "اتصال", "CONNECT"), fontSize = 10.sp, fontWeight = FontWeight.Black)
+                }
             }
         }
     }
 }
+
 @Composable
 internal fun AtelierSettingsScreen(english:Boolean,selectedTheme:String,onLanguage:()->Unit,onTheme:(String)->Unit) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,Color(0xFF111A14),P))).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
