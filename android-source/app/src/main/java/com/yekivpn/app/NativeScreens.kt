@@ -375,8 +375,8 @@ internal fun PrismHomeScreen(
                         Text(server ?: nLabel(english, "مسیر هوشمند", "SMART ROUTE"), color = Color(0xFF9BB0A7), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(13.dp))
                         Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrismDataSlab(nLabel(english, "مسیرها", "ROUTES"), serverCount.toString(), nLabel(english, "اشتراک", "MEMBERSHIP"), Color(0xFFB7FF62), Modifier.weight(1f))
-                            PrismDataSlab(nLabel(english, "پاسخ TCP", "TCP READY"), readyServerCount.toString(), nLabel(english, "آخرین سنجش", "LAST PROBE"), Color(0xFF69E5D0), Modifier.weight(1f))
+                            PrismDataSlab(nLabel(english, "مسیرها", "ROUTES"), serverCount.toString(), nLabel(english, "فهرست انتخاب‌شده", "SELECTED LIST"), Color(0xFFB7FF62), Modifier.weight(1f))
+                            PrismDataSlab(nLabel(english, "پاسخ TCP", "TCP READY"), readyServerCount.toString(), nLabel(english, "فقط تست پورت", "PORT PROBE ONLY"), Color(0xFF69E5D0), Modifier.weight(1f))
                             PrismDataSlab(nLabel(english, "شبکه رایگان", "FREE NET"), freeServerCount.toString(), nLabel(english, "عمومی", "PUBLIC"), Color(0xFFFFC46B), Modifier.weight(1f))
                         }
                     }
