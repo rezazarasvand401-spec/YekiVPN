@@ -943,6 +943,7 @@ private fun YekiApp() {
                                 freeServerCount = freeServers.size,
                                 readyServerCount = servers.count { it.online == true },
                                 hasSubscription = activation != null,
+                                usage = subscriptionUsage,
                                 onServers = { tab = Tab.SERVERS },
                                 onFree = { tab = Tab.FREE },
                                 onActivate = { tab = Tab.SUBSCRIPTION },
