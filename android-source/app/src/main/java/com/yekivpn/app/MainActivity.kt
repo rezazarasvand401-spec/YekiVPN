@@ -637,8 +637,6 @@ private fun YekiApp() {
                                         }
                                     }
                                 },
-                                servers = servers,
-                                onSelectServer = { selectedServer = it }
                             )
                             Tab.FREE -> AtelierFreeServersScreen(
                                 english = english,
