@@ -2068,8 +2068,8 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
     val context=LocalContext.current
     var showGuide by remember{mutableStateOf(false)}
     var showAbout by remember{mutableStateOf(false)}
-    val bg=Color(0xFF0A0E0C); val ink=Color(0xFFF4F6F0); val muted=Color(0xFF9AA59B)
-    val line=Color(0xFF2A342D); val accent=Color(0xFFC5F36B); val surface=Color(0xFF151B17)
+    val bg=Color(0xFF202D43); val ink=Color(0xFFF8FAFF); val muted=Color(0xFFB0BDD0)
+    val line=Color(0xFF485B75); val accent=Color(0xFF536BFA); val surface=Color(0xFF2B3A52)
     LazyColumn(Modifier.fillMaxSize().background(bg),contentPadding=PaddingValues(horizontal=18.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
         item{
             Column(Modifier.padding(top=10.dp,bottom=15.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -2134,11 +2134,11 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
 @Composable
 private fun RSettingRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,onClick:()->Unit){
     Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-        Icon(icon,null,tint=Color(0xFF66D9C0),modifier=Modifier.size(19.dp))
+        Icon(icon,null,tint=Color(0xFF55D2FF),modifier=Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(title,color=Color(0xFFF4F6F0),fontWeight=FontWeight.Bold,fontSize=10.sp)
-            Text(detail,color=Color(0xFF9AA59B),fontSize=8.sp)
+            Text(title,color=Color(0xFFF8FAFF),fontWeight=FontWeight.Bold,fontSize=10.sp)
+            Text(detail,color=Color(0xFFB0BDD0),fontSize=8.sp)
         }
         Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF718077),modifier=Modifier.size(15.dp))
     }
