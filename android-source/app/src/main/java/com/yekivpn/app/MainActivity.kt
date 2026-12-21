@@ -86,7 +86,7 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 2
+private const val FREE_SERVER_CATALOG_VERSION = 3
 
 internal data class ServerEntry(
     val tag: String,
