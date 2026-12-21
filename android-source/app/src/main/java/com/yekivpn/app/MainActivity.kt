@@ -829,9 +829,17 @@ private fun YekiApp() {
                                     } else if (activation == null) {
                                         tab = Tab.SUBSCRIPTION
                                     } else {
-                                        val chosenTag = if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
+                                        // TCP reachability is only a hint. A failed raw socket probe must
+                                        // never prevent the real Xray tunnel from testing a subscription node.
+                                        val chosenTag = if (selectedServer == "smart") {
+                                            bestServer(servers)?.tag
+                                                ?: servers.firstOrNull {
+                                                    it.host.isNotBlank() && it.port in 1..65535 &&
+                                                        it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
+                                                }?.tag
+                                        } else selectedServer
                                         if (selectedServer == "smart" && chosenTag == null) {
-                                            message = "هنوز پینگ معتبر نداریم؛ در صفحه سرورها به‌روزرسانی را بزن یا یک سرور را دستی انتخاب کن."
+                                            message = "فهرست اشتراک هنوز سرور قابل‌استفاده‌ای ندارد؛ ابتدا به‌روزرسانی سرورها را بزن."
                                             tab = Tab.SERVERS
                                         } else {
                                             val prepareIntent = VpnService.prepare(context)
