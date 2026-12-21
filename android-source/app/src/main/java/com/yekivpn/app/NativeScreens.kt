@@ -45,14 +45,14 @@ internal fun yekiThemeColor(argb: Long): Color = if (activeTheme == "light") {
     if (c.luminance() < .38f) Color(0xFF17231E) else c
 } else Color(argb)
 
-private val Void = Color(0xFF050A0C)
-private val Deep = Color(0xFF09151A)
-private val Mint = Color(0xFFB8FF6A)
-private val Aqua = Color(0xFF61E7D0)
-private val White = Color(0xFFF1F8F5)
-private val Dim = Color(0xFF8A9C9B)
-private val Edge = Color(0xFF203B3D)
-private val Coral = Color(0xFFFF6D82)
+private val Void = Color(0xFF090B10)
+private val Deep = Color(0xFF111621)
+private val Mint = Color(0xFFFF7548)
+private val Aqua = Color(0xFFA78BFA)
+private val White = Color(0xFFF5F3EF)
+private val Dim = Color(0xFF9298A7)
+private val Edge = Color(0xFF292F3D)
+private val Coral = Color(0xFFFF5368)
 
 private fun nLabel(en:Boolean,fa:String,us:String)=if(en)us else fa
 private fun subscriptionBytes(bytes:Long):String {
