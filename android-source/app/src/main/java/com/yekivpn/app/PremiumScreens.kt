@@ -1,5 +1,6 @@
 package com.yekivpn.app
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +55,59 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         if(action!=null) action()
     }
 }
+@Composable private fun PRefreshControl(english:Boolean,refreshing:Boolean,compact:Boolean=false,onClick:()->Unit) {
+    val motion=rememberInfiniteTransition(label="route-refresh")
+    val angle by motion.animateFloat(0f,360f,infiniteRepeatable(tween(900, easing=LinearEasing),RepeatMode.Restart),label="refresh-angle")
+    Surface(onClick=onClick,enabled=!refreshing,shape=RoundedCornerShape(if(compact)14.dp else 16.dp),
+        color=Color(0xFF102A29),border=BorderStroke(1.dp,if(refreshing)PAqua.copy(alpha=.65f)else PMint.copy(alpha=.35f))) {
+        Row(Modifier.padding(horizontal=if(compact)10.dp else 13.dp,vertical=if(compact)9.dp else 11.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(if(compact)25.dp else 29.dp).clip(CircleShape).background(Brush.radialGradient(listOf(PMint.copy(alpha=.28f),PAqua.copy(alpha=.08f)))),
+                contentAlignment=Alignment.Center) {
+                Icon(if(refreshing)Icons.Default.Sync else Icons.Default.Refresh,null,tint=if(refreshing)PAqua else PMint,
+                    modifier=Modifier.size(17.dp).graphicsLayer { rotationZ=if(refreshing)angle else 0f })
+            }
+            Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                Text(if(refreshing)pl(english,"در حال بررسی","SCANNING") else pl(english,"تازه‌سازی","REFRESH"),
+                    color=if(refreshing)PAqua else PMint,fontSize=if(compact)8.sp else 9.sp,fontWeight=FontWeight.Black,letterSpacing=.5.sp)
+                Text(if(refreshing)pl(english,"دریافت و سنجش مسیرها","Updating routes") else pl(english,"بررسی مسیرها","Check routes"),
+                    color=PMuted,fontSize=7.sp)
+            }
+        }
+    }
+}
+
+@Composable private fun PRouteHero(english:Boolean,free:Boolean,refreshing:Boolean,onRefresh:()->Unit) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF123B3A),Color(0xFF10242D),Color(0xFF101B20))))
+        .border(1.dp,PAqua.copy(alpha=.22f),RoundedCornerShape(22.dp)).padding(15.dp)) {
+        Box(Modifier.align(Alignment.TopEnd).size(116.dp).clip(CircleShape)
+            .background(Brush.radialGradient(listOf(PMint.copy(alpha=.16f),Color.Transparent))))
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Text(if(free)"YEKI  /  OPEN NETWORK" else "YEKI  /  ROUTE INTELLIGENCE",
+                        color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
+                    Text(if(free)pl(english,"شبکهٔ آزاد","OPEN NETWORK") else pl(english,"مرکز مسیریابی","ROUTE CONTROL"),
+                        color=PWhite,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-.8).sp)
+                    Text(if(free)pl(english,"مسیرهای عمومی را بررسی کن و اتصال واقعی را بسنج.","Inspect public routes and validate a real tunnel.")
+                        else pl(english,"مسیر مناسب را با وضعیت و تأخیر اندازه‌گیری‌شده انتخاب کن.","Choose a route using measured status and latency."),
+                        color=PMuted,fontSize=9.sp,lineHeight=14.sp)
+                }
+                Box(Modifier.padding(start=8.dp)) {
+                    PRefreshControl(english,refreshing,true,onRefresh)
+                }
+            }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(if(refreshing)PAqua else PMint))
+                Text(if(refreshing)pl(english,"در حال همگام‌سازی و سنجش","SYNC AND DIAGNOSTICS IN PROGRESS")
+                    else pl(english,"سامانهٔ پایش مسیر Yeki فعال است","YEKI ROUTE MONITOR READY"),
+                    color=if(refreshing)PAqua else PMint,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=.45.sp)
+            }
+        }
+    }
+}
+
 @Composable private fun PStat(value:String,label:String,accent:Color=PMint,modifier:Modifier=Modifier) {
     Column(modifier.padding(vertical=5.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
         Text(value,color=accent,fontSize=19.sp,fontWeight=FontWeight.Black,maxLines=1)
@@ -144,17 +198,7 @@ internal fun YekiPremiumServersScreen(
             (filter!="ready" || it.online==true) && (filter!="favorites" || it.tag in favorites) }
     }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D2226),PBg,Color(0xFF091511)))).padding(horizontal=17.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top=5.dp,bottom=9.dp),verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                Text("YEKI  /  ROUTE INTELLIGENCE",color=PAqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
-                Text(pl(english,"سرورهای اتصال","CONNECTION SERVERS"),color=PWhite,fontSize=23.sp,fontWeight=FontWeight.Black,letterSpacing=(-.6).sp)
-                Text(pl(english,"مسیرت را بر اساس وضعیت و پینگ واقعی انتخاب کن","Choose a route by measured status and latency"),color=PMuted,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(PSurface).clickable(enabled=!refreshing,onClick=onRefresh),contentAlignment=Alignment.Center) {
-                if(refreshing) CircularProgressIndicator(Modifier.size(18.dp),color=PMint,strokeWidth=2.dp)
-                else Icon(Icons.Default.Refresh,null,tint=PMint,modifier=Modifier.size(20.dp))
-            }
-        }
+        PRouteHero(english,false,refreshing,onRefresh)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(PSurface).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Default.Search,null,tint=PAqua,modifier=Modifier.size(18.dp))
             Spacer(Modifier.width(9.dp))
@@ -205,9 +249,7 @@ internal fun YekiPremiumFreeScreen(
 ) {
     val good=servers.count{it.online==true}; val failed=servers.count{it.online==false}; val waiting=(servers.size-good-failed).coerceAtLeast(0)
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))).padding(horizontal=18.dp)) {
-        PHeading("YEKI  /  OPEN NETWORK",pl(english,"شبکهٔ رایگان","FREE NETWORK"),pl(english,"مسیرهای عمومی؛ اول آزمایش، بعد اتصال.","Public routes. Test first, connect second.")) {
-            IconButton(onClick=onRefresh,enabled=!refreshing&&!smartScanning){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=PMint,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=PMint)}
-        }
+        PRouteHero(english,true,refreshing,onRefresh)
         Spacer(Modifier.height(17.dp))
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
             PStat(good.toString(),pl(english,"پاسخ‌گوی TCP","TCP REACHABLE"),PMint)
