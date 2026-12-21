@@ -1,3 +1,4 @@
+# Rebuild preview APK after free-server connection-path fixes.
 name: Build YekiVPN native mobile UI preview
 
 on:
