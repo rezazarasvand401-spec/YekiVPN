@@ -260,8 +260,11 @@ internal fun AtelierServersScreen(
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
                 items(filtered, key = { it.tag }) { item ->
                     val chosen = selected == item.tag
+                    val rowMotion = rememberInfiniteTransition(label = "paid-node-${item.tag}")
+                    val rowPulse by rowMotion.animateFloat(.992f, 1.008f,
+                        infiniteRepeatable(tween(1700), RepeatMode.Reverse), label = "paid-node-pulse")
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                        Modifier.fillMaxWidth().graphicsLayer { scaleX = if (chosen) rowPulse else 1f; scaleY = if (chosen) rowPulse else 1f }.clip(RoundedCornerShape(13.dp))
                             .background(if (chosen) Color(0xFF35105D) else W)
                             .clickable { onSelect(item.tag) }.padding(horizontal = 11.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -273,7 +276,7 @@ internal fun AtelierServersScreen(
                             Text(item.protocol.uppercase() + if (item.host.isNotBlank()) "  ·  " + item.host else "", color = M, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(item.latencyMs?.let { "$it ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(item.latencyMs?.let { "TCP · $it ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text(if (item.online == true) nLabel(english, "در دسترس", "ONLINE") else if (item.online == false) nLabel(english, "قطع", "OFFLINE") else nLabel(english, "تست‌نشده", "NOT TESTED"), color = M, fontSize = 8.sp)
                         }
                         IconButton(onClick = { onToggleFavorite(item.tag) }) {
@@ -480,18 +483,20 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
   else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=14.dp,vertical=4.dp)){
    items(filtered,key={"free-"+it.tag}){item->
     val chosen=selected==item.tag
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF173142)else W).clickable{onSelect(item.tag)}.padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+    val rowMotion=rememberInfiniteTransition(label="free-node-${item.tag}")
+    val rowPulse by rowMotion.animateFloat(.992f,1.008f,infiniteRepeatable(tween(1650),RepeatMode.Reverse),label="free-node-pulse")
+    Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)rowPulse else 1f;scaleY=if(chosen)rowPulse else 1f}.clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF173142)else W).clickable{onSelect(item.tag)}.padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
      Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF20333F)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=B,modifier=Modifier.size(20.dp))}
      Spacer(Modifier.width(11.dp))
      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol,color=M,fontSize=9.sp)}
-     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.toString()?.plus(" ms")?:"—",color=if(item.online==true)A else M,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"در دسترس","ONLINE")else if(item.online==false)nLabel(english,"قطع","OFFLINE")else nLabel(english,"بررسی‌نشده","UNKNOWN"),color=M,fontSize=8.sp)}
+     Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){Text(item.latencyMs?.let{"TCP · $it ms"}?:"—",color=if(item.online==true)A else M,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(if(item.online==true)nLabel(english,"در دسترس","ONLINE")else if(item.online==false)nLabel(english,"قطع","OFFLINE")else nLabel(english,"بررسی‌نشده","UNKNOWN"),color=M,fontSize=8.sp)}
      if(chosen)Icon(Icons.Default.CheckCircle,null,tint=A,modifier=Modifier.padding(start=8.dp))
     };Spacer(Modifier.height(6.dp))
    }
   }
   Surface(color=W,tonalElevation=2.dp){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text(nLabel(english,"سرور انتخاب‌شده","SELECTED"),color=M,fontSize=9.sp);Text(servers.firstOrNull{it.tag==selected}?.name?:nLabel(english,"انتخاب کن","Choose a server"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)}
-   Button(onClick=onConnect,enabled=!refreshing&&!connected&&servers.any{it.tag==selected&&it.online==true},shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=A,contentColor=P)){Icon(Icons.Default.PowerSettingsNew,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(nLabel(english,"اتصال رایگان","CONNECT FREE"))}
+   Button(onClick=onConnect,enabled=connected||(!refreshing&&servers.any{it.tag==selected&&it.online==true}),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=if(connected)R else A,contentColor=P)){Icon(if(connected)Icons.Default.PowerOff else Icons.Default.PowerSettingsNew,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(6.dp));Text(if(connected)nLabel(english,"قطع اتصال","DISCONNECT")else nLabel(english,"اتصال رایگان","CONNECT FREE"))}
   }}
  }
 }
