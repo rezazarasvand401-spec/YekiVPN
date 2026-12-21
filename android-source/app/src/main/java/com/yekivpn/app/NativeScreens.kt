@@ -45,14 +45,14 @@ internal fun yekiThemeColor(argb: Long): Color = if (activeTheme == "light") {
     if (c.luminance() < .38f) Color(0xFF17231E) else c
 } else Color(argb)
 
-private val Void = Color(0xFF090B10)
-private val Deep = Color(0xFF111621)
-private val Mint = Color(0xFFFF7548)
-private val Aqua = Color(0xFFA78BFA)
-private val White = Color(0xFFF5F3EF)
-private val Dim = Color(0xFF9298A7)
-private val Edge = Color(0xFF292F3D)
-private val Coral = Color(0xFFFF5368)
+private val Void = Color(0xFF0A0E0C)
+private val Deep = Color(0xFF101712)
+private val Mint = Color(0xFFC5F36B)
+private val Aqua = Color(0xFF66D9C0)
+private val White = Color(0xFFF4F6F0)
+private val Dim = Color(0xFF9AA59B)
+private val Edge = Color(0xFF2A342D)
+private val Coral = Color(0xFFFF6B6B)
 
 private fun nLabel(en:Boolean,fa:String,us:String)=if(en)us else fa
 private fun subscriptionBytes(bytes:Long):String {
@@ -229,7 +229,7 @@ internal fun AtelierHomeScreen(english:Boolean,server:String?,serverCount:Int,co
 
 
 @Composable
-private fun YekiConnectSwitch(status:String,onClick:()->Unit) {
+private fun YekiConnectSwitch(english:Boolean,status:String,onClick:()->Unit) {
     val connected=status=="connected"
     val connecting=status=="connecting"||status=="disconnecting"
     val accent=when { connected->Color(0xFF66D9C0); connecting->Color(0xFFFFC46B); status=="error"->Color(0xFFFF6B6B); else->Color(0xFFC5F36B) }
@@ -251,7 +251,7 @@ private fun YekiConnectSwitch(status:String,onClick:()->Unit) {
         }
         Spacer(Modifier.width(15.dp))
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(when{connected->nLabel(false,"اتصال محافظت‌شده","PROTECTED");connecting->nLabel(false,"در حال برقراری اتصال","CONNECTING");status=="error"->nLabel(false,"اتصال ناموفق","CONNECTION FAILED");else->nLabel(false,"اتصال هنوز خاموش است","NOT CONNECTED")},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.9.sp)
+            Text(when{connected->nLabel(english,"اتصال محافظت‌شده","PROTECTED");connecting->nLabel(english,"در حال برقراری اتصال","CONNECTING");status=="error"->nLabel(english,"اتصال ناموفق","CONNECTION FAILED");else->nLabel(english,"اتصال هنوز خاموش است","NOT CONNECTED")},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.9.sp)
             Text(when{connected->"Disconnect";connecting->"Please wait";status=="error"->"Try again";else->"Connect to Yeki"},color=Color(0xFFF4F6F0),fontSize=19.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.4).sp)
             Text(if(connected)"Tap to stop your secure tunnel" else "Tap once to start your private connection",color=Color(0xFF9AA59B),fontSize=8.sp)
         }
@@ -298,7 +298,7 @@ internal fun PrismHomeScreen(
                 Text("01",color=Color(0xFF59665C),fontSize=12.sp,fontWeight=FontWeight.Bold)
             }
         }
-        item { YekiConnectSwitch(connectionStatus,onConnect) }
+        item { YekiConnectSwitch(english,connectionStatus,onConnect) }
         item {
             Row(Modifier.fillMaxWidth().clickable(onClick=onServers).padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 Icon(Icons.Default.Public,null,tint=Color(0xFFC5F36B),modifier=Modifier.size(18.dp))
