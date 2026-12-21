@@ -7,6 +7,7 @@ on:
       - design/yeki-native-mobile-preview
       - design/yeki-native-app-refresh-fix
       - design/yeki-windscribe-native-preview
+      - design/yeki-windscribe-native-rebuild
     paths:
       - "android-source/**"
       - ".github/workflows/build-yeki-native-preview.yml"
