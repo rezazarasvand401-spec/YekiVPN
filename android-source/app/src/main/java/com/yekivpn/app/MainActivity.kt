@@ -164,6 +164,17 @@ private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload
         lastIo
     )
 }
+private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
+    server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
+
+private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
+    val compatible = parseServerCatalog(subscriptionText).filter(::isFreeXrayProtocol)
+    if (compatible.isEmpty()) {
+        throw IllegalStateException("منبع رایگان کانفیگ سازگار با موتور Xray ندارد؛ فقط VLESS، VMess، Trojan و Shadowsocks پشتیبانی می‌شوند.")
+    }
+    return compatible.take(40)
+}
+
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
     val clean = subscriptionText.trim().removePrefix("\uFEFF")
     require(clean.isNotBlank()) { "متن اشتراک خالی است." }
@@ -413,7 +424,7 @@ private fun YekiApp() {
     }
     val activation = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     var servers by remember { mutableStateOf(activation?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()) }
-    var freeServers by remember { mutableStateOf(decodeServerCache(prefs.getString("free_server_catalog", null))) }
+    var freeServers by remember { mutableStateOf(decodeServerCache(prefs.getString("free_server_catalog", null)).filter(::isFreeXrayProtocol)) }
     var selectedFreeServer by remember { mutableStateOf(prefs.getString("selected_free_server", null) ?: "") }
     var refreshingFreeServers by remember { mutableStateOf(false) }
     var freeServerError by remember { mutableStateOf<String?>(null) }
@@ -493,7 +504,7 @@ private fun YekiApp() {
             refreshingFreeServers = true
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text).take(40) }
+                val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                 freeServers = parsed
                 prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
                 if (selectedFreeServer.isBlank()) selectedFreeServer = bestServer(parsed)?.tag ?: parsed.firstOrNull()?.tag.orEmpty()
