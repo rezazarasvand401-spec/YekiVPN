@@ -408,43 +408,42 @@ private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
 // not merely that the remote TCP port accepts connections.
 // Measures request/response time through the active VpnService TUN.
 private suspend fun measureTunnelLatencyMs(): Long? = withContext(Dispatchers.IO) {
+    // Race a small set of lightweight 204 endpoints through the active VPN.
+    // One successful response is enough to prove tunneled internet access.
+    // Parallel probes avoid serial 3.5s waits when one endpoint is unreachable.
     val endpoints = listOf(
         "https://cp.cloudflare.com/generate_204",
         "https://www.gstatic.com/generate_204",
         "https://connectivitycheck.gstatic.com/generate_204"
     )
-    val samples = mutableListOf<Long>()
-    repeat(3) { attempt ->
-        var success = false
-        for (endpoint in endpoints) {
-            var connection: HttpURLConnection? = null
-            try {
-                connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 3500
-                    readTimeout = 3500
-                    instanceFollowRedirects = true
-                    useCaches = false
-                    requestMethod = "GET"
-                    setRequestProperty("Cache-Control", "no-cache")
-                    setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+    coroutineScope {
+        endpoints.map { endpoint ->
+            async(Dispatchers.IO) {
+                var connection: HttpURLConnection? = null
+                try {
+                    withTimeoutOrNull(2800L) {
+                        connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 2200
+                            readTimeout = 2200
+                            instanceFollowRedirects = false
+                            useCaches = false
+                            requestMethod = "GET"
+                            setRequestProperty("Cache-Control", "no-cache")
+                            setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+                        }
+                        val started = System.nanoTime()
+                        val code = connection!!.responseCode
+                        val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                        if (code in 200..299) elapsed else null
+                    }
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    connection?.disconnect()
                 }
-                val started = System.nanoTime()
-                val code = connection.responseCode
-                val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
-                if (code in 200..299) {
-                    samples += elapsed
-                    success = true
-                    break
-                }
-            } catch (_: Exception) {
-            } finally {
-                connection?.disconnect()
             }
-        }
-        if (!success && samples.isEmpty()) return@withContext null
-        if (attempt < 2) delay(250L)
+        }.awaitAll().filterNotNull().minOrNull()
     }
-    if (samples.isEmpty()) null else samples.sorted()[samples.size / 2]
 }
 
 private fun encodeServerCache(items: List<ServerEntry>): String {
@@ -715,10 +714,10 @@ private fun YekiApp() {
                 autoFreeScanIndex = nextIndex
                 scope.launch {
                     context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                    withTimeoutOrNull(5000) {
+                    withTimeoutOrNull(2500L) {
                         while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
                     }
-                    delay(350)
+                    delay(120)
                     val next = updated.firstOrNull {
                         it.tag == autoFreeScanQueue[autoFreeScanIndex] && isFreeXrayProtocol(it) &&
                             it.host.isNotBlank() && it.port in 1..65535
@@ -791,7 +790,7 @@ private fun YekiApp() {
         }
         if (vpnState.status == "connected") {
             freeValidationConnectingSeen = false
-            val measuredLatency = withTimeoutOrNull(12000) { measureTunnelLatencyMs() }
+            val measuredLatency = withTimeoutOrNull(3500L) { measureTunnelLatencyMs() }
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (measuredLatency != null) {
                 val updated = freeServers.map { server ->
@@ -811,10 +810,10 @@ private fun YekiApp() {
                         autoFreeScanIndex = nextIndex
                         scope.launch {
                             context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                            withTimeoutOrNull(5000) {
+                            withTimeoutOrNull(2500L) {
                                 while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
                             }
-                            delay(350)
+                            delay(120)
                             val next = updated.firstOrNull { it.tag == nextTag }
                             if (next != null) startFreeCandidate(next) else rejectFreeCandidate(tag)
                         }
@@ -829,10 +828,10 @@ private fun YekiApp() {
                             freeServerError = "تست تمام شد؛ سریع‌ترین سرور سالم ${best.latencyMs} ms است. در حال اتصال…"
                             scope.launch {
                                 context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                                withTimeoutOrNull(5000) {
+                                withTimeoutOrNull(2500L) {
                                     while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
                                 }
-                                delay(350)
+                                delay(120)
                                 startFreeCandidate(best)
                             }
                         } else {
@@ -857,7 +856,8 @@ private fun YekiApp() {
     }
     LaunchedEffect(pendingFreeValidation) {
         val tag = pendingFreeValidation ?: return@LaunchedEffect
-        delay(25000)
+        // Smart scan must fail over quickly; manual connection keeps its longer grace period.
+        delay(if (smartFreeScanActive) 10000L else 25000L)
         if (pendingFreeValidation == tag && vpnState.status != "connected") {
             freeServerError = vpnState.message ?: "زمان اتصال این سرور تمام شد؛ سرور بعدی آزمایش می‌شود."
             rejectFreeCandidate(tag)
@@ -1029,9 +1029,14 @@ private fun YekiApp() {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
                                         freeServerError = "برای اجرای اتصال هوشمند، ابتدا اتصال فعلی را قطع کن."
                                     } else if (!refreshingFreeServers && !smartFreeScanActive) {
-                                        val candidates = freeServers.take(10)
-                                            .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
+                                        // Keep Smart responsive: retry only the best three not-known-broken
+                                        // candidates, preferring nodes that previously worked on this device.
+                                        val candidates = freeServers
+                                            .filter { it.online != false && isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
                                             .distinctBy { it.tag }
+                                            .sortedWith(compareBy<ServerEntry> { if (it.online == true) 0 else 1 }
+                                                .thenBy { it.latencyMs ?: Long.MAX_VALUE })
+                                            .take(3)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "ابتدا فهرست سرورها را به‌روزرسانی کن."
