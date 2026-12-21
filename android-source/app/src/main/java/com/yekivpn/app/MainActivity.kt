@@ -86,9 +86,9 @@ private val StrokeDark = Color(0xFF2B3830)
 private val Green = Color(0xFFB7F36B)
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/best.txt"
-private const val FREE_SERVERS_MIRROR_URL = "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/best.txt"
-private const val FREE_SERVER_CATALOG_VERSION = 7
+private const val FREE_SERVERS_URL = "https://raw.githubusercontent.com/morpheusadam/v2ray-config/main/subs/bundles/vless.txt"
+private const val FREE_SERVERS_MIRROR_URL = "https://cdn.jsdelivr.net/gh/morpheusadam/v2ray-config@main/subs/bundles/vless.txt"
+private const val FREE_SERVER_CATALOG_VERSION = 8
 
 internal data class ServerEntry(
     val tag: String,
@@ -796,7 +796,7 @@ private fun YekiApp() {
                                         refreshingFreeServers = true
                                         freeServerError = null
                                         try {
-                                            val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL, 10 * 1024 * 1024) }
+                                            val payload = withContext(Dispatchers.IO) { readFreeServerPayload() }
                                             val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                                             freeServers = parsed
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
