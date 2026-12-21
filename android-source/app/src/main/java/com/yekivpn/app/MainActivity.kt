@@ -411,42 +411,57 @@ private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
 // not merely that the remote TCP port accepts connections.
 // Measures request/response time through the active VpnService TUN.
 private suspend fun measureTunnelLatencyMs(): Long? = withContext(Dispatchers.IO) {
-    // Race a small set of lightweight 204 endpoints through the active VPN.
-    // One successful response is enough to prove tunneled internet access.
-    // Parallel probes avoid serial 3.5s waits when one endpoint is unreachable.
+    // Verify the selected Xray outbound by sending repeated HTTPS requests through
+    // the active TUN. TCP port-open checks are never treated as a working VPN.
+    // Three rounds across independent 204 endpoints reduce lucky one-off results
+    // and captive-portal false positives; use the median, never the fastest sample.
     val endpoints = listOf(
         "https://cp.cloudflare.com/generate_204",
         "https://www.gstatic.com/generate_204",
         "https://connectivitycheck.gstatic.com/generate_204"
     )
-    coroutineScope {
-        endpoints.map { endpoint ->
-            async(Dispatchers.IO) {
-                var connection: HttpURLConnection? = null
-                try {
-                    withTimeoutOrNull(1800L) {
-                        connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 1400
-                            readTimeout = 1400
-                            instanceFollowRedirects = false
-                            useCaches = false
-                            requestMethod = "GET"
-                            setRequestProperty("Cache-Control", "no-cache")
-                            setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+    val samples = mutableListOf<Long>()
+    repeat(3) {
+        val round = coroutineScope {
+            endpoints.map { endpoint ->
+                async(Dispatchers.IO) {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        withTimeoutOrNull(2300L) {
+                            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 1800
+                                readTimeout = 1800
+                                instanceFollowRedirects = false
+                                useCaches = false
+                                requestMethod = "GET"
+                                setRequestProperty("Cache-Control", "no-cache")
+                                setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+                            }
+                            val started = System.nanoTime()
+                            val code = connection!!.responseCode
+                            val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                            if (code == 204) elapsed else null
                         }
-                        val started = System.nanoTime()
-                        val code = connection!!.responseCode
-                        val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
-                        if (code in 200..299) elapsed else null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        connection?.disconnect()
                     }
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    connection?.disconnect()
                 }
-            }
-        }.awaitAll().filterNotNull().minOrNull()
+            }.awaitAll()
+        }
+        samples += round.filterNotNull()
+        if (samples.size >= 2 && samples.size >= (it + 1) * 2) delay(120L)
     }
+    // At least two independent successful HTTPS checks are required. A single
+    // lucky response or a captive portal redirect cannot mark a node healthy.
+    if (samples.size < 2) return@withContext null
+    val sorted = samples.sorted()
+    if (sorted.size % 2 == 0) {
+        (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
+    } else sorted[sorted.size / 2]
 }
 
 private fun encodeServerCache(items: List<ServerEntry>): String {
@@ -891,7 +906,7 @@ private fun YekiApp() {
         }
         if (vpnState.status == "connected") {
             freeValidationConnectingSeen = false
-            val measuredLatency = withTimeoutOrNull(2200L) { measureTunnelLatencyMs() }
+            val measuredLatency = withTimeoutOrNull(9000L) { measureTunnelLatencyMs() }
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (measuredLatency != null) {
                 val updated = freeServers.map { server ->
@@ -944,7 +959,7 @@ private fun YekiApp() {
             return@LaunchedEffect
         }
         if (vpnState.status == "connected") {
-            val measuredLatency = withTimeoutOrNull(5000L) { measureTunnelLatencyMs() }
+            val measuredLatency = withTimeoutOrNull(9000L) { measureTunnelLatencyMs() }
             if (pendingPaidValidation != tag) return@LaunchedEffect
             if (measuredLatency != null) {
                 val updated = servers.map { server ->
