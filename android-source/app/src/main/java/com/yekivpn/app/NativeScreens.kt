@@ -150,162 +150,300 @@ internal fun AtelierHomeScreen(english: Boolean, server: String?, serverCount: I
 }
 
 @Composable
-internal fun AtelierServersScreen(english: Boolean, selected: String, servers: List<ServerEntry>, refreshing: Boolean, lastSync: String?,
+internal fun AtelierServersScreen(
+    english: Boolean, selected: String, servers: List<ServerEntry>, refreshing: Boolean, lastSync: String?,
     vpnStatus: String, favorites: Set<String>, onToggleFavorite: (String) -> Unit, onRefresh: () -> Unit,
-    onSelect: (String) -> Unit, syncError: String? = null) {
+    onSelect: (String) -> Unit, syncError: String? = null
+) {
     var search by remember { mutableStateOf("") }
     var onlyFavorites by remember { mutableStateOf(false) }
     val filtered = remember(servers, search, favorites, onlyFavorites) {
-        servers.filter { (search.isBlank() || it.name.contains(search, true) || it.tag.contains(search, true) ||
-            it.protocol.contains(search, true) || it.host.contains(search, true)) && (!onlyFavorites || it.tag in favorites) }
+        servers.filter {
+            (search.isBlank() || it.name.contains(search, true) || it.tag.contains(search, true) ||
+                it.protocol.contains(search, true) || it.host.contains(search, true)) &&
+                (!onlyFavorites || it.tag in favorites)
+        }
     }
+    val online = servers.count { it.online == true }
+    val offline = servers.count { it.online == false }
     Column(Modifier.fillMaxSize().background(P)) {
-        Column(Modifier.padding(horizontal = 21.dp).padding(top = 17.dp, bottom = 12.dp)) {
-            K("YEKI / ATLAS     02", B)
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.padding(horizontal = 18.dp).padding(top = 13.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            K("YEKI / PAID ROUTES", B)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Heading(nLabel(english, "نقشهٔ اتصال", "THE ATLAS"), lastSync?.let { nLabel(english, "همگام‌سازی $it", "Synced $it") }) }
+                Column(Modifier.weight(1f)) {
+                    Text(nLabel(english, "سرورهای اشتراک", "SUBSCRIPTION SERVERS"), color = I, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(nLabel(english, "فقط سرورهای اشتراک انتخاب‌شده در این فهرست هستند.", "Only servers from your selected subscription appear here."), color = M, fontSize = 10.sp)
+                }
                 IconButton(onClick = onRefresh, enabled = !refreshing) {
                     if (refreshing) CircularProgressIndicator(Modifier.size(19.dp), color = B, strokeWidth = 2.dp)
                     else Icon(Icons.Default.Refresh, null, tint = B)
                 }
             }
+            if (lastSync != null) Text(nLabel(english, "آخرین همگام‌سازی: ", "Last synced: ") + lastSync, color = M, fontSize = 9.sp)
         }
-        Line()
-        OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 11.dp),
-            placeholder = { Text(nLabel(english, "جست‌وجوی کشور یا سرور", "Search locations"), color = M, fontSize = 11.sp) },
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf(
+                Triple(servers.size.toString(), nLabel(english, "کل سرورها", "TOTAL"), I),
+                Triple(online.toString(), nLabel(english, "در دسترس", "ONLINE"), B),
+                Triple(offline.toString(), nLabel(english, "قطع", "OFFLINE"), R)
+            ).forEach { metric ->
+                Surface(Modifier.weight(1f), color = W, shape = RoundedCornerShape(13.dp), border = androidx.compose.foundation.BorderStroke(1.dp, L)) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                        Text(metric.first, color = metric.third, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(metric.second, color = M, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = search, onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 9.dp),
+            placeholder = { Text(nLabel(english, "جست‌وجوی نام، کشور یا پروتکل", "Search name, location or protocol"), color = M, fontSize = 10.sp) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = B) },
             trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Default.Close, null, tint = M) } },
-            singleLine = true, shape = RoundedCornerShape(3.dp),
+            singleLine = true, shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = I, unfocusedTextColor = I, cursorColor = B,
-                focusedBorderColor = B, unfocusedBorderColor = L, focusedContainerColor = W, unfocusedContainerColor = W))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 21.dp), verticalAlignment = Alignment.CenterVertically) {
-            K(filtered.size.toString() + " / " + servers.size + " NODES")
+                focusedBorderColor = B, unfocusedBorderColor = L, focusedContainerColor = W, unfocusedContainerColor = W)
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(nLabel(english, "انتخاب سرور", "CHOOSE A SERVER"), color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { onlyFavorites = !onlyFavorites }) {
-                Icon(if (onlyFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = B, modifier = Modifier.size(14.dp))
-                Text(nLabel(english, "نشان‌شده‌ها", "SAVED"), color = B, fontSize = 8.sp)
+                Icon(if (onlyFavorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (onlyFavorites) R else B, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(nLabel(english, "علاقه‌مندی‌ها", "FAVORITES"), color = B, fontSize = 9.sp)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(B).clickable { onSelect("smart") }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Bolt, null, tint = A)
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(nLabel(english, "مسیر هوشمند", "SMART ROUTE"), color = W, fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text(nLabel(english, "بهترین مقصد در دسترس", "Best available location"), color = W.copy(.72f), fontSize = 9.sp)
-            }
-            if (selected == "smart") Icon(Icons.Default.CheckCircle, null, tint = A)
-        }
-        if (vpnStatus == "connected" || vpnStatus == "connecting") Text(nLabel(english, "برای سنجش تأخیر تازه، ابتدا VPN را قطع کن.", "Disconnect VPN to measure fresh latency."),
-            color = R, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
-        if (syncError != null) Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).background(Color(0xFFFFE6DF), RoundedCornerShape(3.dp)).padding(12.dp)) {
-            Text(nLabel(english, "همگام‌سازی کامل نشد", "Sync could not finish"), color = R, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text(syncError, color = I, fontSize = 9.sp)
-            TextButton(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "تلاش دوباره", "TRY AGAIN"), color = B) }
-        }
-        if (servers.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Public, null, tint = B, modifier = Modifier.size(38.dp))
-                Spacer(Modifier.height(10.dp))
-                Text(if (refreshing) nLabel(english, "در حال دریافت مقصدها…", "Loading locations…") else nLabel(english, "هنوز مقصدی دریافت نشده", "No locations found"), color = I, fontSize = 12.sp)
-                if (!refreshing) TextButton(onClick = onRefresh) { Text(nLabel(english, "همگام‌سازی", "SYNC NOW"), color = B) }
-            }
-        } else if (filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(nLabel(english, "نتیجه‌ای پیدا نشد", "No matching locations"), color = M, fontSize = 11.sp)
-        } else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-            items(filtered, key = { it.tag }) { item ->
-                Row(Modifier.fillMaxWidth().clickable { onSelect(item.tag) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(nFlag(item.name + " " + item.tag), fontSize = 25.sp)
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(item.name, color = I, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(item.protocol.uppercase(), color = M, fontSize = 8.sp, letterSpacing = 1.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(item.latencyMs?.let { it.toString() + " ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(if (item.online == true) "ONLINE" else if (item.online == false) "OFFLINE" else "UNKNOWN", color = M, fontSize = 7.sp)
-                    }
-                    IconButton(onClick = { onToggleFavorite(item.tag) }) {
-                        Icon(if (item.tag in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (item.tag in favorites) R else M, modifier = Modifier.size(16.dp))
-                    }
-                    if (selected == item.tag) Icon(Icons.Default.Check, null, tint = B, modifier = Modifier.size(17.dp))
+        Surface(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp).clickable { onSelect("smart") },
+            color = if (selected == "smart") Color(0xFFE5EBD8) else W,
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == "smart") B else L)
+        ) {
+            Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AutoAwesome, null, tint = B, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(nLabel(english, "انتخاب خودکار", "AUTO SELECT"), color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(nLabel(english, "برنامه یک سرور در دسترس را انتخاب می‌کند.", "The app chooses an available server."), color = M, fontSize = 9.sp)
                 }
-                Line()
+                if (selected == "smart") Icon(Icons.Default.CheckCircle, null, tint = B)
+            }
+        }
+        if (vpnStatus == "connected" || vpnStatus == "connecting") {
+            Text(nLabel(english, "برای سنجش تأخیر جدید، ابتدا اتصال VPN را قطع کن.", "Disconnect VPN before measuring fresh latency."), color = R, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp))
+        }
+        if (syncError != null) {
+            Surface(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp), color = Color(0xFFFFE9E4), shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(nLabel(english, "دریافت سرورها ناموفق بود", "Server sync failed"), color = R, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(syncError, color = I, fontSize = 9.sp)
+                    TextButton(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "تلاش دوباره", "TRY AGAIN"), color = B) }
+                }
+            }
+        }
+        if (servers.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Dns, null, tint = B, modifier = Modifier.size(34.dp))
+                    Text(nLabel(english, "برای نمایش سرورهای اشتراک، ابتدا اشتراک را فعال و همگام‌سازی کن.", "Activate a subscription and sync to load its servers."), color = M, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 30.dp))
+                    Button(onClick = onRefresh, enabled = !refreshing) { Text(nLabel(english, "دریافت سرورها", "LOAD SERVERS")) }
+                }
+            }
+        } else if (filtered.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(nLabel(english, "سروری با این مشخصات پیدا نشد.", "No matching servers found."), color = M, fontSize = 11.sp)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
+                items(filtered, key = { it.tag }) { item ->
+                    val chosen = selected == item.tag
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                            .background(if (chosen) Color(0xFFE8EEDB) else W)
+                            .clickable { onSelect(item.tag) }.padding(horizontal = 11.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(nFlag(item.name + " " + item.tag), fontSize = 23.sp)
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(item.name, color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.protocol.uppercase() + if (item.host.isNotBlank()) "  ·  " + item.host else "", color = M, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(item.latencyMs?.let { "$it ms" } ?: "—", color = if (item.online == true) B else M, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(if (item.online == true) nLabel(english, "در دسترس", "ONLINE") else if (item.online == false) nLabel(english, "قطع", "OFFLINE") else nLabel(english, "تست‌نشده", "NOT TESTED"), color = M, fontSize = 8.sp)
+                        }
+                        IconButton(onClick = { onToggleFavorite(item.tag) }) {
+                            Icon(if (item.tag in favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (item.tag in favorites) R else M, modifier = Modifier.size(16.dp))
+                        }
+                        if (chosen) Icon(Icons.Default.CheckCircle, null, tint = B, modifier = Modifier.size(17.dp))
+                    }
+                    HorizontalDivider(color = L.copy(alpha = .7f), thickness = .6.dp)
+                }
             }
         }
     }
 }
-
 @Composable
-internal fun AtelierSubscriptionScreen(english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
+internal fun AtelierSubscriptionScreen(
+    english: Boolean, key: String, activation: ActivationResult?, subscriptions: List<ActivationResult>,
     selectedSubscriptionId: String?, onSelectSubscription: (String) -> Unit, onRemoveSubscription: (String) -> Unit,
-    usage: SubscriptionUsage?, activating: Boolean, activationError: String?, onKey: (String) -> Unit, onActivate: () -> Unit, onClear: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(P), contentPadding = PaddingValues(horizontal = 21.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    usage: SubscriptionUsage?, activating: Boolean, activationError: String?, onKey: (String) -> Unit,
+    onActivate: () -> Unit, onClear: () -> Unit
+) {
+    var confirmRemove by remember { mutableStateOf<String?>(null) }
+    val selected = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
+    LazyColumn(
+        Modifier.fillMaxSize().background(P),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         item {
-            K("YEKI / MEMBERSHIP     03", B)
-            Spacer(Modifier.height(8.dp))
-            Heading(nLabel(english, "دسترسی تو.", "YOUR ACCESS."), nLabel(english, "کلید اختصاصی‌ات را فعال کن.", "Activate your personal key."))
+            K("YEKI / ACCOUNT", B)
+            Spacer(Modifier.height(5.dp))
+            Text(nLabel(english, "اشتراک و حساب", "Subscription & account"), color = I, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text(nLabel(english, "کلید، سرویس فعال و حجم مصرفی را از همین‌جا مدیریت کن.", "Manage your key, active service and data here."), color = M, fontSize = 11.sp)
         }
         item {
-            Column(Modifier.fillMaxWidth().background(I, RoundedCornerShape(3.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Key, null, tint = A)
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(nLabel(english, "کلید فعال‌سازی", "ACTIVATION KEY"), color = W, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text(nLabel(english, "اتصال این دستگاه به حساب Yeki", "Connect this device to your Yeki account"), color = Color(0xFFB7B9B1), fontSize = 9.sp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = I,
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Key, null, tint = A, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(nLabel(english, "افزودن اشتراک", "ADD SUBSCRIPTION"), color = W, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(nLabel(english, "کلید را از ربات رسمی Yeki دریافت کن.", "Get your key from the official Yeki bot."), color = Color(0xFFB9C0BC), fontSize = 10.sp)
+                        }
                     }
-                    Text("01", color = A, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                }
-                OutlinedTextField(value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = Color(0xFF9C9E96), fontSize = 11.sp) },
-                    label = { Text(nLabel(english, "کد اختصاصی", "YOUR KEY")) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), shape = RoundedCornerShape(3.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = W, unfocusedTextColor = W, cursorColor = A,
-                        focusedBorderColor = A, unfocusedBorderColor = Color(0xFF51534D), focusedLabelColor = A, unfocusedLabelColor = Color(0xFFB7B9B1)))
-                if (activationError != null) Text(activationError, color = Color(0xFFFF9C82), fontSize = 10.sp)
-                Button(onClick = onActivate, enabled = !activating && key.isNotBlank(), modifier = Modifier.fillMaxWidth().height(47.dp),
-                    shape = RoundedCornerShape(3.dp), colors = ButtonDefaults.buttonColors(containerColor = A, contentColor = I)) {
-                    if (activating) CircularProgressIndicator(Modifier.size(18.dp), color = I, strokeWidth = 2.dp)
-                    else { Text(nLabel(english, "فعال‌سازی دسترسی", "ACTIVATE ACCESS"), fontWeight = FontWeight.Black); Spacer(Modifier.width(8.dp)); Icon(Icons.Default.ArrowOutward, null) }
+                    OutlinedTextField(
+                        value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("YEKI-XXXX-XXXX-XXXX", color = Color(0xFF9AA39E), fontSize = 11.sp) },
+                        label = { Text(nLabel(english, "کلید فعال‌سازی", "Activation key")) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = W, unfocusedTextColor = W, cursorColor = A,
+                            focusedBorderColor = A, unfocusedBorderColor = Color(0xFF58615C),
+                            focusedLabelColor = A, unfocusedLabelColor = Color(0xFFB9C0BC)
+                        )
+                    )
+                    if (activationError != null) {
+                        Text(activationError, color = Color(0xFFFFA18F), fontSize = 10.sp)
+                    }
+                    Button(
+                        onClick = onActivate, enabled = !activating && key.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = A, contentColor = I)
+                    ) {
+                        if (activating) CircularProgressIndicator(Modifier.size(18.dp), color = I, strokeWidth = 2.dp)
+                        else {
+                            Icon(Icons.Default.VerifiedUser, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(nLabel(english, "بررسی و فعال‌سازی کلید", "VERIFY & ACTIVATE"), fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            K(nLabel(english, "اشتراک‌های ثبت‌شده", "REGISTERED SUBSCRIPTIONS"), B)
-            Spacer(Modifier.weight(1f)); Text(subscriptions.size.toString().padStart(2, '0'), color = B, fontSize = 18.sp, fontWeight = FontWeight.Black)
-        } }
-        if (subscriptions.isEmpty()) item { Text(nLabel(english, "هنوز اشتراکی به این دستگاه اضافه نشده.", "No subscription has been added to this device."), color = M, fontSize = 10.sp) }
-        else items(subscriptions, key = { it.id }) { item ->
-            val chosen = selectedSubscriptionId == item.id
-            Column(Modifier.fillMaxWidth().background(if (chosen) Color(0xFFE4E9D2) else W, RoundedCornerShape(3.dp))
-                .border(1.dp, if (chosen) B else L, RoundedCornerShape(3.dp))
-                .clickable { if (!chosen) onSelectSubscription(item.id) }.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VerifiedUser, null, tint = B)
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(item.serviceName, color = I, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(item.trafficGb + " GB", color = M, fontSize = 9.sp)
-                    }
-                    if (chosen) Icon(Icons.Default.CheckCircle, null, tint = B)
-                    IconButton(onClick = { onRemoveSubscription(item.id) }) { Icon(Icons.Default.DeleteOutline, null, tint = M) }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(nLabel(english, "اشتراک‌های من", "MY SUBSCRIPTIONS"), color = I, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(nLabel(english, "هر اشتراک جداگانه سرورها و حجم خودش را دارد.", "Each subscription has its own servers and data."), color = M, fontSize = 10.sp)
                 }
-                if (chosen && usage != null) {
-                    val fraction = (usage.used.toFloat() / usage.total.coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth().height(5.dp), color = B, trackColor = L)
-                    Row {
-                        Text(String.format("%.1f GB", usage.remaining / 1073741824.0) + " " + nLabel(english, "باقی‌مانده", "remaining"), color = B, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Text(String.format("%.0f%%", fraction * 100f) + " " + nLabel(english, "مصرف", "used"), color = M, fontSize = 9.sp)
+                Surface(color = Color(0xFFE5EBD8), shape = CircleShape) {
+                    Text(subscriptions.size.toString(), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = B, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                }
+            }
+        }
+        if (subscriptions.isEmpty()) {
+            item {
+                Surface(Modifier.fillMaxWidth(), color = W, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, L)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Default.Inventory2, null, tint = B, modifier = Modifier.size(30.dp))
+                        Text(nLabel(english, "هنوز اشتراکی اضافه نشده", "No subscription added yet"), color = I, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(nLabel(english, "کلید خریداری‌شده را بالا وارد کن تا سرویس به این دستگاه اضافه شود.", "Enter your purchased key above to add a service to this device."), color = M, fontSize = 10.sp, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        } else {
+            items(subscriptions, key = { it.id }) { item ->
+                val chosen = selectedSubscriptionId == item.id
+                Surface(
+                    modifier = Modifier.fillMaxWidth().clickable { if (!chosen) onSelectSubscription(item.id) },
+                    color = if (chosen) Color(0xFFE8EEDB) else W,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(if (chosen) 1.5.dp else 1.dp, if (chosen) B else L)
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(color = if (chosen) B else Color(0xFFE8EAE4), shape = RoundedCornerShape(11.dp)) {
+                                Icon(Icons.Default.VpnKey, null, tint = if (chosen) W else B, modifier = Modifier.padding(9.dp).size(19.dp))
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(item.serviceName, color = I, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(nLabel(english, "حجم پلن: ", "Plan size: ") + item.trafficGb + " GB", color = M, fontSize = 10.sp)
+                            }
+                            if (chosen) {
+                                Surface(color = B, shape = CircleShape) {
+                                    Text(nLabel(english, "فعال", "ACTIVE"), Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = W, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                TextButton(onClick = { onSelectSubscription(item.id) }) { Text(nLabel(english, "انتخاب", "SELECT"), color = B, fontSize = 10.sp) }
+                            }
+                            IconButton(onClick = { confirmRemove = item.id }) { Icon(Icons.Default.DeleteOutline, null, tint = R) }
+                        }
+                        if (chosen && usage != null) {
+                            val fraction = (usage.used.toFloat() / usage.total.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                            LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = B, trackColor = L)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text(nLabel(english, "مصرف‌شده", "USED"), color = M, fontSize = 8.sp)
+                                    Text(formatBytes(usage.used), color = I, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(nLabel(english, "باقی‌مانده", "REMAINING"), color = M, fontSize = 8.sp)
+                                    Text(formatBytes(usage.remaining), color = B, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else if (chosen) {
+                            Text(nLabel(english, "اطلاعات مصرف پس از همگام‌سازی اشتراک نمایش داده می‌شود.", "Usage details appear after the subscription is synced."), color = M, fontSize = 9.sp)
+                        }
                     }
                 }
             }
         }
-        if (activation != null) item { TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text(nLabel(english, "حذف اشتراک انتخاب‌شده از این دستگاه", "REMOVE SELECTED SUBSCRIPTION"), color = R, fontSize = 9.sp) } }
+        if (activation != null) {
+            item {
+                TextButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
+                    Text(nLabel(english, "حذف اشتراک انتخاب‌شده از این دستگاه", "REMOVE SELECTED SUBSCRIPTION FROM DEVICE"), color = R, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+    if (confirmRemove != null) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            title = { Text(nLabel(english, "حذف اشتراک؟", "Remove subscription?")) },
+            text = { Text(nLabel(english, "این اشتراک از فهرست همین دستگاه حذف می‌شود.", "This subscription will be removed from this device.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove?.let(onRemoveSubscription)
+                    confirmRemove = null
+                }) { Text(nLabel(english, "حذف", "REMOVE"), color = R) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(nLabel(english, "انصراف", "CANCEL")) } }
+        )
     }
 }
-
 @Composable
 internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,
  onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
