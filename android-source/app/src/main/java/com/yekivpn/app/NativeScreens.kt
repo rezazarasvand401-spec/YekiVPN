@@ -75,7 +75,7 @@ private fun nFlag(value: String): String {
 @Composable
 internal fun AtelierHeader(english: Boolean) {
  Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))).padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-  Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(B),contentAlignment=Alignment.Center){Text("Y",color=P,fontSize=24.sp,fontWeight=FontWeight.Black)}
+  YekiRobotMascot(Modifier.size(48.dp))
   Spacer(Modifier.width(10.dp))
   Column { Text("YEKI VPN",color=I,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp); Text(nLabel(english,"اتصال خصوصی تو","YOUR PRIVATE CONNECTION"),color=M,fontSize=8.sp) }
   Spacer(Modifier.weight(1f)); Box(Modifier.size(8.dp).clip(CircleShape).background(A))
@@ -560,15 +560,15 @@ internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)-
 
 @Composable
 internal fun AtelierStartupScreen(english: Boolean, ready: Boolean) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF10051F), Color(0xFF070311)))), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("Y/", color = B, fontSize = 100.sp, lineHeight = 100.sp, fontWeight = FontWeight.Black, letterSpacing = (-12).sp)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF160829), Color(0xFF070311)))), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            YekiRobotMascot(Modifier.size(190.dp, 205.dp))
             Text("YEKI", color = I, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
             Text(nLabel(english, "اتصال مستقل. بدون مرز.", "INDEPENDENT CONNECTION. NO BORDERS."),
-                color = M, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(2.dp).background(L)) {
-                Box(Modifier.fillMaxWidth(if (ready) 1f else .62f).fillMaxHeight().background(B))
+                color = M, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(15.dp))
+            Box(Modifier.fillMaxWidth(.76f).height(3.dp).clip(CircleShape).background(L)) {
+                Box(Modifier.fillMaxWidth(if (ready) 1f else .62f).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(B, A))))
             }
             K("PRIVATE NETWORK / EST. 2026", B)
         }
