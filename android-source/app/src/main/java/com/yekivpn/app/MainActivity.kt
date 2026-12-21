@@ -985,13 +985,26 @@ private fun YekiApp() {
                                         refreshingFreeServers = true
                                         freeServerError = null
                                         try {
-                                            val verified = loadFreeServerCatalog()
-                                            if (verified.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
-                                            freeServers = verified
-                                            if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                            val catalog = loadFreeServerCatalog()
+                                            if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
+                                            // Refresh must actively test every displayed server; fetching the feed alone
+                                            // leaves all rows at "waiting for test" forever.
+                                            val untested = catalog.map { it.copy(online = null, latencyMs = null) }
+                                            freeServers = untested
+                                            if (untested.none { it.tag == selectedFreeServer }) selectedFreeServer = untested.first().tag
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(untested))
+                                                .putString("selected_free_server", selectedFreeServer)
+                                                .putLong("free_server_sync_at", System.currentTimeMillis())
+                                                .putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                            val measured = pingServerCatalog(untested) { progress ->
+                                                freeServers = progress
+                                                prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
+                                            }
+                                            freeServers = measured
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
+                                            val reachable = measured.count { it.online == true }
                                             freeServerError = null
-                                            message = "فهرست تازه شد؛ ۱۰ سرور در صفحه نمایش داده می‌شوند. سالم بودن هر سرور فقط پس از اتصال واقعی روی گوشی تأیید می‌شود."
+                                            message = "آزمایش تمام شد: از ${measured.size} سرور، $reachable سرور از نظر اتصال TCP پاسخ دادند. این پینگ، تست پورت سرور است نه تأیید تونل VPN."
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
