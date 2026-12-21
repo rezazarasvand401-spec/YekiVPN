@@ -108,7 +108,8 @@ internal data class ServerEntry(
     val port: Int,
     val outboundJson: String,
     val latencyMs: Long? = null,
-    val online: Boolean? = null
+    val online: Boolean? = null,
+    val latencySource: String? = null
 )
 
 internal data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
@@ -211,7 +212,7 @@ private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
-    server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks")
+    server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard")
 
 // The upstream best bundle contains mixed Xray protocols and is ordered by
 // repeated reachability checks. Keep only protocols supported by this app's
@@ -382,7 +383,7 @@ private suspend fun pingServerCatalog(
                             val median = if (sorted.size % 2 == 0) {
                                 (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
                             } else sorted[sorted.size / 2]
-                            item.copy(latencyMs = median.coerceAtLeast(1L), online = true)
+                            item.copy(latencyMs = median.coerceAtLeast(1L), online = true, latencySource = "TCP")
                         } else {
                             item.copy(latencyMs = null, online = false)
                         }
@@ -453,7 +454,7 @@ private fun encodeServerCache(items: List<ServerEntry>): String {
     items.forEach { item -> array.put(JSONObject().put("tag", item.tag).put("name", item.name)
         .put("protocol", item.protocol).put("host", item.host).put("port", item.port)
         .put("outboundJson", item.outboundJson).put("latencyMs", item.latencyMs ?: JSONObject.NULL)
-        .put("online", item.online ?: JSONObject.NULL)) }
+        .put("online", item.online ?: JSONObject.NULL).put("latencySource", item.latencySource ?: JSONObject.NULL)) }
     return array.toString()
 }
 
@@ -479,7 +480,8 @@ private fun decodeServerCache(raw: String?): List<ServerEntry> {
             ServerEntry(tag, o.optString("name"), o.optString("protocol"),
                 o.optString("host"), o.optInt("port"), normalizedOutbound,
                 if (o.isNull("latencyMs")) null else o.optLong("latencyMs"),
-                if (o.isNull("online")) null else o.optBoolean("online"))
+                if (o.isNull("online")) null else o.optBoolean("online"),
+                if (o.isNull("latencySource")) null else o.optString("latencySource"))
         }
     } catch (_: Exception) { emptyList() }
 }
@@ -624,6 +626,11 @@ private fun YekiApp() {
     var smartFreeBestLatencyMs by remember { mutableStateOf<Long?>(null) }
     var autoFreeScanQueue by remember { mutableStateOf<List<String>>(emptyList()) }
     var autoFreeScanIndex by remember { mutableStateOf(0) }
+    var pendingPaidValidation by remember { mutableStateOf<String?>(null) }
+    var paidValidationConnectingSeen by remember { mutableStateOf(false) }
+    var paidSmartScanActive by remember { mutableStateOf(false) }
+    var paidSmartScanQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var paidSmartScanIndex by remember { mutableStateOf(0) }
     var pendingStartUrl by remember { mutableStateOf<String?>(null) }
     var pendingStartTag by remember { mutableStateOf<String?>(null) }
     var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
@@ -658,6 +665,10 @@ private fun YekiApp() {
                     ContextCompat.startForegroundService(context, serviceIntent)
                 } catch (e: Exception) {
                     pendingFreeValidation = null
+                    pendingPaidValidation = null
+                    paidSmartScanActive = false
+                    paidSmartScanQueue = emptyList()
+                    paidValidationConnectingSeen = false
                     autoFreeScanActive = false
                     autoFreeScanQueue = emptyList()
                     freeServerError = "راه‌اندازی سرویس VPN ناموفق بود: ${e.message ?: "خطای اندروید"}"
@@ -670,6 +681,11 @@ private fun YekiApp() {
             pendingStartTag = null
             pendingStartOutboundJson = null
             pendingFreeValidation = null
+            pendingPaidValidation = null
+            paidValidationConnectingSeen = false
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            paidSmartScanIndex = 0
             freeValidationConnectingSeen = false
             autoFreeScanActive = false
             smartFreeScanActive = false
@@ -704,9 +720,76 @@ private fun YekiApp() {
             message = freeServerError
         }
     }
+    fun startPaidCandidate(candidate: ServerEntry) {
+        val url = activation?.subscriptionUrl
+        if (url.isNullOrBlank()) {
+            pendingPaidValidation = null
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            message = "ابتدا اشتراک فعال را انتخاب کن."
+            return
+        }
+        pendingPaidValidation = candidate.tag
+        paidValidationConnectingSeen = false
+        YekiVpnRuntime.update("connecting")
+        val serviceIntent = Intent(context, YekiVpnService::class.java)
+            .setAction(YekiVpnService.ACTION_START)
+            .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, url)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, candidate.tag)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (e: Exception) {
+            pendingPaidValidation = null
+            paidValidationConnectingSeen = false
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            val detail = "شروع موتور VPN ناموفق بود: ${e.message ?: "خطای اندروید"}"
+            serverSyncError = detail
+            message = detail
+            YekiVpnRuntime.update("error", detail)
+        }
+    }
+    fun rejectPaidCandidate(tag: String) {
+        val currentIndex = paidSmartScanQueue.indexOf(tag).takeIf { it >= 0 } ?: paidSmartScanIndex
+        val nextIndex = currentIndex + 1
+        pendingPaidValidation = null
+        paidValidationConnectingSeen = false
+        if (paidSmartScanActive && nextIndex in paidSmartScanQueue.indices) {
+            paidSmartScanIndex = nextIndex
+            val nextTag = paidSmartScanQueue[nextIndex]
+            message = "این مسیر ترافیک واقعی عبور نداد؛ در حال آزمایش سرور بعدی…"
+            scope.launch {
+                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                withTimeoutOrNull(3500L) {
+                    while (vpnState.status != "disconnected") delay(100)
+                }
+                delay(180)
+                val next = servers.firstOrNull {
+                    it.tag == nextTag && it.host.isNotBlank() && it.port in 1..65535 &&
+                        it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
+                }
+                if (next != null && paidSmartScanActive) {
+                    startPaidCandidate(next)
+                } else {
+                    paidSmartScanActive = false
+                    paidSmartScanQueue = emptyList()
+                    paidSmartScanIndex = 0
+                    message = "مسیرهای قابل‌آزمایش تمام شدند؛ هیچ تونل سالمی تأیید نشد."
+                    context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                }
+            }
+        } else {
+            val wasSmartScan = paidSmartScanActive
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            paidSmartScanIndex = 0
+            message = if (wasSmartScan) "هیچ‌یک از مسیرهای اشتراک تونل سالم نساختند." else "تونل بالا آمد، اما عبور ترافیک اینترنت تأیید نشد."
+            context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+        }
+    }
     fun rejectFreeCandidate(tag: String) {
         val updated = freeServers.map { server ->
-            if (server.tag == tag) server.copy(online = false, latencyMs = null) else server
+            if (server.tag == tag) server.copy(online = false, latencyMs = null, latencySource = null) else server
         }
         freeServers = updated
         prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
@@ -796,7 +879,7 @@ private fun YekiApp() {
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (measuredLatency != null) {
                 val updated = freeServers.map { server ->
-                    if (server.tag == tag) server.copy(online = true, latencyMs = measuredLatency) else server
+                    if (server.tag == tag) server.copy(online = true, latencyMs = measuredLatency, latencySource = "TUNNEL") else server
                 }
                 freeServers = updated
                 prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
@@ -836,6 +919,48 @@ private fun YekiApp() {
         if (pendingFreeValidation == tag && vpnState.status != "connected") {
             freeServerError = vpnState.message ?: "زمان اتصال این سرور تمام شد؛ سرور بعدی آزمایش می‌شود."
             rejectFreeCandidate(tag)
+        }
+    }
+    LaunchedEffect(vpnState.status, vpnState.message, pendingPaidValidation) {
+        val tag = pendingPaidValidation ?: return@LaunchedEffect
+        if (vpnState.status == "connecting") {
+            paidValidationConnectingSeen = true
+            return@LaunchedEffect
+        }
+        if (vpnState.status == "connected") {
+            val measuredLatency = withTimeoutOrNull(5000L) { measureTunnelLatencyMs() }
+            if (pendingPaidValidation != tag) return@LaunchedEffect
+            if (measuredLatency != null) {
+                val updated = servers.map { server ->
+                    if (server.tag == tag) server.copy(online = true, latencyMs = measuredLatency, latencySource = "TUNNEL") else server
+                }
+                servers = updated
+                activation?.let { selected ->
+                    prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(updated)).apply()
+                }
+                pendingPaidValidation = null
+                paidValidationConnectingSeen = false
+                paidSmartScanActive = false
+                paidSmartScanQueue = emptyList()
+                paidSmartScanIndex = 0
+                val routeName = updated.firstOrNull { it.tag == tag }?.name ?: tag
+                message = "اتصال تأیید شد: $routeName · پینگ واقعی تونل: ${measuredLatency} ms"
+            } else {
+                message = "تونل ساخته شد اما پاسخ اینترنت از داخل VPN دریافت نشد؛ مسیر بعدی آزمایش می‌شود."
+                rejectPaidCandidate(tag)
+            }
+        } else if (vpnState.status == "error" ||
+            (vpnState.status == "disconnected" && paidValidationConnectingSeen)) {
+            if (!vpnState.message.isNullOrBlank()) message = vpnState.message
+            rejectPaidCandidate(tag)
+        }
+    }
+    LaunchedEffect(pendingPaidValidation) {
+        val tag = pendingPaidValidation ?: return@LaunchedEffect
+        delay(28000L)
+        if (pendingPaidValidation == tag && vpnState.status != "connected") {
+            message = "زمان اتصال این سرور تمام شد؛ مسیر بعدی آزمایش می‌شود."
+            rejectPaidCandidate(tag)
         }
     }
     LaunchedEffect(Unit) {
@@ -950,32 +1075,51 @@ private fun YekiApp() {
                                 onFree = { tab = Tab.FREE },
                                 onActivate = { tab = Tab.SUBSCRIPTION },
                                 onConnect = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
+                                        pendingPaidValidation = null
+                                        paidValidationConnectingSeen = false
+                                        paidSmartScanActive = false
+                                        paidSmartScanQueue = emptyList()
+                                        paidSmartScanIndex = 0
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else if (activation == null) {
                                         tab = Tab.SUBSCRIPTION
                                     } else {
-                                        // TCP reachability is only a hint. A failed raw socket probe must
-                                        // never prevent the real Xray tunnel from testing a subscription node.
-                                        val chosenTag = if (selectedServer == "smart") {
-                                            bestServer(servers)?.tag
-                                                ?: servers.firstOrNull {
-                                                    it.host.isNotBlank() && it.port in 1..65535 &&
-                                                        it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
-                                                }?.tag
-                                        } else selectedServer
-                                        if (selectedServer == "smart" && chosenTag == null) {
-                                            message = "فهرست اشتراک هنوز سرور قابل‌استفاده‌ای ندارد؛ ابتدا به‌روزرسانی سرورها را بزن."
+                                        val validRoutes = servers.filter {
+                                            it.host.isNotBlank() && it.port in 1..65535 &&
+                                                it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
+                                        }
+                                        val candidates = validRoutes
+                                            .sortedWith(compareBy<ServerEntry> {
+                                                when (it.online) { true -> 0; null -> 1; false -> 2 }
+                                            }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+                                            .take(12)
+                                        val chosen = if (selectedServer == "smart") candidates.firstOrNull()
+                                            else servers.firstOrNull { it.tag == selectedServer }
+                                        if (chosen == null) {
+                                            message = "فهرست اشتراک هنوز سرور قابل‌استفاده‌ای ندارد؛ ابتدا سرورها را به‌روزرسانی کن."
                                             tab = Tab.SERVERS
                                         } else {
+                                            if (selectedServer == "smart") {
+                                                paidSmartScanQueue = candidates.map { it.tag }
+                                                paidSmartScanIndex = 0
+                                                paidSmartScanActive = true
+                                                message = "اتصال هوشمند: ابتدا بهترین پینگ و سپس عبور واقعی ترافیک بررسی می‌شود."
+                                            } else {
+                                                paidSmartScanQueue = emptyList()
+                                                paidSmartScanIndex = 0
+                                                paidSmartScanActive = false
+                                            }
+                                            pendingPaidValidation = chosen.tag
+                                            paidValidationConnectingSeen = false
                                             val prepareIntent = VpnService.prepare(context)
-                                            if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
-                                            else {
-                                                val serviceIntent = Intent(context, YekiVpnService::class.java)
-                                                    .setAction(YekiVpnService.ACTION_START)
-                                                    .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, activation!!.subscriptionUrl)
-                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosenTag)
-                                                ContextCompat.startForegroundService(context, serviceIntent)
+                                            if (prepareIntent != null) {
+                                                pendingStartUrl = activation.subscriptionUrl
+                                                pendingStartTag = chosen.tag
+                                                pendingStartOutboundJson = null
+                                                vpnPermissionLauncher.launch(prepareIntent)
+                                            } else {
+                                                startPaidCandidate(chosen)
                                             }
                                         }
                                     }
@@ -1157,7 +1301,10 @@ private fun YekiApp() {
                                         } finally { refreshingServers = false }
                                     }
                                 },
-                                onSelect = { selectedServer = it },
+                                onSelect = {
+                                    selectedServer = it
+                                    prefs.edit().putString("selected_server_${activation?.id ?: "default"}", it).apply()
+                                },
                                 syncError = serverSyncError
                             )
                             Tab.SUBSCRIPTION -> YekiPremiumAccessScreen(
@@ -1936,75 +2083,118 @@ private fun RedesignedSubscriptionScreen(
 
 @Composable
 private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLanguage:()->Unit,onTheme:(String)->Unit){
- val context=LocalContext.current
- var showGuide by remember{mutableStateOf(false)}
- var showAbout by remember{mutableStateOf(false)}
- val pulse=rememberInfiniteTransition(label="settings-reactor")
- val rotation by pulse.animateFloat(0f,360f,infiniteRepeatable(tween(18000),RepeatMode.Restart),label="settings-orbit")
- LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF0B2028),RBg,yekiThemeColor(0xFF091712)))),
-  contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
-  item{
-   Column(Modifier.fillMaxWidth().padding(top=3.dp,bottom=5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-    NeonLabel(if(english)"YEKI / CONTROL SYSTEM" else "YEKI / تنظیمات")
-    Text(txEnFirst(english,"Your Yeki settings","تنظیمات یِکی"),color=RInk,fontSize=18.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
-    Text(txEnFirst(english,"Language, appearance and app support.","زبان، ظاهر و پشتیبانی برنامه."),color=RMuted,fontSize=9.sp,lineHeight=13.sp)
-   }
-  }
-  item{
-   CosmicPanel(accent=RGreen){
-    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"PERSONAL PREFERENCES" else "ترجیحات برنامه",RGreen);Text(txEnFirst(english,"Interface language","زبان رابط کاربری"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black);Text(if(english)"English interface" else "رابط فارسی",color=RMuted,fontSize=9.sp)};Surface(onClick=onLanguage,color=yekiThemeColor(0xFF173D36),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.45f))){Row(Modifier.padding(horizontal=13.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Language,null,tint=RGreen,modifier=Modifier.size(17.dp));Spacer(Modifier.width(7.dp));Text(if(english)"SWITCH TO FA" else "تغییر زبان",color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}}}
-   }
-  }
-  item{
-   CosmicPanel(accent=RBlue){
-    NeonLabel(if(english)"VISUAL IDENTITY" else "هویت بصری",RBlue)
-    Text(txEnFirst(english,"Choose your atmosphere","فضای دلخواهت را انتخاب کن"),color=RInk,fontSize=14.sp,fontWeight=FontWeight.Black)
-    Text(txEnFirst(english,"The selected theme is applied across the app.","پوستهٔ انتخابی در تمام بخش‌های برنامه اعمال می‌شود."),color=RMuted,fontSize=9.sp)
-    Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-     listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Midnight","نیمه‌شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
-      val chosen=selectedTheme==id
-      Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if(chosen)yekiThemeColor(0xFF173A35)else yekiThemeColor(0xFF0A171E)).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(13.dp)).clickable{onTheme(id)}.padding(vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
-       Box(Modifier.size(22.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
-       Text(label,color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
-       if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen,modifier=Modifier.size(13.dp))
-      }
-     }
+    val context=LocalContext.current
+    var showGuide by remember{mutableStateOf(false)}
+    var showAbout by remember{mutableStateOf(false)}
+    val bg=Color(0xFF060D10)
+    val panel=Color(0xFF0D191C)
+    val line=Color(0xFF20383A)
+    val ink=Color(0xFFF1F8F5)
+    val muted=Color(0xFF8A9C9B)
+    val mint=Color(0xFFB7FF62)
+    val aqua=Color(0xFF61E7D0)
+    LazyColumn(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D2226),bg,Color(0xFF091511)))),
+        contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),
+        verticalArrangement=Arrangement.spacedBy(13.dp)
+    ){
+        item{
+            Column(Modifier.fillMaxWidth().padding(top=3.dp,bottom=3.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(if(english)"YEKI / SYSTEM PREFERENCES" else "YEKI / تنظیمات سیستم",color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
+                Text(if(english)"Settings" else "تنظیمات برنامه",color=ink,fontSize=18.sp,fontWeight=FontWeight.Bold,lineHeight=23.sp)
+                Text(if(english)"One consistent control space for your Yeki experience." else "زبان، ظاهر، راهنما و به‌روزرسانی؛ هماهنگ با بقیهٔ برنامه.",color=muted,fontSize=9.sp,lineHeight=14.sp)
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+                Text(if(english)"PREFERENCES" else "ترجیحات برنامه",color=mint,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Icon(Icons.Default.Language,null,tint=aqua,modifier=Modifier.size(19.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                        Text(if(english)"Interface language" else "زبان برنامه",color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Text(if(english)"English" else "فارسی",color=muted,fontSize=9.sp)
+                    }
+                    Surface(onClick=onLanguage,color=Color(0xFF17372F),shape=RoundedCornerShape(10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,mint.copy(alpha=.45f))){
+                        Text(if(english)"SWITCH TO FA" else "تغییر زبان",Modifier.padding(horizontal=12.dp,vertical=9.dp),color=mint,fontSize=8.sp,fontWeight=FontWeight.Black)
+                    }
+                }
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(11.dp)){
+                Text(if(english)"APPEARANCE" else "پوستهٔ برنامه",color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
+                Text(if(english)"Choose your atmosphere" else "فضای دلخواهت را انتخاب کن",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text(if(english)"Your choice is saved on this device." else "انتخابت روی همین دستگاه ذخیره می‌شود.",color=muted,fontSize=8.sp)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Midnight","نیمه‌شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
+                        val chosen=selectedTheme==id
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                                .background(if(chosen)Color(0xFF193A31) else Color(0xFF101B1E))
+                                .border(1.dp,if(chosen)mint else line,RoundedCornerShape(11.dp))
+                                .clickable{onTheme(id)}.padding(vertical=10.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(5.dp)
+                        ){
+                            Box(Modifier.size(19.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF}))
+                            Text(label,color=if(chosen)mint else muted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                            if(chosen)Icon(Icons.Default.CheckCircle,null,tint=mint,modifier=Modifier.size(12.dp))
+                        }
+                    }
+                }
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(horizontal=13.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
+                Text(if(english)"HELP & SUPPORT" else "راهنما و پشتیبانی",Modifier.padding(top=8.dp,bottom=3.dp),color=aqua,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Contact Yeki support","ارتباط با پشتیبانی یِکی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
+                HorizontalDivider(color=line.copy(alpha=.75f))
+                RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · routes · Smart Connect","فعال‌سازی · سرورها · اتصال هوشمند")){showGuide=true}
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+                Text(if(english)"APPLICATION UPDATES" else "به‌روزرسانی برنامه",color=mint,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(if(english)"YekiVPN update center" else "مرکز به‌روزرسانی YekiVPN",color=ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text(if(english)"Check and install app updates using the existing update system." else "بررسی و نصب نسخه‌های جدید با همان سامانهٔ به‌روزرسانی فعلی.",color=muted,fontSize=8.sp)
+                AppUpdateCard(english)
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(panel).border(1.dp,line,RoundedCornerShape(16.dp)).padding(horizontal=13.dp,vertical=5.dp)){
+                RSettingRow(Icons.Default.Info,txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),"YEKI VPN · ANDROID"){showAbout=true}
+            }
+        }
+        item{Text("YEKI  /  PRIVATE BY DESIGN",color=muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.3.sp,modifier=Modifier.fillMaxWidth().padding(vertical=10.dp),textAlign=TextAlign.Center)}
     }
-   }
-  }
-  item{
-   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-    NeonLabel(if(english)"ASSISTANCE & GUIDANCE" else "راهنما و پشتیبانی",RBlue)
-    RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Contact Yeki support","ارتباط با پشتیبانی یِکی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
-    RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · routes · smart connect","فعال‌سازی · سرورها · اتصال هوشمند")){showGuide=true}
-   }
-  }
-  item{
-   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-    NeonLabel(if(english)"APPLICATION INTEGRITY" else "سامانه و نسخهٔ برنامه",RGreen)
-    CosmicPanel(accent=RGreen){
-     Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(txEnFirst(english,"YekiVPN update center","مرکز به‌روزرسانی YekiVPN"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Check and install official app updates","بررسی و نصب به‌روزرسانی‌های برنامه"),color=RMuted,fontSize=9.sp)};Icon(Icons.Default.SystemUpdate,null,tint=RGreen,modifier=Modifier.size(24.dp))}
-     Spacer(Modifier.height(9.dp))
-     AppUpdateCard(english)
-    }
-    RSettingRow(Icons.Default.Info,txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),"YEKI VPN · ANDROID"){showAbout=true}
-   }
-  }
-  item{Text("YEKI  /  PRIVATE BY DESIGN",color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp),textAlign=TextAlign.Center)}
- }
- if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk)},text={Text(txEnFirst(english,"1. Add your key in Subscription.\\n2. Select your active service.\\n3. Open Routes and choose Smart Route or a node.\\n4. Return Home and connect.\\n\\nFor a fresh latency test, disconnect the VPN first.","۱. کلید را در بخش اشتراک وارد کن.\\n۲. سرویس فعال را انتخاب کن.\\n۳. در سرورها مسیر هوشمند یا یک سرور را انتخاب کن.\\n۴. به خانه برگرد و متصل شو.\\n\\nبرای سنجش تازهٔ پینگ، ابتدا VPN را قطع کن."),color=RMuted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
- if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=RInk)},text={Text(txEnFirst(english,"Private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot.","اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی."),color=RMuted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
+    if(showGuide)AlertDialog(
+        onDismissRequest={showGuide=false},
+        title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=ink)},
+        text={Text(txEnFirst(english,"1. Add your key in Subscription.\n2. Select your active service.\n3. Open Servers and choose Smart Route or a node.\n4. Return Home and connect.\n\nFor a fresh latency test, disconnect VPN first.","۱. کلید را در بخش اشتراک وارد کن.\n۲. سرویس فعال را انتخاب کن.\n۳. در بخش سرورها مسیر هوشمند یا یک سرور را انتخاب کن.\n۴. به خانه برگرد و متصل شو.\n\nبرای سنجش تازهٔ پینگ، ابتدا VPN را قطع کن."),color=muted)},
+        confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=mint)}},
+        containerColor=panel
+    )
+    if(showAbout)AlertDialog(
+        onDismissRequest={showAbout=false},
+        title={Text("YEKI VPN",color=ink)},
+        text={Text(txEnFirst(english,"Private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot.","اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی."),color=muted)},
+        confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=mint)}},
+        containerColor=panel
+    )
 }
 
 @Composable
 private fun RSettingRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,onClick:()->Unit){
- val t=rememberInfiniteTransition(label="setting-control");val scan by t.animateFloat(0f,1f,infiniteRepeatable(tween(2400),RepeatMode.Restart),label="setting-scan")
- Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Brush.horizontalGradient(listOf(yekiThemeColor(0xFF142B39),yekiThemeColor(0xFF101B28),yekiThemeColor(0xFF14251F)))).border(1.dp,RLine,RoundedCornerShape(17.dp)).clickable(onClick=onClick).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-  Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF193C42)),contentAlignment=Alignment.Center){Icon(icon,null,tint=RBlue,modifier=Modifier.size(21.dp))}
-  Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,color=RInk,fontWeight=FontWeight.Black,fontSize=11.sp);Text(detail,color=RMuted,fontSize=9.sp)}
-  Box(Modifier.width(27.dp).height(3.dp).clip(CircleShape).background(RLine)){Box(Modifier.fillMaxWidth(scan).fillMaxHeight().background(RBlue))};Spacer(Modifier.width(8.dp));Icon(Icons.Default.ArrowForwardIos,null,tint=RBlue,modifier=Modifier.size(13.dp))
- }
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+        Icon(icon,null,tint=Color(0xFF61E7D0),modifier=Modifier.size(19.dp))
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Text(title,color=Color(0xFFF1F8F5),fontWeight=FontWeight.Bold,fontSize=10.sp)
+            Text(detail,color=Color(0xFF8A9C9B),fontSize=8.sp)
+        }
+        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF8A9C9B),modifier=Modifier.size(15.dp))
+    }
 }
 
 @Composable

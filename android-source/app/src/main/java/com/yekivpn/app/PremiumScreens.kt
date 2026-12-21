@@ -107,26 +107,36 @@ private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); ret
         Icon(Icons.Default.ChevronRight,null,tint=PMuted,modifier=Modifier.size(17.dp))
     }
 }
-@Composable private fun PServerRow(server:ServerEntry,selected:Boolean,favorite:Boolean,showFavorite:Boolean=true,onSelect:()->Unit,onFavorite:()->Unit) {
+@Composable private fun PServerRow(english:Boolean,server:ServerEntry,selected:Boolean,favorite:Boolean,showFavorite:Boolean=true,onSelect:()->Unit,onFavorite:()->Unit) {
     val online=server.online==true
-    Row(Modifier.fillMaxWidth().clickable(onClick=onSelect).padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF14282A)),contentAlignment=Alignment.Center) {
-            Text(when { "turkey" in server.name.lowercase() || "ترکیه" in server.name -> "🇹🇷"; "usa" in server.name.lowercase() || "united states" in server.name.lowercase() -> "🇺🇸"; "germany" in server.name.lowercase() || "آلمان" in server.name -> "🇩🇪"; "netherlands" in server.name.lowercase() || "هلند" in server.name -> "🇳🇱"; "france" in server.name.lowercase() || "فرانسه" in server.name -> "🇫🇷"; "uk" in server.name.lowercase() || "انگلیس" in server.name -> "🇬🇧"; else -> "🌐" },fontSize=20.sp)
+    val pingColor=if(online)PMint else if(server.online==false)PRed else PMuted
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+            .background(if(selected)Color(0xFF18372F)else PSurface)
+            .border(1.dp,if(selected)PMint.copy(alpha=.78f)else PLine,RoundedCornerShape(15.dp))
+            .clickable(onClick=onSelect).padding(horizontal=11.dp,vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(if(selected)Color(0xFF285541)else Color(0xFF14282A)),contentAlignment=Alignment.Center) {
+            if(selected) Icon(Icons.Default.CheckCircle,null,tint=PMint,modifier=Modifier.size(23.dp))
+            else Text(when { "turkey" in server.name.lowercase() || "ترکیه" in server.name -> "🇹🇷"; "usa" in server.name.lowercase() || "united states" in server.name.lowercase() -> "🇺🇸"; "germany" in server.name.lowercase() || "آلمان" in server.name -> "🇩🇪"; "netherlands" in server.name.lowercase() || "هلند" in server.name -> "🇳🇱"; "france" in server.name.lowercase() || "فرانسه" in server.name -> "🇫🇷"; "uk" in server.name.lowercase() || "انگلیس" in server.name -> "🇬🇧"; else -> "🌐" },fontSize=20.sp)
         }
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(server.name,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                if(selected) Text("●",color=PMint,fontSize=8.sp)
-            }
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(server.name,color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
             Text("${server.protocol.uppercase()}  ·  ${server.host}:${server.port}",color=PMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+            if(selected) Text(pl(english,"مسیر انتخاب‌شده","SELECTED ROUTE"),color=PMint,fontSize=7.sp,fontWeight=FontWeight.Black,letterSpacing=.7.sp)
         }
-        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            Text(server.latencyMs?.let { "${it} ms" } ?: if(server.online==false) "OFFLINE" else "—",color=if(online)PMint else if(server.online==false)PRed else PMuted,fontSize=10.sp,fontWeight=FontWeight.Black)
-            if(showFavorite) IconButton(onClick=onFavorite,modifier=Modifier.size(25.dp)) { Icon(if(favorite)Icons.Default.Star else Icons.Default.StarBorder,null,tint=if(favorite)PMint else PMuted,modifier=Modifier.size(15.dp)) }
+        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Surface(color=pingColor.copy(alpha=.12f),shape=RoundedCornerShape(8.dp),border=BorderStroke(1.dp,pingColor.copy(alpha=.35f))) {
+                Text(server.latencyMs?.let { "${it} ms" } ?: if(server.online==false) "OFFLINE" else "—",
+                    Modifier.padding(horizontal=8.dp,vertical=5.dp),color=pingColor,fontSize=11.sp,fontWeight=FontWeight.Black)
+            }
+            Text(if(server.latencySource=="TUNNEL")pl(english,"پینگ تونل","VPN PING")else pl(english,"پاسخ TCP","TCP RTT"),color=PMuted,fontSize=7.sp,fontWeight=FontWeight.Bold)
+            if(showFavorite) IconButton(onClick=onFavorite,modifier=Modifier.size(23.dp)) { Icon(if(favorite)Icons.Default.Star else Icons.Default.StarBorder,null,tint=if(favorite)PMint else PMuted,modifier=Modifier.size(14.dp)) }
         }
     }
-    HorizontalDivider(color=PLine.copy(alpha=.65f),thickness=.6.dp)
+    Spacer(Modifier.height(5.dp))
 }
 
 @Composable
@@ -180,6 +190,24 @@ internal fun YekiPremiumServersScreen(
     }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D2226),PBg,Color(0xFF091511)))).padding(horizontal=17.dp)) {
         PRouteHero(english,false,refreshing,onRefresh)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                .background(if(selected=="smart")Color(0xFF18372F)else PSurface)
+                .border(1.dp,if(selected=="smart")PMint.copy(alpha=.78f)else PLine,RoundedCornerShape(15.dp))
+                .clickable { onSelect("smart") }.padding(horizontal=12.dp,vertical=11.dp),
+            verticalAlignment=Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B4037)),contentAlignment=Alignment.Center) {
+                Icon(Icons.Default.AutoAwesome,null,tint=PMint,modifier=Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(pl(english,"انتخاب هوشمند","SMART ROUTE"),color=PWhite,fontSize=12.sp,fontWeight=FontWeight.Black)
+                Text(pl(english,"آزمایش مسیرها و جابه‌جایی خودکار در صورت خطا","Measure routes and fail over when a tunnel fails"),color=PMuted,fontSize=8.sp)
+            }
+            if(selected=="smart") Icon(Icons.Default.CheckCircle,null,tint=PMint,modifier=Modifier.size(21.dp))
+            else Text(pl(english,"انتخاب","SELECT"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(PSurface).padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Default.Search,null,tint=PAqua,modifier=Modifier.size(18.dp))
             Spacer(Modifier.width(9.dp))
@@ -211,7 +239,7 @@ internal fun YekiPremiumServersScreen(
         HorizontalDivider(color=PLine.copy(alpha=.8f),thickness=.7.dp)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(top=3.dp,bottom=12.dp)) {
             items(filtered,key={it.tag}) { server ->
-                PServerRow(server,server.tag==selected,server.tag in favorites,true,{onSelect(server.tag)},{onToggleFavorite(server.tag)})
+                PServerRow(english,server,server.tag==selected,server.tag in favorites,true,{onSelect(server.tag)},{onToggleFavorite(server.tag)})
             }
             if(filtered.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(top=38.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -254,7 +282,7 @@ internal fun YekiPremiumFreeScreen(
         if(syncError!=null) Text(syncError,color=PRed,fontSize=9.sp,modifier=Modifier.padding(vertical=6.dp))
         Text(pl(english,"سرورهای قابل بررسی","TESTABLE ROUTES"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=9.dp,bottom=2.dp))
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(bottom=18.dp)) {
-            items(servers.take(10),key={it.tag}) { s -> PServerRow(s,s.tag==selected,false,false,{onSelect(s.tag)},{}) }
+            items(servers.take(10),key={it.tag}) { s -> PServerRow(english,s,s.tag==selected,false,false,{onSelect(s.tag)},{}) }
         }
     }
 }
