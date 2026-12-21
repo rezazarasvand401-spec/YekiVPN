@@ -940,7 +940,11 @@ private fun YekiApp() {
                                 english,
                                 if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 servers.size, vpnState.status,
+                                freeServerCount = freeServers.size,
+                                readyServerCount = servers.count { it.online == true },
+                                hasSubscription = activation != null,
                                 onServers = { tab = Tab.SERVERS },
+                                onFree = { tab = Tab.FREE },
                                 onActivate = { tab = Tab.SUBSCRIPTION },
                                 onConnect = {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
@@ -2883,76 +2887,197 @@ internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
 }
 
 @Composable
+@Composable
 private fun AetherHomeScreen(
-    english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
-    onServers: () -> Unit, onActivate: () -> Unit, onConnect: () -> Unit
+    english: Boolean,
+    server: String?,
+    serverCount: Int,
+    connectionStatus: String,
+    freeServerCount: Int,
+    readyServerCount: Int,
+    hasSubscription: Boolean,
+    onServers: () -> Unit,
+    onFree: () -> Unit,
+    onActivate: () -> Unit,
+    onConnect: () -> Unit
 ) {
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
     val failed = connectionStatus == "error"
-    val accent = when { connected -> yekiThemeColor(0xFF75E9C0); connecting -> yekiThemeColor(0xFFFFB76E); failed -> yekiThemeColor(0xFFFF647C); else -> AetherAcid }
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,yekiThemeColor(0xFF101813),AetherVoid))),
-        contentPadding=PaddingValues(start=20.dp,end=20.dp,top=13.dp,bottom=18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    val accent = when {
+        connected -> yekiThemeColor(0xFF75E9C0)
+        connecting -> yekiThemeColor(0xFFFFB76E)
+        failed -> yekiThemeColor(0xFFFF647C)
+        else -> AetherAcid
+    }
+    LazyColumn(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid, yekiThemeColor(0xFF101813), AetherVoid))),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         item {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text("YEKI  /  PRIVATE NETWORK",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your world. Your connection." else "دنیای تو؛ اتصال تو.",color=AetherPaper,fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"A smarter way to stay connected." else "راهی هوشمندتر برای همیشه متصل ماندن.",color=AetherMuted,fontSize=10.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YEKI  /  PRIVATE NETWORK", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                    Text(if (english) "Your world. Your connection." else "دنیای تو؛ اتصال تو.", color = AetherPaper, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
+                    Text(if (english) "A smarter way to stay connected." else "راهی هوشمندتر برای همیشه متصل ماندن.", color = AetherMuted, fontSize = 10.sp)
                 }
-                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text("Y",color=AetherAcid,fontSize=28.sp,fontWeight=FontWeight.Black)
-                    Box(Modifier.width(22.dp).height(2.dp).clip(CircleShape).background(AetherAcid))
-                }
+                Box(
+                    Modifier.size(43.dp).clip(RoundedCornerShape(15.dp))
+                        .background(Brush.linearGradient(listOf(AetherAcid, yekiThemeColor(0xFF63DCC4), AetherSurface)))
+                        .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(15.dp)),
+                    contentAlignment = Alignment.Center
+                ) { YekiGlyph(Modifier.size(31.dp), AetherVoid) }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(horizontal=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Text(if(english)"CONNECTION CORE" else "هستهٔ اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.7.sp)
-                        Text("YEKI / CORE 01",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                    .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF17251F), AetherSurface, yekiThemeColor(0xFF0B1213))))
+                    .border(1.dp, AetherLine.copy(alpha = .9f), RoundedCornerShape(26.dp))
+                    .padding(horizontal = 13.dp, vertical = 13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "CONNECTION CORE" else "هستهٔ اتصال", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+                        Text("YEKI / CORE 01", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     }
-                    Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.42f))) {
-                        Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp))
-                            Text(if(connected)if(english)"PROTECTED" else "محافظت فعال" else if(connecting)if(english)"CONNECTING" else "در حال اتصال" else if(failed)if(english)"RETRY" else "تلاش دوباره" else if(english)"READY" else "آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)
+                    Surface(color = accent.copy(alpha = .12f), shape = CircleShape, border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .42f))) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (connected) if (english) "PROTECTED" else "محافظت فعال"
+                                else if (connecting) if (english) "CONNECTING" else "در حال اتصال"
+                                else if (failed) if (english) "RETRY" else "تلاش دوباره"
+                                else if (english) "READY" else "آماده",
+                                color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black
+                            )
                         }
                     }
                 }
-                // Keep the approved animated connection core exactly as it is.
-                CosmicConnectionCore(english,connected,connecting,failed,onConnect)
+                // Preserve the existing animated connection core and its VPN action.
+                CosmicConnectionCore(english, connected, connecting, failed, onConnect)
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(yekiThemeColor(0xFF17231B)).clickable(onClick=onServers).padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF26382A)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(21.dp))}
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text(if(english)"YOUR ROUTE" else "مسیر انتخابی تو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                    Text(server?:if(english)"Smart connection" else "اتصال هوشمند",color=AetherPaper,fontSize=13.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text(if(english)"$serverCount routes available · Change route" else "$serverCount مسیر در دسترس · تغییر سرور",color=AetherMuted,fontSize=9.sp)
+            Surface(
+                onClick = onServers,
+                modifier = Modifier.fillMaxWidth(),
+                color = AetherSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF24372B)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Public, null, tint = AetherAcid, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "SELECTED ROUTE" else "مسیر انتخابی تو", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(server ?: if (english) "Smart connection" else "اتصال هوشمند", color = AetherPaper, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (english) "$serverCount subscription routes · Change" else "$serverCount مسیر اشتراک · تغییر مسیر", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ArrowOutward, null, tint = AetherAcid)
                 }
-                Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(yekiThemeColor(0xFFB7F36B),yekiThemeColor(0xFF8DDB91)))).clickable(onClick=onActivate).padding(horizontal=15.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF233523).copy(alpha=.14f)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=yekiThemeColor(0xFF152216),modifier=Modifier.size(21.dp))}
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Text(if(english)"YEKI MEMBERSHIP" else "اشتراک اختصاصی یِکی",color=yekiThemeColor(0xFF172216),fontSize=12.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"Activate key · Manage your plan" else "فعال‌سازی کلید و مدیریت سرویس",color=yekiThemeColor(0xFF344A35),fontSize=9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(serverCount.toString(), color = AetherPaper, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "PLAN ROUTES" else "سرور اشتراک", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                Icon(Icons.Default.ArrowForward,null,tint=yekiThemeColor(0xFF172216))
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(readyServerCount.toString(), color = AetherAcid, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "TCP RESPONSES" else "پاسخ TCP", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (hasSubscription) if (english) "ON" else "فعال" else if (english) "OFF" else "ندارد", color = if (hasSubscription) AetherAcid else AetherMuted, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "MEMBERSHIP" else "اشتراک", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(7.dp))
-                Text(if(connected)if(english)"ENCRYPTED TUNNEL ACTIVE" else "تونل رمزگذاری‌شده فعاله" else if(connecting)if(english)"PREPARING SECURE ROUTE" else "در حال آماده‌سازی مسیر امن" else if(failed)if(english)"CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد" else if(english)"READY WHEN YOU ARE" else "هر وقت آماده‌ای، وصل شو",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.7.sp)
-                Spacer(Modifier.weight(1f));Text("YEKI  •  2026",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
+            Surface(
+                onClick = onFree,
+                modifier = Modifier.fillMaxWidth(),
+                color = yekiThemeColor(0xFF102321),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF28665A))
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF1C3A34)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Wifi, null, tint = yekiThemeColor(0xFF73E9D0), modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "FREE NETWORK" else "شبکهٔ رایگان", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "$freeServerCount public routes · test before connecting" else "$freeServerCount مسیر عمومی · قبل از اتصال آزمایش می‌شوند", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = yekiThemeColor(0xFF73E9D0))
+                }
+            }
+        }
+        item {
+            Surface(
+                onClick = onActivate,
+                modifier = Modifier.fillMaxWidth(),
+                color = yekiThemeColor(0xFF1B251D),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF526442))
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(AetherAcid.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Key, null, tint = AetherAcid, modifier = Modifier.size(21.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "YEKI MEMBERSHIP" else "اشتراک اختصاصی یِکی", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "Activate key · Manage your plan" else "فعال‌سازی کلید و مدیریت سرویس", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ArrowForward, null, tint = AetherAcid)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    if (connected) if (english) "ENCRYPTED TUNNEL ACTIVE" else "تونل رمزگذاری‌شده فعاله"
+                    else if (connecting) if (english) "PREPARING SECURE ROUTE" else "در حال آماده‌سازی مسیر امن"
+                    else if (failed) if (english) "CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد"
+                    else if (english) "READY WHEN YOU ARE" else "هر وقت آماده‌ای، وصل شو",
+                    color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text("YEKI  •  2026", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
+
