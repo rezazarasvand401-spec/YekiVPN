@@ -298,9 +298,9 @@ internal fun AtelierSubscriptionScreen(
 @Composable
 private fun FreeServerGlowCore(scanning:Boolean,onClick:()->Unit) {
  val pulse=rememberInfiniteTransition(label="free-core").animateFloat(.96f,1.035f,infiniteRepeatable(tween(1500,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="pulse").value
- Box(Modifier.fillMaxWidth().height(220.dp),contentAlignment=Alignment.Center) {
+ Box(Modifier.fillMaxWidth().height(145.dp),contentAlignment=Alignment.Center) {
   Canvas(Modifier.fillMaxSize()) {
-   val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.34f
+   val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.33f
    drawCircle(Brush.radialGradient(listOf(Color(0xFF00F58A).copy(alpha=.2f),Color.Transparent),c,r*1.8f),r*1.8f,c)
    val dots=listOf(.08f to .34f,.12f to .28f,.16f to .31f,.19f to .39f,.23f to .35f,.27f to .43f,.30f to .48f,.39f to .32f,.43f to .27f,.47f to .34f,.51f to .29f,.55f to .37f,.59f to .32f,.63f to .39f,.69f to .29f,.73f to .34f,.77f to .31f,.82f to .38f,.86f to .34f,.90f to .42f,.17f to .57f,.21f to .62f,.25f to .58f,.29f to .65f,.35f to .61f,.43f to .55f,.48f to .62f,.57f to .57f,.62f to .64f,.68f to .58f,.74f to .64f,.80f to .57f,.85f to .63f)
    dots.forEachIndexed{index,p->drawCircle(Color(0xFF58C99A).copy(alpha=if(index%3==0).2f else .09f),if(index%4==0)2.dp.toPx() else 1.3.dp.toPx(),Offset(size.width*p.first,size.height*p.second))}
@@ -308,7 +308,7 @@ private fun FreeServerGlowCore(scanning:Boolean,onClick:()->Unit) {
    drawCircle(Color(0xFF21F58A).copy(alpha=.5f),r*1.08f,c,style=Stroke(2.dp.toPx()))
    drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color(0xFF8CFFB8),Color(0xFF00E878),Color.Transparent)),-85f,250f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
   }
-  Surface(onClick=onClick,enabled=!scanning,shape=CircleShape,color=Color(0xFF062B20),modifier=Modifier.size(128.dp).graphicsLayer{scaleX=pulse;scaleY=pulse},border=androidx.compose.foundation.BorderStroke(3.dp,Color(0xFF26F58B)),shadowElevation=24.dp){
+  Surface(onClick=onClick,enabled=!scanning,shape=CircleShape,color=Color(0xFF062B20),modifier=Modifier.size(108.dp).graphicsLayer{scaleX=pulse;scaleY=pulse},border=androidx.compose.foundation.BorderStroke(3.dp,Color(0xFF26F58B)),shadowElevation=24.dp){
    Box(contentAlignment=Alignment.Center){Canvas(Modifier.fillMaxSize().padding(8.dp)){drawCircle(Color(0xFF7BFFB5).copy(alpha=.16f),style=Stroke(1.dp.toPx()))};if(scanning)CircularProgressIndicator(Modifier.size(47.dp),color=Color(0xFFB9FF45),strokeWidth=4.dp)else Icon(Icons.Default.PowerSettingsNew,null,tint=Color.White,modifier=Modifier.size(51.dp))}
   }
  }
@@ -327,12 +327,12 @@ internal fun AtelierFreeServersScreen(
   LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=17.dp,end=17.dp,top=8.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    item{
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"سرورهای رایگان","FREE SERVERS"),color=paper,fontSize=23.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سریع‌ترین مسیر قابل اتصال را پیدا کن","Find your fastest working route"),color=muted,fontSize=9.sp)}
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"سرورهای رایگان","FREE SERVERS"),color=paper,fontSize=21.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"سریع‌ترین مسیر قابل اتصال را پیدا کن","Find your fastest working route"),color=muted,fontSize=9.sp)}
      Surface(onClick=onRefresh,enabled=!refreshing&&!smartScanning,shape=RoundedCornerShape(15.dp),color=Color(0xFF0D241B),border=androidx.compose.foundation.BorderStroke(1.dp,stroke)){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(18.dp),color=green,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=green,modifier=Modifier.size(21.dp))}}
     }
    }
    item{
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C2021),Color(0xFF071713),Color(0xFF071F18)))).border(1.dp,Color(0xFF176B4A),RoundedCornerShape(28.dp)).padding(horizontal=13.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(2.dp)){
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(Color(0xFF0C2021),Color(0xFF071713),Color(0xFF071F18)))).border(1.dp,Color(0xFF176B4A),RoundedCornerShape(28.dp)).padding(horizontal=11.dp,vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(1.dp)){
      FreeServerGlowCore(smartScanning,onSmartConnect)
      Text(if(connected)nLabel(english,"اتصال برقرار است","CONNECTED")else if(smartScanning)nLabel(english,"در حال پیدا کردن سرور سالم","FINDING A WORKING SERVER")else nLabel(english,"اتصال قطع است","DISCONNECTED"),color=if(connected)green else paper,fontSize=18.sp,fontWeight=FontWeight.Black)
      Text(if(smartScanning)nLabel(english,"در حال آزمایش اتصال واقعی","Testing real connectivity")else nLabel(english,"برای اتصال، دکمه را بزنید","Tap the core to connect"),color=muted,fontSize=10.sp)
@@ -349,7 +349,7 @@ internal fun AtelierFreeServersScreen(
    }
    item{
     Surface(onClick=onSmartConnect,enabled=!refreshing&&!smartScanning&&!connected&&servers.isNotEmpty(),shape=RoundedCornerShape(22.dp),color=Color.Transparent){
-     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFB9FF45),Color(0xFF2AF17D),Color(0xFF00D989)))).border(1.dp,Color(0xFF8DFF6B),RoundedCornerShape(22.dp)).padding(horizontal=16.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically){
+     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFFB9FF45),Color(0xFF2AF17D),Color(0xFF00D989)))).border(1.dp,Color(0xFF8DFF6B),RoundedCornerShape(22.dp)).padding(horizontal=15.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
       Icon(Icons.Default.Bolt,null,tint=Color(0xFF062416),modifier=Modifier.size(31.dp));Spacer(Modifier.width(11.dp))
       Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(nLabel(english,"اتصال هوشمند","SMART CONNECT"),color=Color(0xFF041E12),fontSize=17.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"انتخاب سریع‌ترین سرور سالم","Find the fastest working server"),color=Color(0xFF17452D),fontSize=9.sp)}
       Box(Modifier.size(39.dp).clip(CircleShape).background(Color(0xFF06351F).copy(alpha=.13f)).border(1.dp,Color(0xFF06351F).copy(alpha=.5f),CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Default.ArrowForward,null,tint=Color(0xFF062416),modifier=Modifier.size(22.dp))}
@@ -417,19 +417,20 @@ internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)-
  val entries=listOf(
   Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")),
   Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),
+  Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","SERVERS")),
   Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),
   Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME"))
  )
  Surface(color=Color(0xFF08130F),shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
   border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF1B382D)),tonalElevation=0.dp) {
-  Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
    entries.forEach{(tab,icon,label)->
     val active=current==tab
     Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(active)Color(0xFF173B2A)else Color.Transparent,
-     shape=RoundedCornerShape(18.dp),border=if(active)androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2E8A53).copy(alpha=.55f))else null) {
-     Column(Modifier.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-      Icon(icon,null,tint=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),modifier=Modifier.size(22.dp))
-      Text(label,color=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),fontSize=9.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium)
+     shape=RoundedCornerShape(17.dp),border=if(active)androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2E8A53).copy(alpha=.55f))else null) {
+     Column(Modifier.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+      Icon(icon,null,tint=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),modifier=Modifier.size(21.dp))
+      Text(label,color=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),fontSize=8.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium,maxLines=1)
      }
     }
    }
