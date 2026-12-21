@@ -275,7 +275,7 @@ private fun YekiHomeAction(icon:androidx.compose.ui.graphics.vector.ImageVector,
 }
 
 @Composable
-internal fun PrismHomeScreen(
+internal fun YekiHomeScreen(
     english: Boolean, server: String?, serverCount: Int, connectionStatus: String,
     freeServerCount: Int, readyServerCount: Int, hasSubscription: Boolean,
     usage: SubscriptionUsage?, onServers: () -> Unit, onFree: () -> Unit,
