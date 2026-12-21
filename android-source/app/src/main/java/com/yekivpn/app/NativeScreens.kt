@@ -343,14 +343,9 @@ internal fun PrismHomeScreen(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Eyebrow("YEKI  /  BEYOND THE NETWORK", Color(0xFF7DE8D2))
-                        Text(nLabel(english, "شبکهٔ خصوصی، بی‌مرز", "YOUR PRIVATE WORLD"), color = White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
-                        Text(nLabel(english, "جهان خصوصی تو، با یک لمس.", "Your private world, one touch away."), color = Dim, fontSize = 10.sp)
-                    }
-                    Box(Modifier.size(43.dp).graphicsLayer { rotationZ = -8f; rotationY = 12f; cameraDistance = 24f * density }
-                        .clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7FF62), Color(0xFF5FE3D1), Color(0xFF163B3B))))
-                        .border(1.dp, Color.White.copy(alpha = .32f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Text("Y", color = Color(0xFF07120F), fontSize = 29.sp, fontWeight = FontWeight.Black)
+                        Eyebrow("YEKI  /  PRIVATE CONNECTION", Color(0xFF7DE8D2))
+                        Text(nLabel(english, "اتصال هوشمند", "SMART CONNECTION"), color = White, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp, lineHeight = 22.sp)
+                        Text(nLabel(english, "امن، ساده و همیشه همراه.", "Secure, simple and always with you."), color = Dim, fontSize = 9.sp)
                     }
                 }
             }
