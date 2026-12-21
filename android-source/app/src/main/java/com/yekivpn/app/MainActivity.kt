@@ -949,8 +949,8 @@ private fun YekiApp() {
                 message = "تونل ساخته شد اما پاسخ اینترنت از داخل VPN دریافت نشد؛ مسیر بعدی آزمایش می‌شود."
                 rejectPaidCandidate(tag)
             }
-        } else if (vpnState.status == "error" ||
-            (vpnState.status == "disconnected" && paidValidationConnectingSeen)) {
+        } else if ((vpnState.status == "error" || vpnState.status == "disconnected") &&
+            paidValidationConnectingSeen) {
             if (!vpnState.message.isNullOrBlank()) message = vpnState.message
             rejectPaidCandidate(tag)
         }
