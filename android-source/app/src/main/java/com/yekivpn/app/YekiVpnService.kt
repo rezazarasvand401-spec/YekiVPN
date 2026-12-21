@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import libXray.DialerController
 import libXray.LibXray
 import org.json.JSONArray
@@ -47,13 +50,29 @@ class YekiVpnService : VpnService() {
     private val stopping = AtomicBoolean(false)
     private var dialerController: DialerController? = null
     private var connectJob: Job? = null
+    private val lifecycleMutex = Mutex()
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                serviceScope.launch { stopTunnel() }
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        stopping.set(true)
+                        connectJob?.cancelAndJoin()
+                        connectJob = null
+                        withContext(Dispatchers.IO) {
+                            stopEngineQuietly()
+                            try { vpnInterface?.close() } catch (_: Exception) {}
+                            vpnInterface = null
+                            dialerController = null
+                        }
+                        YekiVpnRuntime.update("disconnected")
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
                 return START_NOT_STICKY
             }
             ACTION_START -> {
@@ -65,13 +84,28 @@ class YekiVpnService : VpnService() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                if (YekiVpnRuntime.state.value.status == "connecting" || YekiVpnRuntime.state.value.status == "connected") {
-                    return START_STICKY
-                }
-                stopping.set(false)
+                // A new candidate must replace the previous tunnel. Silently ignoring
+                // ACTION_START here made free-server scanning retry the same dead node.
                 startAsForeground()
-                YekiVpnRuntime.update("connecting")
-                connectJob = serviceScope.launch { startTunnel(subscriptionUrl, selectedOutboundTag, selectedOutboundJson) }
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        stopping.set(true)
+                        connectJob?.cancelAndJoin()
+                        connectJob = null
+                        withContext(Dispatchers.IO) {
+                            stopEngineQuietly()
+                            try { vpnInterface?.close() } catch (_: Exception) {}
+                            vpnInterface = null
+                            dialerController = null
+                        }
+                        stopping.set(false)
+                        startAsForeground()
+                        YekiVpnRuntime.update("connecting")
+                        connectJob = serviceScope.launch {
+                            startTunnel(subscriptionUrl, selectedOutboundTag, selectedOutboundJson)
+                        }
+                    }
+                }
             }
         }
         return START_STICKY
@@ -172,12 +206,14 @@ class YekiVpnService : VpnService() {
             try { vpnInterface?.close() } catch (_: Exception) {}
             vpnInterface = null
             if (stopping.get() || t is CancellationException) {
+                // The lifecycle coordinator owns foreground/service teardown.
+                // Do not stop the service here: a replacement candidate may be queued.
                 YekiVpnRuntime.update("disconnected")
             } else {
                 YekiVpnRuntime.update("error", t.message?.take(180) ?: "اتصال برقرار نشد. دوباره تلاش کن.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
             }
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
         }
     }
 
@@ -287,18 +323,20 @@ class YekiVpnService : VpnService() {
     }
 
     private suspend fun stopTunnel() {
-        if (!stopping.compareAndSet(false, true)) return
-        connectJob?.cancel()
-        withContext(Dispatchers.IO) {
-            stopEngineQuietly()
-            try { vpnInterface?.close() } catch (_: Exception) {}
-            vpnInterface = null
-            dialerController = null
-            connectJob = null
+        lifecycleMutex.withLock {
+            stopping.set(true)
+            connectJob?.cancelAndJoin()
+            withContext(Dispatchers.IO) {
+                stopEngineQuietly()
+                try { vpnInterface?.close() } catch (_: Exception) {}
+                vpnInterface = null
+                dialerController = null
+                connectJob = null
+            }
+            YekiVpnRuntime.update("disconnected")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
-        YekiVpnRuntime.update("disconnected")
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     override fun onRevoke() {
