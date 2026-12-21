@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -537,6 +538,18 @@ internal enum class Tab { HOME, FREE, SERVERS, SUBSCRIPTION, SETTINGS }
 @Composable
 private fun YekiApp() {
     val context = LocalContext.current
+    androidx.compose.runtime.SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            val bar = RBg.toArgb()
+            window.statusBarColor = bar
+            window.navigationBarColor = bar
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (activeTheme == "light") {
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            } else 0
+        }
+    }
     val vpnState by YekiVpnRuntime.state.collectAsState()
     val prefs = remember { context.getSharedPreferences("yeki_vpn_state", android.content.Context.MODE_PRIVATE) }
     var english by remember { mutableStateOf(prefs.getBoolean("app_language_english", false)) }
