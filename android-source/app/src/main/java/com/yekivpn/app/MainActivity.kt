@@ -410,6 +410,7 @@ private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
 // app request through the active TUN, so this verifies usable internet access,
 // not merely that the remote TCP port accepts connections.
 // Measures request/response time through the active VpnService TUN.
+// The smart-connect path uses the same repeated median probe for free and paid tunnel validation.
 private suspend fun measureTunnelLatencyMs(): Long? = withContext(Dispatchers.IO) {
     // Verify the selected Xray outbound by sending repeated HTTPS requests through
     // the active TUN. TCP port-open checks are never treated as a working VPN.
