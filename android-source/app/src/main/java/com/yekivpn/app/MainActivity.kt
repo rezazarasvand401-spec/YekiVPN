@@ -444,6 +444,9 @@ private fun YekiApp() {
                     .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, outboundTag)
                 ContextCompat.startForegroundService(context, serviceIntent)
             }
+        } else {
+            pendingStartUrl = null
+            pendingStartTag = null
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -475,13 +478,13 @@ private fun YekiApp() {
         if (activation == null) completeStartupInitialization()
     }
     LaunchedEffect(freeServers) {
-        if (selectedFreeServer.isBlank() && freeServers.isNotEmpty()) {
+        if (freeServers.isNotEmpty() && freeServers.none { it.tag == selectedFreeServer }) {
             selectedFreeServer = bestServer(freeServers)?.tag ?: freeServers.first().tag
             prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
         }
     }
     LaunchedEffect(Unit) {
-        if (freeServers.isEmpty()) {
+        if (freeServers.isEmpty() || System.currentTimeMillis() - prefs.getLong("free_server_sync_at", 0L) > 12L * 60L * 60L * 1000L) {
             refreshingFreeServers = true
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
@@ -491,7 +494,7 @@ private fun YekiApp() {
                 if (selectedFreeServer.isBlank()) selectedFreeServer = bestServer(parsed)?.tag ?: parsed.firstOrNull()?.tag.orEmpty()
                 val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                 freeServers = measured
-                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
+                prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putLong("free_server_sync_at", System.currentTimeMillis()).apply()
                 if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
                 prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
             } catch (e: CancellationException) { throw e }
@@ -621,7 +624,7 @@ private fun YekiApp() {
                                             val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
                                             freeServers = measured
                                             if (measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestServer(measured)?.tag ?: measured.firstOrNull()?.tag.orEmpty()
-                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).apply()
+                                            prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).apply()
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
