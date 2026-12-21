@@ -286,7 +286,8 @@ private suspend fun pingServerCatalog(
     onProgress: suspend (List<ServerEntry>) -> Unit = {}
 ): List<ServerEntry> = withContext(Dispatchers.IO) {
     val output = servers.toMutableList()
-    // Probe TCP endpoints directly; avoid libXray's temporary ping tunnel.
+    // Report a stable TCP connect RTT, not a single optimistic first-sample.
+    // This is a transport reachability estimate, not an ICMP ping or full VPN throughput test.
     for (start in servers.indices step 8) {
         val batch = servers.drop(start).take(8)
         val measured = coroutineScope {
@@ -295,17 +296,30 @@ private suspend fun pingServerCatalog(
                     if (item.host.isBlank() || item.port !in 1..65535) {
                         item.copy(latencyMs = null, online = false)
                     } else {
-                        try {
-                            val started = System.nanoTime()
-                            java.net.Socket().use { socket ->
-                                socket.tcpNoDelay = true
-                                socket.connect(java.net.InetSocketAddress(item.host, item.port), 3000)
+                        val samples = mutableListOf<Long>()
+                        repeat(4) { attempt ->
+                            try {
+                                val started = System.nanoTime()
+                                java.net.Socket().use { socket ->
+                                    socket.tcpNoDelay = true
+                                    socket.connect(java.net.InetSocketAddress(item.host, item.port), 2500)
+                                }
+                                val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                                samples += elapsed
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // A failed probe is excluded; it is not converted to a fake latency.
                             }
-                            val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
-                            item.copy(latencyMs = elapsed, online = true)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
+                            if (attempt < 3) delay(120L)
+                        }
+                        if (samples.size >= 2) {
+                            val sorted = samples.sorted()
+                            val median = if (sorted.size % 2 == 0) {
+                                (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
+                            } else sorted[sorted.size / 2]
+                            item.copy(latencyMs = median.coerceAtLeast(1L), online = true)
+                        } else {
                             item.copy(latencyMs = null, online = false)
                         }
                     }
@@ -2354,35 +2368,97 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
 
 
 @Composable
-private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Boolean,failed:Boolean,onConnect:()->Unit) {
-    val motion=rememberInfiniteTransition(label="connection-core")
-    val rotation by motion.animateFloat(0f,360f,infiniteRepeatable(tween(if(connected)9000 else 17000),RepeatMode.Restart),label="core-rotation")
-    val reverse by motion.animateFloat(360f,0f,infiniteRepeatable(tween(23000),RepeatMode.Restart),label="core-reverse")
-    val pulse by motion.animateFloat(.965f,1.035f,infiniteRepeatable(tween(1700),RepeatMode.Reverse),label="core-pulse")
-    val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    Box(Modifier.fillMaxWidth().height(330.dp),contentAlignment=Alignment.Center){
-        Canvas(Modifier.fillMaxSize()){
-            val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.32f
-            drawCircle(accent.copy(alpha=.055f),r*1.65f*pulse,c);drawCircle(Color(0xFF19334B),r*1.17f,c,style=Stroke(1.dp.toPx()))
-            drawCircle(accent.copy(alpha=.25f),r*.98f,c,style=Stroke(1.dp.toPx()))
-            rotate(rotation,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,accent,Color.Transparent)),12f,100f,false,Offset(c.x-r*1.2f,c.y-r*1.2f),androidx.compose.ui.geometry.Size(r*2.4f,r*2.4f),style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round));drawCircle(accent,4.dp.toPx(),Offset(c.x,c.y-r*1.2f))}
-            rotate(reverse,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color(0xFF8F9DFF),Color.Transparent)),190f,80f,false,Offset(c.x-r*1.42f,c.y-r*1.42f),androidx.compose.ui.geometry.Size(r*2.84f,r*2.84f),style=Stroke(1.4.dp.toPx(),cap=StrokeCap.Round))}
-            for(i in 0..5){val a=(rotation+i*60f)*Math.PI.toFloat()/180f;val rr=r*1.48f;drawCircle(if(i%2==0)accent.copy(alpha=.8f)else Color(0xFF8F9DFF),2.dp.toPx(),Offset(c.x+kotlin.math.cos(a)*rr,c.y+kotlin.math.sin(a)*rr))}
-        }
-        Column(horizontalAlignment=Alignment.CenterHorizontally){
-            Text(when{connected->if(english)"SECURE TUNNEL ACTIVE"else"تونل امن برقرار است";connecting->if(english)"NEGOTIATING ENCRYPTED ROUTE"else"در حال برقراری مسیر رمزگذاری‌شده";failed->if(english)"CORE NEEDS ATTENTION"else"هسته به بررسی نیاز دارد";else->if(english)"CORE STANDBY"else"هسته آماده اتصال"},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-            Spacer(Modifier.height(13.dp))
-            Surface(onClick=onConnect,enabled=!connecting,modifier=Modifier.size(142.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.shadow(28.dp,CircleShape),shape=CircleShape,color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.6.dp,accent.copy(alpha=.9f))){
-                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha=.24f),Color(0xFF132B42),Color(0xFF07111E)))),contentAlignment=Alignment.Center){
-                    Box(Modifier.fillMaxSize().padding(9.dp).border(1.dp,Color.White.copy(alpha=.10f),CircleShape))
-                    Column(horizontalAlignment=Alignment.CenterHorizontally){
-                        if(connecting)CircularProgressIndicator(Modifier.size(37.dp),color=accent,strokeWidth=2.5.dp)else Icon(if(connected)Icons.Default.PowerOff else Icons.Default.FlashOn,null,tint=accent,modifier=Modifier.size(42.dp))
-                        Spacer(Modifier.height(8.dp));Text(if(connected)if(english)"DISCONNECT"else"قطع اتصال"else if(english)"CONNECT"else"اتصال",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
-                    }
+private fun CosmicConnectionCore(
+    english: Boolean,
+    connected: Boolean,
+    connecting: Boolean,
+    failed: Boolean,
+    onConnect: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "connection-core")
+    val rotation by motion.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(if (connected) 9000 else 15000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart),
+        label = "core-orbit"
+    )
+    val pulse by motion.animateFloat(.975f, 1.025f,
+        infiniteRepeatable(tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "core-breathe")
+    val accent = when {
+        connected -> Color(0xFF70F2C4)
+        connecting -> Color(0xFFFFB36C)
+        failed -> Color(0xFFFF657A)
+        else -> Color(0xFFB84CFF)
+    }
+    val status = when {
+        connected -> if (english) "SECURE CONNECTION ACTIVE" else "اتصال امن برقرار است"
+        connecting -> if (english) "BUILDING ENCRYPTED TUNNEL" else "در حال ساخت تونل رمزگذاری‌شده"
+        failed -> if (english) "CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد"
+        else -> if (english) "TAP THE COMPANION TO CONNECT" else "برای اتصال، ربات را لمس کن"
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * .34f
+                drawCircle(accent.copy(alpha = .08f), radius * 1.65f * pulse, center)
+                drawCircle(Color(0xFF7136A0).copy(alpha = .55f), radius * 1.22f, center, style = Stroke(1.dp.toPx()))
+                drawCircle(Color(0xFF3B9EBB).copy(alpha = .36f), radius * 1.05f, center, style = Stroke(1.dp.toPx()))
+                rotate(rotation, center) {
+                    drawArc(
+                        Brush.sweepGradient(listOf(Color.Transparent, accent, Color(0xFF8FEAFF), Color.Transparent)),
+                        -35f, 105f, false,
+                        Offset(center.x - radius * 1.22f, center.y - radius * 1.22f),
+                        androidx.compose.ui.geometry.Size(radius * 2.44f, radius * 2.44f),
+                        style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawCircle(accent, 3.5.dp.toPx(), Offset(center.x, center.y - radius * 1.22f))
+                }
+                for (index in 0..7) {
+                    val angle = (rotation + index * 45f) * Math.PI.toFloat() / 180f
+                    val orbit = radius * 1.38f
+                    drawCircle(
+                        if (index % 2 == 0) accent.copy(alpha = .8f) else Color(0xFF8FEAFF).copy(alpha = .65f),
+                        if (index % 2 == 0) 2.6.dp.toPx() else 1.8.dp.toPx(),
+                        Offset(center.x + kotlin.math.cos(angle) * orbit, center.y + kotlin.math.sin(angle) * orbit)
+                    )
                 }
             }
-            Spacer(Modifier.height(13.dp));Text(if(connected)if(english)"YOUR TRAFFIC IS ROUTED"else"ترافیک از مسیر امن عبور می‌کند"else if(connecting)if(english)"PLEASE WAIT"else"لطفاً کمی صبر کن"else if(english)"TAP TO ACTIVATE THE CORE"else"برای فعال‌سازی هسته لمس کن",color=AetherMuted,fontSize=8.sp,letterSpacing=1.sp)
+            Surface(
+                onClick = onConnect,
+                enabled = !connecting,
+                modifier = Modifier.size(196.dp, 216.dp)
+                    .graphicsLayer { scaleX = pulse; scaleY = pulse; rotationY = -4f; cameraDistance = 22f * density }
+                    .shadow(25.dp, RoundedCornerShape(42.dp), clip = false),
+                shape = RoundedCornerShape(42.dp),
+                color = Color(0xE9160828),
+                border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .72f))
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.radialGradient(listOf(Color(0xFF47206B), Color(0xFF1A0B31), Color(0xFF0B1020)))
+                    ).padding(7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(36.dp)))
+                    YekiRobotMascot(Modifier.size(176.dp, 196.dp))
+                }
+            }
         }
+        Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp, textAlign = TextAlign.Center)
+        Text(
+            when {
+                connected -> if (english) "Tap the companion to disconnect" else "برای قطع اتصال، ربات را لمس کن"
+                connecting -> if (english) "Please wait while the tunnel is prepared" else "تا آماده‌شدن تونل کمی صبر کن"
+                failed -> if (english) "Tap to try again" else "برای تلاش دوباره ربات را لمس کن"
+                else -> if (english) "Your connection, brought to life" else "اتصال تو با یک لمس زنده می‌شود"
+            },
+            color = AetherMuted, fontSize = 8.sp, textAlign = TextAlign.Center
+        )
     }
 }
 
