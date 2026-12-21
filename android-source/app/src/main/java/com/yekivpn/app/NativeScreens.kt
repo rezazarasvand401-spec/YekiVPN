@@ -7,6 +7,8 @@ package com.yekivpn.app
  */
 internal fun yekiThemeColor(argb: Long): Color {
     if (activeTheme != "light") return Color(argb)
+    // Keep dark foregrounds used on bright brand buttons at full contrast.
+    if (argb in setOf(0xFF061018L, 0xFF07110DL, 0xFF062416L, 0xFF041E12L, 0xFF172216L, 0xFF152216L, 0xFF344A35L)) return Color(argb)
     val source = Color(argb)
     val r = source.red
     val g = source.green
