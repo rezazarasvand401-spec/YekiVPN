@@ -414,9 +414,26 @@ internal fun AtelierSettingsScreen(english:Boolean,selectedTheme:String,onLangua
 }
 @Composable
 internal fun AtelierBottomNavigation(current:Tab,english:Boolean,onSelect:(Tab)->Unit){
- NavigationBar(containerColor=W,contentColor=I,tonalElevation=8.dp){
-  val entries=listOf(Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME")),Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),Triple(Tab.SERVERS,Icons.Default.Public,nLabel(english,"اشتراکی","PRO")),Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")))
-  entries.forEach{(tab,icon,label)->NavigationBarItem(selected=current==tab,onClick={onSelect(tab)},icon={Icon(icon,null)},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=B,selectedTextColor=B,indicatorColor=Color(0xFF203027),unselectedIconColor=M,unselectedTextColor=M))}
+ val entries=listOf(
+  Triple(Tab.SETTINGS,Icons.Default.Settings,nLabel(english,"تنظیمات","SETTINGS")),
+  Triple(Tab.SUBSCRIPTION,Icons.Default.Key,nLabel(english,"اشتراک","KEY")),
+  Triple(Tab.FREE,Icons.Default.Wifi,nLabel(english,"رایگان","FREE")),
+  Triple(Tab.HOME,Icons.Default.Home,nLabel(english,"خانه","HOME"))
+ )
+ Surface(color=Color(0xFF08130F),shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
+  border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF1B382D)),tonalElevation=0.dp) {
+  Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+   entries.forEach{(tab,icon,label)->
+    val active=current==tab
+    Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(active)Color(0xFF173B2A)else Color.Transparent,
+     shape=RoundedCornerShape(18.dp),border=if(active)androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2E8A53).copy(alpha=.55f))else null) {
+     Column(Modifier.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Icon(icon,null,tint=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),modifier=Modifier.size(22.dp))
+      Text(label,color=if(active)Color(0xFFB9FF45)else Color(0xFF98A9A0),fontSize=9.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium)
+     }
+    }
+   }
+  }
  }
 }
 
