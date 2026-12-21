@@ -39,6 +39,7 @@ private val PMint = Color(0xFFB7FF62)
 private val PAqua = Color(0xFF61E7D0)
 private val PRed = Color(0xFFFF7186)
 private fun pl(en:Boolean, fa:String, us:String) = if(en) us else fa
+private fun premiumBytes(bytes:Long):String { val v=bytes.coerceAtLeast(0L); return when { v >= (1L shl 30) -> String.format(java.util.Locale.US, "%.2f GB", v.toDouble()/(1L shl 30)); v >= (1L shl 20) -> String.format(java.util.Locale.US, "%.0f MB", v.toDouble()/(1L shl 20)); else -> String.format(java.util.Locale.US, "%.0f KB", v.toDouble()/1024.0) } }
 
 @Composable private fun PAtmosphere(modifier:Modifier=Modifier) {
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF0B1B20),PBg,Color(0xFF091511)))))
@@ -258,8 +259,8 @@ internal fun YekiPremiumAccessScreen(
                     Spacer(Modifier.height(9.dp))
                     LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=PMint,trackColor=PLine)
                     Row(Modifier.fillMaxWidth().padding(top=5.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text("${subscriptionBytes(usage.used)} / ${subscriptionBytes(usage.total)}",color=PMuted,fontSize=8.sp)
-                        Text("${subscriptionBytes(usage.remaining)} ${pl(english,"باقی‌مانده","LEFT")}",color=PMint,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                        Text("${premiumBytes(usage.used)} / ${premiumBytes(usage.total)}",color=PMuted,fontSize=8.sp)
+                        Text("${premiumBytes(usage.remaining)} ${pl(english,"باقی‌مانده","LEFT")}",color=PMint,fontSize=8.sp,fontWeight=FontWeight.Bold)
                     }
                 }
             }
