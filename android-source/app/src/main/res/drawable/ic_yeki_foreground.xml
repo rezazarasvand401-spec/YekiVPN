@@ -1,23 +1,56 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Yeki's purple robot mascot -->
-    <path android:fillColor="#211039" android:pathData="M50,18 L50,10 C50,6 53,3 56,3 C59,3 62,6 62,10 L62,22 Z"/>
-    <path android:fillColor="#72E9FF" android:pathData="M49,9 C49,5 52,2 56,2 C60,2 63,5 63,9 C63,13 60,16 56,16 C52,16 49,13 49,9 Z"/>
-    <path android:fillColor="#6D2AAE" android:pathData="M16,44 C16,35 23,28 32,28 L76,28 C85,28 92,35 92,44 L92,65 C92,74 85,81 76,81 L32,81 C23,81 16,74 16,65 Z"/>
-    <path android:fillColor="#E7BCFF" android:pathData="M29,33 C39,29 69,29 79,33 L75,36 L33,36 Z"/>
-    <path android:fillColor="#180C2A" android:pathData="M25,45 C25,39 30,35 36,35 L72,35 C78,35 83,39 83,45 L83,63 C83,69 78,73 72,73 L36,73 C30,73 25,69 25,63 Z"/>
-    <path android:fillColor="#72E9FF" android:pathData="M35,52 C35,47 39,43 44,43 C49,43 53,47 53,52 C53,57 49,61 44,61 C39,61 35,57 35,52 Z M56,52 C56,47 60,43 65,43 C70,43 74,47 74,52 C74,57 70,61 65,61 C60,61 56,57 56,52 Z"/>
-    <path android:fillColor="#DCA8FF" android:pathData="M44,66 C44,64 46,63 48,63 L61,63 C63,63 65,64 65,66 C65,68 63,69 61,69 L48,69 C46,69 44,68 44,66 Z"/>
-    <path android:fillColor="#8D43D2" android:pathData="M7,47 C7,42 11,38 16,38 L21,38 L21,69 L16,69 C11,69 7,65 7,60 Z M87,38 L92,38 C97,38 101,42 101,47 L101,60 C101,65 97,69 92,69 L87,69 Z"/>
-    <path android:fillColor="#D59AFF" android:pathData="M12,47 C12,44 14,42 17,42 L19,42 L19,65 L17,65 C14,65 12,63 12,60 Z M89,42 L91,42 C94,42 96,44 96,47 L96,60 C96,63 94,65 91,65 L89,65 Z"/>
-    <path android:fillColor="#B45BFF" android:pathData="M28,77 L80,77 C84,77 87,80 87,84 L87,92 C87,98 82,103 76,103 L32,103 C26,103 21,98 21,92 L21,84 C21,80 24,77 28,77 Z"/>
-    <path android:fillColor="#5C20A8" android:pathData="M34,84 L74,84 L70,98 L38,98 Z"/>
-    <path android:fillColor="#7DEBFF" android:pathData="M42,92 L66,92 L64,96 L44,96 Z"/>
-    <!-- Neon Yeki security shield -->
-    <path android:fillColor="#B7F36B" android:pathData="M75,63 L101,72 L99,88 C98,100 89,107 75,112 C61,107 52,100 51,88 L49,72 Z"/>
-    <path android:fillColor="#14231B" android:pathData="M75,68 L96,75 L94,88 C93,97 86,102 75,106 C64,102 57,97 56,88 L54,75 Z"/>
-    <path android:fillColor="#B7F36B" android:pathData="M68,83 L68,79 C68,75 71,72 75,72 C79,72 82,75 82,79 L82,83 L85,83 L85,96 L65,96 L65,83 Z M72,83 L78,83 L78,79 C78,77 77,76 75,76 C73,76 72,77 72,79 Z"/>
+
+    <!-- New YekiVPN mark: a dimensional Y shield over a connected globe. -->
+    <path
+        android:fillColor="#071024"
+        android:pathData="M54,5 L96,20 L92,60 C89,81 74,95 54,104 C34,95 19,81 16,60 L12,20 Z"
+        android:strokeColor="#8D7BFF"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#111B3A"
+        android:pathData="M54,12 L88,25 L85,59 C82,76 70,88 54,96 C38,88 26,76 23,59 L20,25 Z"
+        android:strokeColor="#A7C8FF"
+        android:strokeWidth="1.2" />
+
+    <!-- Electric-blue globe and network meridians. -->
+    <path
+        android:fillColor="#102C59"
+        android:pathData="M54,20 C70,20 83,33 83,49 C83,65 70,78 54,78 C38,78 25,65 25,49 C25,33 38,20 54,20 Z"
+        android:strokeColor="#39C8FF"
+        android:strokeWidth="1.8" />
+    <path android:fillColor="#1E75B8" android:pathData="M34,34 L43,29 L48,34 L44,40 L38,42 L35,49 L29,46 Z" />
+    <path android:fillColor="#1E75B8" android:pathData="M57,28 L68,31 L76,39 L72,45 L65,44 L61,51 L55,47 L51,39 Z" />
+    <path android:fillColor="#1E75B8" android:pathData="M52,53 L60,49 L68,55 L66,65 L59,72 L52,67 L48,59 Z" />
+    <path android:strokeColor="#63DFFF" android:strokeWidth="0.9" android:strokeLineCap="round"
+        android:pathData="M26,49 L82,49 M54,21 L54,77 M39,24 C31,39 31,60 39,74 M69,24 C77,39 77,60 69,74 M29,36 C43,44 65,44 79,36 M29,62 C43,54 65,54 79,62" />
+
+    <!-- Orbiting connection trails. -->
+    <path android:fillColor="#00000000" android:strokeColor="#B34DFF" android:strokeWidth="3.2"
+        android:strokeLineCap="round" android:pathData="M9,60 C22,37 76,24 98,44" />
+    <path android:fillColor="#00000000" android:strokeColor="#4BE5FF" android:strokeWidth="2.4"
+        android:strokeLineCap="round" android:pathData="M10,69 C32,91 78,79 98,55" />
+    <path android:fillColor="#D9F6FF" android:pathData="M95,40 L101,45 L94,48 Z" />
+
+    <!-- Sculpted chrome Y monogram with purple/cyan bevel highlights. -->
+    <path android:fillColor="#6D42D9"
+        android:pathData="M28,29 L42,29 L54,44 L66,29 L80,29 L61,54 L61,79 L47,79 L47,54 Z"
+        android:strokeColor="#D7DFFF"
+        android:strokeWidth="1.5" />
+    <path android:fillColor="#F0F4FF"
+        android:pathData="M31,31 L41,31 L54,47 L67,31 L77,31 L59,54 L59,76 L50,76 L50,54 Z" />
+    <path android:fillColor="#9B63FF"
+        android:pathData="M54,47 L67,31 L77,31 L59,54 L59,76 L54,76 Z" />
+    <path android:fillColor="#5DE8FF"
+        android:pathData="M31,31 L41,31 L54,47 L50,54 Z" />
+
+    <!-- Small metallic highlight and energy points. -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.72"
+        android:pathData="M25,23 L39,18 L48,20 L34,25 Z" />
+    <path android:fillColor="#6FEAFF" android:pathData="M80,24 C82,24 84,26 84,28 C84,30 82,32 80,32 C78,32 76,30 76,28 C76,26 78,24 80,24 Z" />
+    <path android:fillColor="#C56BFF" android:pathData="M20,72 C22,72 24,74 24,76 C24,78 22,80 20,80 C18,80 16,78 16,76 C16,74 18,72 20,72 Z" />
 </vector>
