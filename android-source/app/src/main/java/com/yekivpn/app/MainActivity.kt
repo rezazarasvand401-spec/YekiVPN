@@ -2068,15 +2068,15 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
     val context=LocalContext.current
     var showGuide by remember{mutableStateOf(false)}
     var showAbout by remember{mutableStateOf(false)}
-    val bg=Color(0xFF060D10)
-    val panel=Color(0xFF0D191C)
-    val line=Color(0xFF20383A)
-    val ink=Color(0xFFF1F8F5)
-    val muted=Color(0xFF8A9C9B)
-    val mint=Color(0xFFB7FF62)
-    val aqua=Color(0xFF61E7D0)
+    val bg=Color(0xFF090B10)
+    val panel=Color(0xFF151923)
+    val line=Color(0xFF292F3D)
+    val ink=Color(0xFFF5F3EF)
+    val muted=Color(0xFF9298A7)
+    val mint=Color(0xFFFF7548)
+    val aqua=Color(0xFFA78BFA)
     LazyColumn(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D2226),bg,Color(0xFF091511)))),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF111621),bg,Color(0xFF0D1018)))),
         contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),
         verticalArrangement=Arrangement.spacedBy(13.dp)
     ){
@@ -2097,7 +2097,7 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
                         Text(if(english)"Interface language" else "زبان برنامه",color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
                         Text(if(english)"English" else "فارسی",color=muted,fontSize=9.sp)
                     }
-                    Surface(onClick=onLanguage,color=Color(0xFF17372F),shape=RoundedCornerShape(10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,mint.copy(alpha=.45f))){
+                    Surface(onClick=onLanguage,color=Color(0xFF34231F),shape=RoundedCornerShape(10.dp),border=androidx.compose.foundation.BorderStroke(1.dp,mint.copy(alpha=.45f))){
                         Text(if(english)"SWITCH TO FA" else "تغییر زبان",Modifier.padding(horizontal=12.dp,vertical=9.dp),color=mint,fontSize=8.sp,fontWeight=FontWeight.Black)
                     }
                 }
@@ -2113,7 +2113,7 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
                         val chosen=selectedTheme==id
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                                .background(if(chosen)Color(0xFF193A31) else Color(0xFF101B1E))
+                                .background(if(chosen)Color(0xFF34231F) else Color(0xFF171B25))
                                 .border(1.dp,if(chosen)mint else line,RoundedCornerShape(11.dp))
                                 .clickable{onTheme(id)}.padding(vertical=10.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,
