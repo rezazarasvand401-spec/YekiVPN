@@ -2370,7 +2370,7 @@ private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Bo
 }
 
 @Composable
-private fun YekiRobotMascot(modifier: Modifier = Modifier) {
+internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
     val motion = rememberInfiniteTransition(label = "yeki-mascot-motion")
     val bob by motion.animateFloat(-5f, 5f,
         infiniteRepeatable(tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
