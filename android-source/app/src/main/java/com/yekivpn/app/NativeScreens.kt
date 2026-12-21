@@ -177,13 +177,27 @@ internal fun AtelierHomeScreen(english:Boolean,server:String?,serverCount:Int,co
     Stage {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=15.dp,bottom=22.dp),verticalArrangement=Arrangement.spacedBy(17.dp)) {
             item {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Eyebrow("YEKI  /  NETWORK INTELLIGENCE")
-                        Text(nLabel(english,"اتصال بدون مرز","BEYOND BORDERS"),color=White,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=(-1).sp)
-                        Text(nLabel(english,"شبکه‌ات، با یک لمس زیر کنترل توست.","Your private network, one touch away."),color=Dim,fontSize=10.sp)
+                val headerMotion = rememberInfiniteTransition(label="home-header-motion")
+                val headerPulse by headerMotion.animateFloat(.72f,1f,infiniteRepeatable(tween(2100),RepeatMode.Reverse),label="home-header-pulse")
+                Row(Modifier.fillMaxWidth().height(126.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.width(19.dp).height(2.dp).background(Brush.horizontalGradient(listOf(Mint,Aqua))))
+                            Eyebrow("YEKI  /  PRIVATE NETWORK")
+                        }
+                        Text(nLabel(english,"جهانی فراتر از مرزها","A WORLD\nWITHOUT LIMITS"),color=White,fontSize=29.sp,fontWeight=FontWeight.Black,letterSpacing=(-1.25).sp,lineHeight=31.sp)
+                        Text(nLabel(english,"اتصال امن؛ آزاد، هوشمند، همیشه همراه","SECURE. OPEN. ALWAYS YOURS."),color=Dim,fontSize=9.sp,letterSpacing=.35.sp)
                     }
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF122B2B)).border(1.dp,Edge,CircleShape),contentAlignment=Alignment.Center){Icon(Icons.Default.Waves,null,tint=Aqua)}
+                    Box(Modifier.size(112.dp),contentAlignment=Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val c=Offset(size.width*.5f,size.height*.5f)
+                            for(i in 0..3) drawCircle(Aqua.copy(alpha=(.08f+i*.025f)*headerPulse),size.minDimension*(.19f+i*.105f),c,style=Stroke(if(i==3)1.2.dp.toPx() else .7.dp.toPx(),pathEffect=if(i%2==0)PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),5.dp.toPx())) else null))
+                            drawArc(Brush.sweepGradient(listOf(Color.Transparent,Mint.copy(alpha=.9f),Aqua,Color.Transparent)),215f,105f,false,topLeft=Offset(size.width*.12f,size.height*.12f),size=androidx.compose.ui.geometry.Size(size.width*.76f,size.height*.76f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
+                            drawCircle(Mint.copy(alpha=.16f),size.minDimension*.12f,c)
+                            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha=.9f),Aqua,Mint.copy(alpha=.4f))),3.2.dp.toPx(),Offset(size.width*.79f,size.height*.24f))
+                        }
+                        Icon(Icons.Default.Public,null,tint=Aqua,modifier=Modifier.size(37.dp))
+                    }
                 }
             }
             item {
