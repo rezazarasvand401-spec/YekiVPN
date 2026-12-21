@@ -296,7 +296,7 @@ internal fun AtelierSubscriptionScreen(
     if(confirmRemove!=null)AlertDialog(onDismissRequest={confirmRemove=null},title={Text(nLabel(english,"حذف سرویس؟","Remove service?"))},text={Text(nLabel(english,"این سرویس از فهرست همین دستگاه حذف می‌شود.","This service will be removed from this device."))},confirmButton={TextButton(onClick={confirmRemove?.let(onRemoveSubscription);confirmRemove=null}){Text(nLabel(english,"حذف","REMOVE"),color=R)}},dismissButton={TextButton(onClick={confirmRemove=null}){Text(nLabel(english,"انصراف","CANCEL"))}})
 }
 @Composable
-internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
+internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,smartScanning:Boolean,onRefresh:()->Unit,onSmartConnect:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
     var query by remember { mutableStateOf("") }
     val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
     // Show ten candidates; only a full tunnel + HTTPS check can mark one as working.
@@ -313,6 +313,12 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
                 Icon(Icons.Default.Info,null,tint=A,modifier=Modifier.size(18.dp))
             }
             OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا پروتکل","Search country or protocol"),fontSize=10.sp,color=M)},leadingIcon={Icon(Icons.Default.Search,null,tint=A)},singleLine=true,shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=A,focusedBorderColor=A,unfocusedBorderColor=L,focusedContainerColor=Color(0xFF151F19),unfocusedContainerColor=Color(0xFF151F19)))
+            Button(onClick=onSmartConnect,enabled=!refreshing&&!smartScanning&&!connected&&servers.isNotEmpty(),modifier=Modifier.fillMaxWidth().height(46.dp),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB6F36A),contentColor=Color(0xFF101810))) {
+                if(smartScanning) CircularProgressIndicator(Modifier.size(17.dp),strokeWidth=2.dp,color=Color(0xFF101810))
+                else Icon(Icons.Default.Bolt,null,modifier=Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if(smartScanning)nLabel(english,"در حال تست پینگ واقعی سرورها…","TESTING REAL SERVER RTT…")else nLabel(english,"اتصال هوشمند · انتخاب سریع‌ترین","SMART CONNECT · FASTEST SERVER"),fontSize=11.sp,fontWeight=FontWeight.Black)
+            }
             Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(visible.size.toString()+" / 10  "+nLabel(english,"سرور نمایش‌داده‌شده","SERVERS SHOWN"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
             if(syncError!=null)Surface(color=Color(0xFF351C24),shape=RoundedCornerShape(12.dp)){Text(syncError,Modifier.padding(11.dp),color=R,fontSize=9.sp)}
         }
