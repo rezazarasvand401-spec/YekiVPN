@@ -299,9 +299,9 @@ internal fun AtelierSubscriptionScreen(
 internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
     var query by remember { mutableStateOf("") }
     val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
-    // Keep the public screen focused on two routes while the scanner retains a larger hidden candidate pool.
-    val visible=remember(filtered,selected){(filtered.filter{it.tag==selected}.take(1)+filtered.filterNot{it.tag==selected}.take(1))}
-    val tcpReady=servers.count{it.online==true}
+    // Show ten candidates; only a full tunnel + HTTPS check can mark one as working.
+    val visible=remember(filtered,selected){(filtered.filter{it.tag==selected}.take(1)+filtered.filterNot{it.tag==selected}.take(9)).distinctBy{it.tag}}
+    val verifiedCount=servers.count{it.online==true}
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,Color(0xFF102019),P)))) {
         Column(Modifier.padding(start=20.dp,end=20.dp,top=17.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically){
@@ -309,11 +309,11 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
                 Surface(onClick=onRefresh,enabled=!refreshing,color=Color(0xFF1B3027),shape=RoundedCornerShape(14.dp)){Box(Modifier.size(43.dp),contentAlignment=Alignment.Center){if(refreshing)CircularProgressIndicator(Modifier.size(19.dp),color=A,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=A)}}
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF19291F)).padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(tcpReady.toString()+"  "+nLabel(english,"پورت پاسخ‌گو","TCP REACHABLE"),color=A,fontSize=14.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"این تست فقط دسترسی پورت را می‌سنجد؛ اینترنت واقعی پس از اتصال بررسی می‌شود.","This is only a port test. Internet is verified after connecting."),color=M,fontSize=8.sp,lineHeight=12.sp)}
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){Text(verifiedCount.toString()+"  "+nLabel(english,"اتصال تأییدشده","VPN VERIFIED"),color=A,fontSize=14.sp,fontWeight=FontWeight.Black);Text(nLabel(english,"فقط سروری سبز می‌شود که تونل واقعی و عبور اینترنت روی همین گوشی تأیید شود.","Only a server with a working tunnel and internet on this phone is marked verified."),color=M,fontSize=8.sp,lineHeight=12.sp)}
                 Icon(Icons.Default.Info,null,tint=A,modifier=Modifier.size(18.dp))
             }
             OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا پروتکل","Search country or protocol"),fontSize=10.sp,color=M)},leadingIcon={Icon(Icons.Default.Search,null,tint=A)},singleLine=true,shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=A,focusedBorderColor=A,unfocusedBorderColor=L,focusedContainerColor=Color(0xFF151F19),unfocusedContainerColor=Color(0xFF151F19)))
-            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(visible.size.toString()+"  "+nLabel(english,"مسیر منتخب","ROUTES"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(visible.size.toString()+" / 10  "+nLabel(english,"سرور نمایش‌داده‌شده","SERVERS SHOWN"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
             if(syncError!=null)Surface(color=Color(0xFF351C24),shape=RoundedCornerShape(12.dp)){Text(syncError,Modifier.padding(11.dp),color=R,fontSize=9.sp)}
         }
         when{
@@ -325,7 +325,7 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(chosen)Color(0xFF20372B)else Color(0xFF151F19)).border(1.dp,if(chosen)A.copy(alpha=.75f)else L,RoundedCornerShape(16.dp)).clickable{onSelect(item.tag)}.padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(nFlag(item.name+" "+item.tag),fontSize=21.sp);Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.name,color=I,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(item.protocol.uppercase(),color=M,fontSize=8.sp)}
-                        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.latencyMs?.let{"$it ms"}?:"—",color=if(item.online==true)A else M,fontSize=10.sp,fontWeight=FontWeight.Black);Text(if(item.online==true)nLabel(english,"پورت باز","TCP OPEN")else if(item.online==false)nLabel(english,"بدون پاسخ","NO TCP")else nLabel(english,"تست نشده","NOT TESTED"),color=M,fontSize=7.sp)}
+                        Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(3.dp)){Text(item.latencyMs?.let{"$it ms"}?:"—",color=if(item.online==true)A else M,fontSize=10.sp,fontWeight=FontWeight.Black);Text(if(item.online==true)nLabel(english,"VPN سالم","VPN WORKS")else if(item.online==false)nLabel(english,"روی این گوشی ناموفق","FAILED HERE")else nLabel(english,"آمادهٔ آزمایش","READY TO TEST"),color=M,fontSize=7.sp)}
                         if(chosen)Icon(Icons.Default.CheckCircle,null,tint=A,modifier=Modifier.padding(start=8.dp))
                     }
                 }
