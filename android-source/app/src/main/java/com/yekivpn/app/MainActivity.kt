@@ -945,6 +945,8 @@ private fun YekiApp() {
                                             freeServers = verified
                                             if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                            freeServerError = null
+                                            message = "فهرست تازه شد؛ دو مسیر عمومی دریافت شد. هنگام اتصال، هر دو از نظر عبور واقعی اینترنت آزمایش می‌شوند."
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
