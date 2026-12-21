@@ -557,6 +557,7 @@ private fun YekiApp() {
             pendingStartUrl = null
             pendingStartTag = null
             pendingStartOutboundJson = null
+            pendingFreeValidation = null
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
@@ -613,7 +614,7 @@ private fun YekiApp() {
                 message = freeServerError
                 context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
             }
-        } else if (vpnState.status == "error" || vpnState.status == "disconnected") {
+        } else if (vpnState.status == "error") {
             pendingFreeValidation = null
         }
     }
@@ -1759,7 +1760,7 @@ private fun MotionHomeScreen(
                         .border(1.dp, Color(0xFF28516A), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Hub, null, tint = Color(0xFF79DEFF), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Public, null, tint = Color(0xFF79DEFF), modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -2652,7 +2653,7 @@ private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,conn
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
                 listOf((if(english)"PRIVATE CONNECTION"else"اتصال خصوصی") to (if(english)"Your traffic stays encrypted"else"ترافیکت رمزگذاری می‌شود"),(if(english)"YOUR NETWORK"else"شبکه تو") to (if(english)"Free and subscription servers"else"سرورهای آزاد و اشتراکی")).forEachIndexed{index,pair->
                     Row(Modifier.weight(1f).clip(RoundedCornerShape(15.dp)).background(AetherSurface).padding(horizontal=11.dp,vertical=12.dp),verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Icon(if(index==0)Icons.Default.ShieldCheck else Icons.Default.Hub,null,tint=AetherAcid,modifier=Modifier.size(17.dp))
+                        Icon(if(index==0)Icons.Default.VerifiedUser else Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(17.dp))
                         Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp,lineHeight=12.sp)}
                     }
                 }
