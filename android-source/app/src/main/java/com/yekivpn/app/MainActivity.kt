@@ -421,10 +421,10 @@ private suspend fun measureTunnelLatencyMs(): Long? = withContext(Dispatchers.IO
             async(Dispatchers.IO) {
                 var connection: HttpURLConnection? = null
                 try {
-                    withTimeoutOrNull(2800L) {
+                    withTimeoutOrNull(1800L) {
                         connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                            connectTimeout = 2200
-                            readTimeout = 2200
+                            connectTimeout = 1400
+                            readTimeout = 1400
                             instanceFollowRedirects = false
                             useCaches = false
                             requestMethod = "GET"
@@ -790,7 +790,7 @@ private fun YekiApp() {
         }
         if (vpnState.status == "connected") {
             freeValidationConnectingSeen = false
-            val measuredLatency = withTimeoutOrNull(3500L) { measureTunnelLatencyMs() }
+            val measuredLatency = withTimeoutOrNull(2200L) { measureTunnelLatencyMs() }
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (measuredLatency != null) {
                 val updated = freeServers.map { server ->
@@ -800,44 +800,17 @@ private fun YekiApp() {
                 prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
                 pendingFreeValidation = null
                 if (smartFreeScanActive) {
-                    if (smartFreeBestLatencyMs == null || measuredLatency < smartFreeBestLatencyMs!!) {
-                        smartFreeBestLatencyMs = measuredLatency
-                        smartFreeBestTag = tag
-                    }
-                    val nextIndex = autoFreeScanQueue.indexOf(tag) + 1
-                    val nextTag = autoFreeScanQueue.getOrNull(nextIndex)
-                    if (nextTag != null) {
-                        autoFreeScanIndex = nextIndex
-                        scope.launch {
-                            context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                            withTimeoutOrNull(2500L) {
-                                while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
-                            }
-                            delay(120)
-                            val next = updated.firstOrNull { it.tag == nextTag }
-                            if (next != null) startFreeCandidate(next) else rejectFreeCandidate(tag)
-                        }
-                    } else {
-                        val best = updated.firstOrNull { it.tag == smartFreeBestTag }
-                        smartFreeScanActive = false
-                        autoFreeScanActive = false
-                        autoFreeScanQueue = emptyList()
-                        if (best != null) {
-                            selectedFreeServer = best.tag
-                            prefs.edit().putString("selected_free_server", best.tag).apply()
-                            freeServerError = "تست تمام شد؛ سریع‌ترین سرور سالم ${best.latencyMs} ms است. در حال اتصال…"
-                            scope.launch {
-                                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                                withTimeoutOrNull(2500L) {
-                                    while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
-                                }
-                                delay(120)
-                                startFreeCandidate(best)
-                            }
-                        } else {
-                            freeServerError = "هیچ سرور سالمی پیدا نشد."
-                        }
-                    }
+                    // Smart is a fast-connect mode, not a benchmark. Keep the first
+                    // candidate that carries real traffic; only fail over when it fails.
+                    // Never tear down a working tunnel just to compare another node.
+                    smartFreeScanActive = false
+                    autoFreeScanActive = false
+                    autoFreeScanQueue = emptyList()
+                    autoFreeScanIndex = 0
+                    smartFreeBestTag = tag
+                    smartFreeBestLatencyMs = measuredLatency
+                    freeServerError = "اتصال هوشمند برقرار شد؛ پینگ تونل: ${measuredLatency} ms."
+                    message = freeServerError
                 } else {
                     autoFreeScanActive = false
                     autoFreeScanQueue = emptyList()
@@ -857,7 +830,7 @@ private fun YekiApp() {
     LaunchedEffect(pendingFreeValidation) {
         val tag = pendingFreeValidation ?: return@LaunchedEffect
         // Smart scan must fail over quickly; manual connection keeps its longer grace period.
-        delay(if (smartFreeScanActive) 10000L else 25000L)
+        delay(25000L)
         if (pendingFreeValidation == tag && vpnState.status != "connected") {
             freeServerError = vpnState.message ?: "زمان اتصال این سرور تمام شد؛ سرور بعدی آزمایش می‌شود."
             rejectFreeCandidate(tag)
