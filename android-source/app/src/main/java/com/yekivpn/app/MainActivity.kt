@@ -1002,14 +1002,14 @@ private fun YekiApp() {
                                     if (vpnState.status == "connected" || vpnState.status == "connecting") {
                                         freeServerError = "برای اجرای اتصال هوشمند، ابتدا اتصال فعلی را قطع کن."
                                     } else if (!refreshingFreeServers && !smartFreeScanActive) {
-                                        // Keep Smart responsive: retry only the best three not-known-broken
-                                        // candidates, preferring nodes that previously worked on this device.
+                                        // Try all ten routes shown in the free-server screen, preferring routes
+                                        // previously verified on this device; stop at the first real tunnel.
                                         val candidates = freeServers
                                             .filter { it.online != false && isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
                                             .distinctBy { it.tag }
                                             .sortedWith(compareBy<ServerEntry> { if (it.online == true) 0 else 1 }
                                                 .thenBy { it.latencyMs ?: Long.MAX_VALUE })
-                                            .take(3)
+                                            .take(10)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "ابتدا فهرست سرورها را به‌روزرسانی کن."
@@ -1022,7 +1022,7 @@ private fun YekiApp() {
                                             smartFreeBestLatencyMs = null
                                             selectedFreeServer = first.tag
                                             prefs.edit().putString("selected_free_server", first.tag).apply()
-                                            freeServerError = "در حال تست تونل و پینگ واقعی ${candidates.size} سرور…"
+                                            freeServerError = "در حال آزمایش حداکثر ۱۰ سرور تا پیدا شدن اولین اتصال واقعی…"
                                             val prepareIntent = VpnService.prepare(context)
                                             if (prepareIntent != null) {
                                                 YekiVpnRuntime.update("connecting")
