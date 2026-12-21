@@ -320,8 +320,8 @@ private suspend fun pingServerCatalog(
     val output = servers.toMutableList()
     // Report a stable TCP connect RTT, not a single optimistic first-sample.
     // This is a transport reachability estimate, not an ICMP ping or full VPN throughput test.
-    for (start in servers.indices step 8) {
-        val batch = servers.drop(start).take(8)
+    for (start in servers.indices step 4) {
+        val batch = servers.drop(start).take(4)
         val measured = coroutineScope {
             batch.map { item ->
                 async(Dispatchers.IO) {
@@ -329,12 +329,12 @@ private suspend fun pingServerCatalog(
                         item.copy(latencyMs = null, online = false)
                     } else {
                         val samples = mutableListOf<Long>()
-                        repeat(4) { attempt ->
+                        repeat(2) { attempt ->
                             try {
                                 val started = System.nanoTime()
                                 java.net.Socket().use { socket ->
                                     socket.tcpNoDelay = true
-                                    socket.connect(java.net.InetSocketAddress(item.host, item.port), 2500)
+                                    socket.connect(java.net.InetSocketAddress(item.host, item.port), 1800)
                                 }
                                 val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
                                 samples += elapsed
@@ -343,7 +343,7 @@ private suspend fun pingServerCatalog(
                             } catch (_: Exception) {
                                 // A failed probe is excluded; it is not converted to a fake latency.
                             }
-                            if (attempt < 3) delay(120L)
+                            if (attempt < 1) delay(100L)
                         }
                         if (samples.size >= 2) {
                             val sorted = samples.sorted()
