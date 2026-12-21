@@ -91,11 +91,11 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 16
+private const val FREE_SERVER_CATALOG_VERSION = 17
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
-// Prefer the externally stability-ranked feed; fall back to the Xray end-to-end tested VLESS collector.
-private const val FREE_SERVER_SOURCE = "https://radarhub.top/v2ray.txt"
-private const val FREE_SERVER_FALLBACK_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
+// Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
+private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
+private const val FREE_SERVER_FALLBACK_SOURCE = "https://radarhub.top/by-protocol/vless.txt"
 private const val FREE_SERVER_CANDIDATE_LIMIT = 40
 
 internal data class ServerEntry(
@@ -189,8 +189,8 @@ private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
                     collected += candidate.copy(online = null, latencyMs = null)
                 }
             }
-            // Keep a wider private candidate pool; the UI still presents only two routes.
-            // The connection scanner validates candidates sequentially through a real tunnel.
+            // Keep a wider candidate pool; the UI presents ten candidates.
+            // Each candidate is accepted only after a real device-side tunnel + HTTPS check.
             if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) return collected.take(FREE_SERVER_CANDIDATE_LIMIT)
         } catch (e: CancellationException) {
             throw e
@@ -772,9 +772,12 @@ private fun YekiApp() {
             val internetWorks = withTimeoutOrNull(12000) { verifyTunnelInternet() } ?: false
             if (pendingFreeValidation != tag) return@LaunchedEffect
             if (internetWorks) {
+                freeServers = freeServers.map { server -> if (server.tag == tag) server.copy(online = true, latencyMs = null) else server }
+                prefs.edit().putString("free_server_catalog", encodeServerCache(freeServers)).apply()
                 pendingFreeValidation = null
                 autoFreeScanActive = false
                 autoFreeScanQueue = emptyList()
+                freeServerError = null
                 message = "اتصال واقعی و عبور اینترنت تأیید شد؛ این سرور روی شبکهٔ فعلی گوشی کار می‌کند."
             } else {
                 rejectFreeCandidate(tag)
@@ -949,7 +952,7 @@ private fun YekiApp() {
                                             if (verified.none { it.tag == selectedFreeServer }) selectedFreeServer = verified.first().tag
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(verified)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
                                             freeServerError = null
-                                            message = "فهرست تازه شد؛ تا ۴۰ نامزد در پشت‌صحنه آمادهٔ آزمایش‌اند و فقط دو مسیر در فهرست نمایش داده می‌شود."
+                                            message = "فهرست تازه شد؛ ۱۰ سرور در صفحه نمایش داده می‌شوند. سالم بودن هر سرور فقط پس از اتصال واقعی روی گوشی تأیید می‌شود."
                                         } catch (e: CancellationException) { throw e }
                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
                                         finally { refreshingFreeServers = false }
@@ -964,10 +967,12 @@ private fun YekiApp() {
                                         freeValidationConnectingSeen = false
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
-                                        // TCP reachability is only a hint: do not discard valid nodes before a real tunnel test.
-                                        // Try every compatible candidate (up to the 100-node catalog limit) and accept only HTTPS-verified tunnels.
-                                        val candidates = freeServers
+                                        // Skip candidates already proven broken on this device. Try a selected node first,
+                                        // then remaining unknown nodes; only a full HTTPS-through-tunnel check marks a node healthy.
+                                        val candidates = (listOfNotNull(freeServers.firstOrNull { it.tag == selectedFreeServer && it.online != false }) +
+                                            freeServers.filter { it.tag != selectedFreeServer && it.online != false })
                                             .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
+                                            .distinctBy { it.tag }
                                             .take(FREE_SERVER_CANDIDATE_LIMIT)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
