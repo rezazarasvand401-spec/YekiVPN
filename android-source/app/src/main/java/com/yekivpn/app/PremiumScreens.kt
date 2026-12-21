@@ -27,13 +27,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
-private val PBg = Color(0xFF0A0E0C)
-private val PSurface = Color(0xFF151B17)
-private val PLine = Color(0xFF2A342D)
-private val PWhite = Color(0xFFF4F6F0)
-private val PMuted = Color(0xFF9AA59B)
-private val PMint = Color(0xFFC5F36B)
-private val PAqua = Color(0xFF66D9C0)
+private val PBg = Color(0xFF090A17)
+private val PSurface = Color(0xFF14162B)
+private val PLine = Color(0xFF2D3158)
+private val PWhite = Color(0xFFF4F3FF)
+private val PMuted = Color(0xFF969BB8)
+private val PMint = Color(0xFF9B8CFF)
+private val PAqua = Color(0xFF42E8D5)
 private val PRed = Color(0xFFFF6B6B)
 private fun pl(en:Boolean, fa:String, us:String) = if(en) us else fa
 private fun premiumBytes(bytes:Long):String {
@@ -63,20 +63,20 @@ private fun FreshRule(modifier:Modifier=Modifier) { HorizontalDivider(modifier,c
 internal fun YekiPremiumHeader(english:Boolean,status:String) {
     val protected=status=="connected"
     val pending=status=="connecting"||status=="disconnecting"
-    val stateColor=if(protected)PAqua else if(pending)Color(0xFFFFC46B) else PMint
-    Row(Modifier.fillMaxWidth().background(PBg).padding(horizontal=19.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(PMint),contentAlignment=Alignment.Center) {
-            Text("Y",color=PBg,fontSize=23.sp,fontWeight=FontWeight.Black)
+    val stateColor=if(protected)PAqua else if(pending)Color(0xFFFFC56E) else PMint
+    Row(Modifier.fillMaxWidth().background(PBg).padding(horizontal=20.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(37.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF9B8CFF),Color(0xFF42E8D5)))),contentAlignment=Alignment.Center) {
+            Text("Y",color=Color(0xFF090A17),fontSize=24.sp,fontWeight=FontWeight.Black)
         }
         Spacer(Modifier.width(10.dp))
-        Column(verticalArrangement=Arrangement.spacedBy(0.dp)) {
-            Text("YekiVPN",color=PWhite,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=(-.3).sp)
-            Text(pl(english,"شبکهٔ خصوصی","PRIVATE NETWORK"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.1.sp)
+        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+            Text("YekiVPN",color=PWhite,fontSize=17.sp,fontWeight=FontWeight.Black,letterSpacing=(-.4).sp)
+            Text(pl(english,"شبکهٔ خصوصی هوشمند","INTELLIGENT PRIVATE NETWORK"),color=PMuted,fontSize=7.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
         }
         Spacer(Modifier.weight(1f))
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(stateColor))
-            Text(when{protected->pl(english,"محافظت‌شده","PROTECTED");pending->pl(english,"در حال اتصال","CONNECTING");else->pl(english,"خصوصی","PRIVATE")},color=stateColor,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.6.sp)
+        Row(Modifier.clip(RoundedCornerShape(20.dp)).background(PSurface).border(1.dp,PLine,RoundedCornerShape(20.dp)).padding(horizontal=10.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(stateColor))
+            Text(when{protected->pl(english,"محافظت فعال","PROTECTED");pending->pl(english,"در حال اتصال","CONNECTING");else->pl(english,"آماده","READY")},color=stateColor,fontSize=7.sp,fontWeight=FontWeight.Black,letterSpacing=.4.sp)
         }
     }
 }
@@ -87,18 +87,20 @@ internal fun YekiPremiumBottomNavigation(current:Tab,english:Boolean,onSelect:(T
         Triple(Tab.HOME,Icons.Default.Home,pl(english,"خانه","HOME")),
         Triple(Tab.FREE,Icons.Default.Wifi,pl(english,"رایگان","FREE")),
         Triple(Tab.SERVERS,Icons.Default.Public,pl(english,"سرورها","LOCATIONS")),
-        Triple(Tab.SUBSCRIPTION,Icons.Default.Key,pl(english,"اشتراک","ACCOUNT")),
+        Triple(Tab.SUBSCRIPTION,Icons.Default.Key,pl(english,"اشتراک","ACCESS")),
         Triple(Tab.SETTINGS,Icons.Default.Settings,pl(english,"تنظیمات","SETTINGS"))
     )
     Column(Modifier.fillMaxWidth().background(PBg)) {
         FreshRule()
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=5.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=7.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
             entries.forEach { (tab,icon,label) ->
                 val active=current==tab
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).clickable{onSelect(tab)}.padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                    Icon(icon,null,tint=if(active)PMint else PMuted,modifier=Modifier.size(19.dp))
-                    Text(label,color=if(active)PMint else PMuted,fontSize=7.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium,maxLines=1)
-                    Box(Modifier.width(17.dp).height(2.dp).clip(CircleShape).background(if(active)PMint else Color.Transparent))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).clickable{onSelect(tab)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(if(active)31.dp else 27.dp).clip(CircleShape).background(if(active)Color(0xFF27234B)else Color.Transparent),contentAlignment=Alignment.Center) {
+                        Icon(icon,null,tint=if(active)PMint else PMuted,modifier=Modifier.size(17.dp))
+                    }
+                    Text(label,color=if(active)PWhite else PMuted,fontSize=7.sp,fontWeight=if(active)FontWeight.Black else FontWeight.Medium,maxLines=1)
+                    Box(Modifier.width(if(active)16.dp else 4.dp).height(2.dp).clip(CircleShape).background(if(active)PMint else Color(0xFF414466)))
                 }
             }
         }
@@ -109,7 +111,7 @@ internal fun YekiPremiumBottomNavigation(current:Tab,english:Boolean,onSelect:(T
 private fun FreshServerRow(english:Boolean,server:ServerEntry,selected:Boolean,favorite:Boolean,showFavorite:Boolean,onSelect:()->Unit,onFavorite:()->Unit) {
     val stateColor=when(server.online){true->PMint;false->PRed;null->PMuted}
     Row(Modifier.fillMaxWidth().clickable(onClick=onSelect).padding(vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(if(selected)Color(0xFF26351E)else PSurface),contentAlignment=Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(if(selected)Color(0xFF27234B)else PSurface),contentAlignment=Alignment.Center) {
             Icon(Icons.Default.Dns,null,tint=if(selected)PMint else PAqua,modifier=Modifier.size(19.dp))
         }
         Spacer(Modifier.width(11.dp))
@@ -155,7 +157,7 @@ internal fun YekiPremiumServersScreen(
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
             listOf("all" to pl(english,"همه","ALL"),"ready" to pl(english,"پاسخ‌گو","ONLINE"),"favorites" to pl(english,"نشان‌شده","SAVED")).forEach{(id,label)->
                 val active=filter==id
-                Surface(onClick={filter=id},shape=RoundedCornerShape(8.dp),color=if(active)Color(0xFF26351E)else PSurface,border=BorderStroke(1.dp,if(active)PMint else PLine)) {
+                Surface(onClick={filter=id},shape=RoundedCornerShape(8.dp),color=if(active)Color(0xFF27234B)else PSurface,border=BorderStroke(1.dp,if(active)PMint else PLine)) {
                     Text(label,Modifier.padding(horizontal=11.dp,vertical=7.dp),color=if(active)PMint else PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
                 }
             }
@@ -163,7 +165,7 @@ internal fun YekiPremiumServersScreen(
             Text("${filtered.size} / ${servers.size}",color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
         }
         Spacer(Modifier.height(11.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color(0xFF1B281B)).clickable{onSelect("smart")}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color(0xFF171A36)).clickable{onSelect("smart")}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Default.AutoAwesome,null,tint=PMint,modifier=Modifier.size(21.dp));Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Text(pl(english,"انتخاب هوشمند","SMART LOCATION"),color=PWhite,fontSize=11.sp,fontWeight=FontWeight.Bold)
@@ -254,7 +256,7 @@ internal fun YekiPremiumAccessScreen(
                         Text(pl(english,"وضعیت اشتراک","MEMBERSHIP STATUS"),color=PMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                         Text(activation?.serviceName?:pl(english,"بدون اشتراک فعال","No active membership"),color=PWhite,fontSize=16.sp,fontWeight=FontWeight.ExtraBold)
                     }
-                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if(activation!=null)Color(0xFF26351E)else Color(0xFF302A1D)).padding(horizontal=9.dp,vertical=6.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(if(activation!=null)Color(0xFF27234B)else Color(0xFF30294A)).padding(horizontal=9.dp,vertical=6.dp)) {
                         Text(if(activation!=null)pl(english,"فعال","ACTIVE")else pl(english,"رایگان","FREE"),color=if(activation!=null)PMint else Color(0xFFE7BD70),fontSize=8.sp,fontWeight=FontWeight.Black)
                     }
                 }
