@@ -1081,10 +1081,10 @@ private fun YekiApp() {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (!startupReady) {
-                    AtelierStartupScreen(english, startupReady)
+                    VpinoStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    YekiPremiumHeader(english,vpnState.status)
+                    VpinoHeader(english,vpnState.status)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -1092,7 +1092,7 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> YekiHomeScreen(
+                            Tab.HOME -> VpinoHomeScreen(
                                 english,
                                 if (connectionMode == "free") freeServers.firstOrNull { it.tag == selectedFreeServer }?.name ?: tx(english, "شبکه رایگان · هوشمند", "Free network · Smart") else if (selectedServer == "smart") tx(english, "اشتراک · هوشمند", "Membership · Smart") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
                                 if (connectionMode == "free") freeServers.size else servers.size, vpnState.status,
@@ -1160,7 +1160,7 @@ private fun YekiApp() {
                                     }
                                 },
                             )
-                            Tab.FREE -> YekiPremiumFreeScreen(
+                            Tab.FREE -> VpinoFreeScreen(
                                  english = english,
                                  servers = freeServers,
                                  selected = selectedFreeServer,
@@ -1212,7 +1212,7 @@ private fun YekiApp() {
                                  },
                                  connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
                              )
-                             Tab.SERVERS -> YekiPremiumServersScreen(
+                             Tab.SERVERS -> VpinoServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
                                 onToggleFavorite = { tag ->
                                     favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
@@ -1285,7 +1285,7 @@ private fun YekiApp() {
                                 },
                                 syncError = serverSyncError
                             )
-                            Tab.SUBSCRIPTION -> YekiPremiumAccessScreen(
+                            Tab.SUBSCRIPTION -> VpinoAccessScreen(
                                 english = english,
                                 key = key,
                                 activation = activation,
@@ -1377,7 +1377,7 @@ private fun YekiApp() {
                                     }
                                 }
                             )
-                            Tab.SETTINGS -> RedesignedSettingsScreen(english, selectedTheme, onLanguage = {
+                            Tab.SETTINGS -> VpinoSettingsScreen(english, selectedTheme, onLanguage = {
                 english = !english
                 prefs.edit().putBoolean("app_language_english", english).apply()
             }, onTheme = { theme ->
@@ -1387,7 +1387,7 @@ private fun YekiApp() {
             })
                         }
                     }
-                    YekiPremiumBottomNavigation(tab, english) { next ->
+                    VpinoBottomNavigation(tab, english) { next ->
                         if (next == Tab.FREE) { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply() }
                         else if (next == Tab.SERVERS) { connectionMode = "paid"; prefs.edit().putString("connection_mode", "paid").apply() }
                         tab = next
