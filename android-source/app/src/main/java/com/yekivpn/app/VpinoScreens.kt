@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -587,54 +588,78 @@ internal fun VpinoAccessScreen(
 @Composable
 internal fun VpinoSettingsScreen(english: Boolean, selectedTheme: String, onLanguage: () -> Unit, onTheme: (String) -> Unit) {
     var showThemes by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(vpBg()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        VpSectionTitle(vpLabel(english, "حساب و تنظیمات", "Profile & settings"), vpLabel(english, "مدیریت تجربه و امنیت YekiVPN", "Manage your YekiVPN experience and security"))
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            VpShield3D(dimension = 76)
-            Spacer(Modifier.width(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("YekiVPN", color = vpText(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(vpLabel(english, "اتصال خصوصی و امن", "PRIVATE & SECURE CONNECTION"), color = vpSubtle(), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    var showGuide by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    Box(Modifier.fillMaxSize().background(vpBg())) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+            VpSectionTitle(vpLabel(english, "حساب و تنظیمات", "Profile & settings"), vpLabel(english, "مدیریت تجربه و امنیت YekiVPN", "Manage your YekiVPN experience and security"))
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                VpShield3D(dimension = 76)
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YekiVPN", color = vpText(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(vpLabel(english, "اتصال خصوصی و امن", "PRIVATE & SECURE CONNECTION"), color = vpSubtle(), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        VpCard {
-            VpSettingRow(Icons.Default.Language, vpLabel(english, "زبان برنامه", "App language"), if (english) "English" else "فارسی", onLanguage)
-            HorizontalDivider(color = vpStroke(), modifier = Modifier.padding(vertical = 5.dp))
-            VpSettingRow(Icons.Default.Palette, vpLabel(english, "پوسته برنامه", "App theme"), selectedTheme.uppercase(), { showThemes = !showThemes })
-            if (showThemes) {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 10.dp)) {
-                    listOf("light", "dark", "yeki").forEach { theme ->
-                        val label = when (theme) { "light" -> vpLabel(english, "روشن", "LIGHT"); "dark" -> vpLabel(english, "تاریک", "DARK"); else -> vpLabel(english, "پیش‌فرض", "DEFAULT") }
-                        Surface(onClick = { onTheme(theme); showThemes = false }, shape = RoundedCornerShape(12.dp), color = if (selectedTheme == theme) VpPurple else vpBg(), border = BorderStroke(1.dp, if (selectedTheme == theme) VpPurple else vpStroke())) {
-                            Text(label, Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = if (selectedTheme == theme) Color.White else vpText(), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            VpCard {
+                VpSettingRow(Icons.Default.Language, vpLabel(english, "زبان برنامه", "App language"), if (english) "English" else "فارسی", onLanguage)
+                HorizontalDivider(color = vpStroke(), modifier = Modifier.padding(vertical = 5.dp))
+                VpSettingRow(Icons.Default.Palette, vpLabel(english, "پوسته برنامه", "App theme"), selectedTheme.uppercase(), { showThemes = !showThemes })
+                if (showThemes) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        listOf("light", "dark", "yeki").forEach { theme ->
+                            val label = when (theme) { "light" -> vpLabel(english, "روشن", "LIGHT"); "dark" -> vpLabel(english, "تاریک", "DARK"); else -> vpLabel(english, "پیش‌فرض", "DEFAULT") }
+                            Surface(onClick = { onTheme(theme); showThemes = false }, shape = RoundedCornerShape(12.dp), color = if (selectedTheme == theme) VpPurple else vpBg(), border = BorderStroke(1.dp, if (selectedTheme == theme) VpPurple else vpStroke())) {
+                                Text(label, Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = if (selectedTheme == theme) Color.White else vpText(), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(11.dp))
-        VpCard {
-            VpSettingRow(Icons.Default.HelpOutline, vpLabel(english, "راهنمای اتصال", "Connection guide"), vpLabel(english, "فعال‌سازی و انتخاب سرور", "Activation & server selection"), {})
-            HorizontalDivider(color = vpStroke(), modifier = Modifier.padding(vertical = 5.dp))
-            VpSettingRow(Icons.Default.Info, vpLabel(english, "درباره YekiVPN", "About YekiVPN"), "Version 0.9.6", {})
-        }
-        Spacer(Modifier.height(11.dp))
-        Text(vpLabel(english, "پشتیبانی", "SUPPORT"), color = VpPurple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-        VpCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.HelpOutline, null, tint = VpPurple, modifier = Modifier.size(23.dp))
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("@AJIBMASTM", color = vpText(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(vpLabel(english, "پشتیبانی تلگرام", "Telegram support"), color = vpSubtle(), fontSize = 8.sp)
+            Spacer(Modifier.height(11.dp))
+            VpCard {
+                VpSettingRow(Icons.Default.HelpOutline, vpLabel(english, "راهنمای اتصال", "Connection guide"), vpLabel(english, "فعال‌سازی و انتخاب سرور", "Activation & server selection"), { showGuide = true })
+                HorizontalDivider(color = vpStroke(), modifier = Modifier.padding(vertical = 5.dp))
+                VpSettingRow(Icons.Default.Info, vpLabel(english, "درباره YekiVPN", "About YekiVPN"), "Version 0.9.6", { showAbout = true })
+            }
+            Spacer(Modifier.height(11.dp))
+            Text(vpLabel(english, "پشتیبانی", "SUPPORT"), color = VpPurple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            VpCard {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { uriHandler.openUri("https://t.me/AJIBMASTM") }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.HelpOutline, null, tint = VpPurple, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text("@AJIBMASTM", color = vpText(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(vpLabel(english, "پشتیبانی تلگرام", "Telegram support"), color = vpSubtle(), fontSize = 8.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Default.ChevronRight, null, tint = vpSubtle())
                 }
             }
         }
+        if (showGuide) AlertDialog(
+            onDismissRequest = { showGuide = false },
+            title = { Text(vpLabel(english, "راهنمای شروع", "Getting started"), color = vpText()) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(vpLabel(english, "۱. برای استفاده از سرورهای اشتراکی، کلید خریداری‌شده را در بخش اشتراک وارد و فعال کن.", "1. To use premium servers, enter and activate your purchased key in the Access tab."), color = vpSubtle(), fontSize = 12.sp)
+                Text(vpLabel(english, "۲. برای سرورهای رایگان، بخش رایگان را باز کن و اتصال هوشمند را بزن.", "2. For free routes, open Free and tap Smart Connect."), color = vpSubtle(), fontSize = 12.sp)
+                Text(vpLabel(english, "۳. برای قطع اتصال، دکمه وسط صفحه خانه را لمس کن.", "3. To disconnect, tap the power button on Home."), color = vpSubtle(), fontSize = 12.sp)
+            } },
+            confirmButton = { TextButton(onClick = { showGuide = false }) { Text(vpLabel(english, "متوجه شدم", "GOT IT"), color = VpPurple) } },
+            containerColor = vpSurface()
+        )
+        if (showAbout) AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("YekiVPN", color = vpText()) },
+            text = { Text(vpLabel(english, "نسخه آزمایشی 0.9.6 — طراحی جدید بر پایه Vpino UI Kit.", "Preview build 0.9.6 — refreshed interface based on the Vpino UI kit."), color = vpSubtle()) },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK", color = VpPurple) } },
+            containerColor = vpSurface()
+        )
     }
 }
-
 @Composable
 private fun VpSettingRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
