@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -97,14 +98,14 @@ private fun nFlag(value:String):String {
 @Composable private fun Stage(modifier:Modifier=Modifier,content:@Composable BoxScope.()->Unit) {
     Box(modifier.background(Void)) { Atmosphere(Modifier.matchParentSize()); content() }
 }
-@Composable private fun HoloCore(status:String,onClick:()->Unit,size:Int=244) {
+@Composable private fun HoloCore(status:String,onClick:()->Unit,diameter:Int=244) {
     val connected=status=="connected"; val busy=status=="connecting"; val failed=status=="error"
     val tint=if(connected) Aqua else if(failed) Coral else Mint
     val spin by rememberInfiniteTransition(label="core").animateFloat(0f,360f,infiniteRepeatable(tween(18000,easing=LinearEasing)),label="spin")
     val pulse by rememberInfiniteTransition(label="pulse").animateFloat(.96f,1.035f,infiniteRepeatable(tween(1600),RepeatMode.Reverse),label="pulse")
-    Box(Modifier.size(size.dp).scale(if(busy)pulse else 1f).clickable(enabled=!busy,onClick=onClick),contentAlignment=Alignment.Center) {
+    Box(Modifier.size(diameter.dp).scale(if(busy)pulse else 1f).clickable(enabled=!busy,onClick=onClick),contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val c=Offset(size.width/2,size.height/2); val r=this.size.minDimension*.46f
+            val c=Offset(this.size.width/2,this.size.height/2); val r=this.size.minDimension*.46f
             drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.18f),tint.copy(alpha=.035f),Color.Transparent),c,r),r)
             drawCircle(tint.copy(alpha=.18f),r*.88f, c,style=Stroke(1.dp.toPx()))
             drawCircle(tint.copy(alpha=.5f),r*.74f,c,style=Stroke(1.5.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),8.dp.toPx()))))
@@ -112,7 +113,7 @@ private fun nFlag(value:String):String {
             drawArc(Brush.sweepGradient(listOf(Color.Transparent,Aqua,Color.Transparent)), -spin*.7f,78f,false,topLeft=Offset(c.x-r*.67f,c.y-r*.67f),size=androidx.compose.ui.geometry.Size(r*1.34f,r*1.34f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
             for(i in 0..11){val a=(i*30+spin*.12f)*Math.PI/180; val p=Offset(c.x+cos(a).toFloat()*r*.99f,c.y+sin(a).toFloat()*r*.99f);drawCircle(tint.copy(alpha=.7f),2.2.dp.toPx(),p)}
         }
-        Box(Modifier.size((size*.48f).dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF28483F),Color(0xFF0D2827),Color(0xFF071114)))).border(1.dp,tint.copy(alpha=.75f),CircleShape),contentAlignment=Alignment.Center) {
+        Box(Modifier.size((diameter*.48f).dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF28483F),Color(0xFF0D2827),Color(0xFF071114)))).border(1.dp,tint.copy(alpha=.75f),CircleShape),contentAlignment=Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(10.dp)) {
                 drawCircle(Brush.radialGradient(listOf(tint.copy(alpha=.35f),Color.Transparent)),size.minDimension*.5f)
                 drawCircle(Color.White.copy(alpha=.13f),style=Stroke(1.dp.toPx()))
