@@ -90,7 +90,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 10
+private const val FREE_SERVER_CATALOG_VERSION = 11
 // Aggregate independently maintained catalogs; each source is isolated so a dead feed cannot block discovery.
 private val FREE_SERVER_SOURCES = listOf(
     "https://radarhub.top/v2ray.txt",
@@ -349,7 +349,7 @@ private suspend fun pingServerCatalog(
                             }
                             if (attempt < 1) delay(100L)
                         }
-                        if (samples.size >= 2) {
+                        if (samples.isNotEmpty()) {
                             val sorted = samples.sorted()
                             val median = if (sorted.size % 2 == 0) {
                                 (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
@@ -375,6 +375,7 @@ private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
 // behind them carries no usable traffic.
 private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
     servers.firstOrNull { it.online == true }
+        ?: servers.firstOrNull { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
 
 // Run only after a free-node tunnel is up. VpnService routes this ordinary
 // app request through the active TUN, so this verifies usable internet access,
@@ -654,7 +655,10 @@ private fun YekiApp() {
                 scope.launch {
                     context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                     delay(650)
-                    val next = updated.firstOrNull { it.tag == autoFreeScanQueue[autoFreeScanIndex] && it.online == true }
+                    val next = updated.firstOrNull {
+                        it.tag == autoFreeScanQueue[autoFreeScanIndex] && isFreeXrayProtocol(it) &&
+                            it.host.isNotBlank() && it.port in 1..65535
+                    }
                     if (next != null) startFreeCandidate(next) else {
                         autoFreeScanActive = false
                         pendingFreeValidation = null
@@ -892,10 +896,12 @@ private fun YekiApp() {
                                         freeValidationConnectingSeen = false
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
                                     } else {
-                                        // Limit one scan session to the 40 best TCP candidates; each still needs a real VPN tunnel + HTTPS proof.
-                                        val candidates = freeServers.filter { it.online == true }
+                                        // TCP reachability is only a hint: do not discard valid nodes before a real tunnel test.
+                                        // Try every compatible candidate (up to the 100-node catalog limit) and accept only HTTPS-verified tunnels.
+                                        val candidates = freeServers
+                                            .filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
                                             .sortedBy { it.latencyMs ?: Long.MAX_VALUE }
-                                            .take(40)
+                                            .take(100)
                                         val first = candidates.firstOrNull()
                                         if (first == null) {
                                             freeServerError = "اول فهرست را تازه‌سازی کن؛ هنوز نامزد قابل آزمایشی پیدا نشده."
