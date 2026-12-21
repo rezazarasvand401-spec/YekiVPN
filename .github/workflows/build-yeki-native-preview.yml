@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - design/yeki-windscribe-native-rebuild
+      - design/yeki-finexia-premium-rebuild
     paths:
       - "android-source/**"
       - ".github/workflows/build-yeki-native-preview.yml"
