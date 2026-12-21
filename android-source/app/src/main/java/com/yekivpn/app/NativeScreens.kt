@@ -221,7 +221,7 @@ internal fun AtelierServersScreen(
         }
         when {
             servers.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){Icon(Icons.Default.Dns,null,tint=B,modifier=Modifier.size(35.dp));Text(nLabel(english,"هنوز سروری از اشتراک دریافت نشده","No subscription routes loaded"),color=I,fontSize=13.sp,fontWeight=FontWeight.Bold);Text(nLabel(english,"کلید اشتراک را فعال کن و دوباره همگام‌سازی بزن.","Activate your key, then sync again."),color=M,fontSize=10.sp);Button(onClick=onRefresh,enabled=!refreshing,colors=ButtonDefaults.buttonColors(containerColor=B,contentColor=P)){Text(nLabel(english,"همگام‌سازی سرورها","SYNC ROUTES"))}}}
-            filtered.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(nLabel(english,"نتیجه‌ای پیدا نشد","No matching routes"),color=M,fontSize=11.sp)}
+            visible.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(nLabel(english,"نتیجه‌ای پیدا نشد","No matching routes"),color=M,fontSize=11.sp)}
             else->LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=17.dp,end=17.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 items(filtered,key={it.tag}){item->
                     val chosen=selected==item.tag
@@ -299,6 +299,8 @@ internal fun AtelierSubscriptionScreen(
 internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,selected:String,refreshing:Boolean,syncError:String?,onRefresh:()->Unit,onSelect:(String)->Unit,onConnect:()->Unit,connected:Boolean) {
     var query by remember { mutableStateOf("") }
     val filtered=remember(servers,query){servers.filter{query.isBlank()||it.name.contains(query,true)||it.protocol.contains(query,true)||it.host.contains(query,true)}}
+    // Keep the public screen focused on two routes while the scanner retains a larger hidden candidate pool.
+    val visible=remember(filtered,selected){(filtered.filter{it.tag==selected}.take(1)+filtered.filterNot{it.tag==selected}.take(1))}
     val tcpReady=servers.count{it.online==true}
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P,Color(0xFF102019),P)))) {
         Column(Modifier.padding(start=20.dp,end=20.dp,top=17.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(11.dp)) {
@@ -311,14 +313,14 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
                 Icon(Icons.Default.Info,null,tint=A,modifier=Modifier.size(18.dp))
             }
             OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),placeholder={Text(nLabel(english,"جست‌وجوی کشور یا پروتکل","Search country or protocol"),fontSize=10.sp,color=M)},leadingIcon={Icon(Icons.Default.Search,null,tint=A)},singleLine=true,shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=I,unfocusedTextColor=I,cursorColor=A,focusedBorderColor=A,unfocusedBorderColor=L,focusedContainerColor=Color(0xFF151F19),unfocusedContainerColor=Color(0xFF151F19)))
-            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(filtered.size.toString()+"  "+nLabel(english,"سرور","NODES"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(nLabel(english,"مسیرهای عمومی","PUBLIC ROUTES"),color=I,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(visible.size.toString()+"  "+nLabel(english,"مسیر منتخب","ROUTES"),color=A,fontSize=9.sp,fontWeight=FontWeight.Bold)}
             if(syncError!=null)Surface(color=Color(0xFF351C24),shape=RoundedCornerShape(12.dp)){Text(syncError,Modifier.padding(11.dp),color=R,fontSize=9.sp)}
         }
         when{
             servers.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(9.dp)){Icon(Icons.Default.CloudDownload,null,tint=A,modifier=Modifier.size(35.dp));Text(if(refreshing)nLabel(english,"در حال دریافت فهرست…","Loading public routes…")else nLabel(english,"هنوز سروری دریافت نشده","No public routes loaded"),color=I,fontSize=12.sp,fontWeight=FontWeight.Bold);if(!refreshing)Button(onClick=onRefresh,colors=ButtonDefaults.buttonColors(containerColor=A,contentColor=P)){Text(nLabel(english,"دریافت سرورها","LOAD ROUTES"))}}}
             filtered.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(nLabel(english,"نتیجه‌ای پیدا نشد","No matching routes"),color=M,fontSize=11.sp)}
             else->LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=17.dp,end=17.dp,bottom=8.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                items(filtered,key={"free-"+it.tag}){item->
+                items(visible,key={"free-"+it.tag}){item->
                     val chosen=selected==item.tag
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if(chosen)Color(0xFF20372B)else Color(0xFF151F19)).border(1.dp,if(chosen)A.copy(alpha=.75f)else L,RoundedCornerShape(16.dp)).clickable{onSelect(item.tag)}.padding(horizontal=12.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
                         Text(nFlag(item.name+" "+item.tag),fontSize=21.sp);Spacer(Modifier.width(10.dp))
