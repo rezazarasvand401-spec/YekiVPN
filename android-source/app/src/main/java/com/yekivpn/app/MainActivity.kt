@@ -634,7 +634,15 @@ private fun YekiApp() {
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
                     .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, outboundTag)
                     .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, outboundJson)
-                ContextCompat.startForegroundService(context, serviceIntent)
+                try {
+                    ContextCompat.startForegroundService(context, serviceIntent)
+                } catch (e: Exception) {
+                    pendingFreeValidation = null
+                    autoFreeScanActive = false
+                    autoFreeScanQueue = emptyList()
+                    freeServerError = "راه‌اندازی سرویس VPN ناموفق بود: ${e.message ?: "خطای اندروید"}"
+                    message = freeServerError
+                }
             }
         } else {
             pendingStartUrl = null
@@ -658,7 +666,15 @@ private fun YekiApp() {
             .setAction(YekiVpnService.ACTION_START)
             .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, candidate.tag)
             .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, candidate.outboundJson)
-        ContextCompat.startForegroundService(context, serviceIntent)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (e: Exception) {
+            pendingFreeValidation = null
+            autoFreeScanActive = false
+            autoFreeScanQueue = emptyList()
+            freeServerError = "اندروید اجازهٔ شروع تونل را نداد: ${e.message ?: "خطای سرویس"}"
+            message = freeServerError
+        }
     }
     fun rejectFreeCandidate(tag: String) {
         val updated = freeServers.map { server ->
