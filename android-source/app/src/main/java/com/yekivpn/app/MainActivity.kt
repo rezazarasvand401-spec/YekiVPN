@@ -451,7 +451,7 @@ private fun YekiApp() {
             pendingStartUrl = null
             pendingStartTag = null
             pendingStartOutboundJson = null
-            if (!subscriptionUrl.isNullOrBlank()) {
+            if (!subscriptionUrl.isNullOrBlank() || !outboundJson.isNullOrBlank()) {
                 val serviceIntent = Intent(context, YekiVpnService::class.java)
                     .setAction(YekiVpnService.ACTION_START)
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
@@ -634,7 +634,7 @@ private fun YekiApp() {
                                         freeServerError = null
                                         try {
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(FREE_SERVERS_URL) }
-                                            val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text).take(40) }
+                                            val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
                                             freeServers = parsed
                                             prefs.edit().putString("free_server_catalog", encodeServerCache(parsed)).apply()
                                             val measured = withContext(Dispatchers.IO) { pingServerCatalog(parsed) }
