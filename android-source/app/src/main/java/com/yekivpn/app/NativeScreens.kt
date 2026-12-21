@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -232,6 +234,7 @@ internal fun AtelierServersScreen(english:Boolean,selected:String,servers:List<S
 
 @Composable
 internal fun AtelierSubscriptionScreen(english:Boolean,key:String,activation:ActivationResult?,subscriptions:List<ActivationResult>,selectedSubscriptionId:String?,onSelectSubscription:(String)->Unit,onRemoveSubscription:(String)->Unit,usage:SubscriptionUsage?,activating:Boolean,activationError:String?,onKey:(String)->Unit,onActivate:()->Unit,onClear:()->Unit) {
+    val clipboard = LocalClipboardManager.current
     Stage {
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(19.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
             item { Eyebrow("YEKI  /  ACCESS ID");PageTitle(nLabel(english,"دسترسی اختصاصی","YOUR ACCESS"),nLabel(english,"کلید Yeki را فعال کن و سرویس‌هایت را مدیریت کن.","Activate your key and manage your services.")) }
@@ -259,6 +262,17 @@ internal fun AtelierSubscriptionScreen(english:Boolean,key:String,activation:Act
                     if(active&&usage!=null){val fraction=if(usage.total>0)(usage.used.toFloat()/usage.total).coerceIn(0f,1f)else 0f;LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),color=Mint,trackColor=Edge);Text("${subscriptionBytes(usage.used)}  /  ${subscriptionBytes(usage.total)}",color=Dim,fontSize=9.sp)}
                 }
             }
+            if(activation!=null) item {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF0C1B1F)).border(1.dp,Edge,RoundedCornerShape(18.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Eyebrow(nLabel(english,"لینک خصوصی اشتراک","PRIVATE SUBSCRIPTION LINK"),Aqua)
+                    Text(activation.subscriptionUrl,color=Dim,fontSize=9.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                    OutlinedButton(onClick={clipboard.setText(AnnotatedString(activation.subscriptionUrl))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Aqua.copy(alpha=.55f))) {
+                        Icon(Icons.Default.ContentCopy,null,tint=Aqua)
+                        Spacer(Modifier.width(8.dp))
+                        Text(nLabel(english,"کپی لینک اشتراک","COPY SUBSCRIPTION LINK"),color=Aqua,fontSize=10.sp,fontWeight=FontWeight.Black)
+                    }
+                }
+            }
         }
     }
 }
@@ -278,6 +292,20 @@ internal fun AtelierFreeServersScreen(english:Boolean,servers:List<ServerEntry>,
             item { Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Metric(good.toString(),nLabel(english,"سالم","WORKING"));Metric(bad.toString(),nLabel(english,"ناموفق","FAILED"));Metric((servers.size-good-bad).toString(),nLabel(english,"در انتظار","PENDING"))} }
             item {
                 Button(onClick=onSmartConnect,enabled=!smartScanning&&!connected&&good>0,modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint,contentColor=Void),shape=RoundedCornerShape(16.dp)){if(smartScanning)CircularProgressIndicator(Modifier.size(19.dp),color=Void,strokeWidth=2.dp)else Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(8.dp));Text(nLabel(english,"اتصال هوشمند به بهترین سرور","SMART CONNECT TO BEST ROUTE"),fontWeight=FontWeight.Black,fontSize=10.sp)}
+            }
+            item {
+                OutlinedButton(
+                    onClick=onConnect,
+                    enabled=!smartScanning && (connected || selected.isNotBlank()),
+                    modifier=Modifier.fillMaxWidth().height(48.dp),
+                    shape=RoundedCornerShape(15.dp),
+                    border=androidx.compose.foundation.BorderStroke(1.dp,if(connected)Coral.copy(alpha=.65f)else Mint.copy(alpha=.55f)),
+                    colors=ButtonDefaults.outlinedButtonColors(contentColor=if(connected)Coral else Mint)
+                ) {
+                    Icon(if(connected)Icons.Default.PowerSettingsNew else Icons.Default.Link,null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if(connected)nLabel(english,"قطع اتصال رایگان","DISCONNECT FREE VPN") else nLabel(english,"اتصال به سرور انتخاب‌شده","CONNECT SELECTED SERVER"),fontWeight=FontWeight.Black,fontSize=10.sp)
+                }
             }
             if(syncError!=null)item{Text(syncError,color=Coral,fontSize=10.sp)}
             items(servers.take(10),key={it.tag}){s->ServerLine(s,s.tag==selected,false,{onSelect(s.tag)},{})}
