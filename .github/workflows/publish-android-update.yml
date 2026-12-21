@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'versionName = "1.0.1"' android-source/app/build.gradle.kts
-          grep -q 'versionCode = 10100' android-source/app/build.gradle.kts
+          grep -q 'versionCode = 10001' android-source/app/build.gradle.kts
           grep -q 'applicationId = "com.yekivpn.app"' android-source/app/build.gradle.kts
 
       - name: Configure SDK and Compose compatibility
