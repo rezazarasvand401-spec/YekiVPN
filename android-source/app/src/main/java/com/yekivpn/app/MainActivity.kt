@@ -1939,54 +1939,66 @@ private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLang
  val context=LocalContext.current
  var showGuide by remember{mutableStateOf(false)}
  var showAbout by remember{mutableStateOf(false)}
- LazyColumn(Modifier.fillMaxSize().background(RBg),contentPadding=PaddingValues(horizontal=19.dp,vertical=17.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ val pulse=rememberInfiniteTransition(label="settings-reactor")
+ val rotation by pulse.animateFloat(0f,360f,infiniteRepeatable(tween(18000),RepeatMode.Restart),label="settings-orbit")
+ LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF0B2028),RBg,yekiThemeColor(0xFF091712)))),
+  contentPadding=PaddingValues(horizontal=17.dp,vertical=15.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
   item{
-   Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-    NeonLabel(if(english)"YEKI / SYSTEM" else "YEKI / تنظیمات")
-    Text(txEnFirst(english,"Your Yeki, your rules.","تنظیمات تجربهٔ یِکی"),color=RInk,fontSize=25.sp,fontWeight=FontWeight.Black)
-    Text(txEnFirst(english,"A clean control center for your private network.","مرکز کنترل ساده و یکپارچه برای شبکهٔ خصوصی تو."),color=RMuted,fontSize=10.sp)
+   Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+    .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF173A43),yekiThemeColor(0xFF101D2A),yekiThemeColor(0xFF163329))))
+    .border(1.dp,RBlue.copy(alpha=.35f),RoundedCornerShape(24.dp)).padding(17.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically){
+     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      NeonLabel(if(english)"YEKI / CONTROL SYSTEM" else "YEKI / مرکز فرمان")
+      Text(txEnFirst(english,"Make Yeki yours.","شخصی‌سازی تجربهٔ یِکی"),color=RInk,fontSize=24.sp,fontWeight=FontWeight.Black,lineHeight=29.sp)
+      Text(txEnFirst(english,"Appearance, language, support and app integrity.","ظاهر، زبان، پشتیبانی و سلامت برنامه در یک‌جا."),color=RMuted,fontSize=9.sp,lineHeight=14.sp)
+     }
+     Box(Modifier.size(66.dp),contentAlignment=Alignment.Center){
+      Canvas(Modifier.fillMaxSize()){val center=Offset(size.width/2,size.height/2);val radius=size.minDimension*.43f;drawCircle(RBlue.copy(alpha=.22f),radius,center,style=Stroke(1.dp.toPx()));rotate(rotation,center){drawArc(Brush.sweepGradient(listOf(Color.Transparent,RGreen,RBlue,Color.Transparent)),0f,125f,false,Offset(center.x-radius,center.y-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}}
+      Icon(Icons.Default.Tune,null,tint=RGreen,modifier=Modifier.size(27.dp))
+     }
+    }
    }
   }
   item{
-   Row(Modifier.fillMaxWidth().clickable(onClick=onLanguage).padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-    Icon(Icons.Default.Language,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp))
-    Column(Modifier.weight(1f)){Text(txEnFirst(english,"Interface language","زبان برنامه"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(if(english)"English" else "فارسی",color=RMuted,fontSize=9.sp)}
-    Icon(Icons.Default.SwapHoriz,null,tint=RMuted)
+   CosmicPanel(accent=RGreen){
+    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"PERSONAL PREFERENCES" else "ترجیحات برنامه",RGreen);Text(txEnFirst(english,"Interface language","زبان رابط کاربری"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black);Text(if(english)"English interface" else "رابط فارسی",color=RMuted,fontSize=9.sp)};Surface(onClick=onLanguage,color=yekiThemeColor(0xFF173D36),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.45f))){Row(Modifier.padding(horizontal=13.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Language,null,tint=RGreen,modifier=Modifier.size(17.dp));Spacer(Modifier.width(7.dp));Text(if(english)"SWITCH TO FA" else "تغییر زبان",color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}}}
    }
-   HorizontalDivider(color=RLine)
   }
   item{
-   Column(Modifier.fillMaxWidth().padding(vertical=7.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-    Text(txEnFirst(english,"APPEARANCE","ظاهر برنامه"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-     listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Night","شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
+   CosmicPanel(accent=RBlue){
+    NeonLabel(if(english)"VISUAL IDENTITY" else "هویت بصری",RBlue)
+    Text(txEnFirst(english,"Choose your atmosphere","فضای دلخواهت را انتخاب کن"),color=RInk,fontSize=14.sp,fontWeight=FontWeight.Black)
+    Text(txEnFirst(english,"The selected theme is applied across the app.","پوستهٔ انتخابی در تمام بخش‌های برنامه اعمال می‌شود."),color=RMuted,fontSize=9.sp)
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+     listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Midnight","نیمه‌شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
       val chosen=selectedTheme==id
-      Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if(chosen)yekiThemeColor(0xFF193A35)else yekiThemeColor(0xFF0C171B)).clickable{onTheme(id)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-       Box(Modifier.size(18.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
-       Text(label,color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)
+      Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if(chosen)yekiThemeColor(0xFF173A35)else yekiThemeColor(0xFF0A171E)).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(13.dp)).clickable{onTheme(id)}.padding(vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
+       Box(Modifier.size(22.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE7F0F6);"midnight"->Color(0xFFB69CFF);"forest"->Color(0xFF7BE8B7);else->Color(0xFF68DFFF)}))
+       Text(label,color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
        if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen,modifier=Modifier.size(13.dp))
       }
      }
     }
    }
-   HorizontalDivider(color=RLine)
   }
   item{
-   Text(txEnFirst(english,"HELP & SUPPORT","راهنما و پشتیبانی"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=8.dp))
-   Row(Modifier.fillMaxWidth().clickable{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-    Icon(Icons.Default.SupportAgent,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Contact support","ارتباط با پشتیبانی"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text("@AJIBMASTM",color=RMuted,fontSize=9.sp)};Icon(Icons.Default.ArrowOutward,null,tint=RMuted)
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    NeonLabel(if(english)"ASSISTANCE & GUIDANCE" else "راهنما و پشتیبانی",RBlue)
+    RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Contact Yeki support","ارتباط با پشتیبانی یِکی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
+    RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · routes · smart connect","فعال‌سازی · سرورها · اتصال هوشمند")){showGuide=true}
    }
-   HorizontalDivider(color=RLine)
-   Row(Modifier.fillMaxWidth().clickable{showGuide=true}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-    Icon(Icons.Default.MenuBook,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text(txEnFirst(english,"Activation · routes · smart connect","فعال‌سازی · سرورها · اتصال هوشمند"),color=RMuted,fontSize=9.sp)};Icon(Icons.Default.ChevronRight,null,tint=RMuted)
-   }
-   HorizontalDivider(color=RLine)
   }
   item{
-   Text(txEnFirst(english,"APP SYSTEM","سامانه برنامه"),color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp,modifier=Modifier.padding(top=8.dp,bottom=8.dp))
-   AppUpdateCard(english)
-   Row(Modifier.fillMaxWidth().clickable{showAbout=true}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
-    Icon(Icons.Default.Info,null,tint=RGreen,modifier=Modifier.size(21.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold);Text("YEKI VPN · ANDROID",color=RMuted,fontSize=8.sp)};Icon(Icons.Default.ChevronRight,null,tint=RMuted)
+   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+    NeonLabel(if(english)"APPLICATION INTEGRITY" else "سامانه و نسخهٔ برنامه",RGreen)
+    CosmicPanel(accent=RGreen){
+     Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(txEnFirst(english,"YekiVPN update center","مرکز به‌روزرسانی YekiVPN"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Check and install official app updates","بررسی و نصب به‌روزرسانی‌های برنامه"),color=RMuted,fontSize=9.sp)};Icon(Icons.Default.SystemUpdate,null,tint=RGreen,modifier=Modifier.size(24.dp))}
+     Spacer(Modifier.height(9.dp))
+     AppUpdateCard(english)
+    }
+    RSettingRow(Icons.Default.Info,txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),"YEKI VPN · ANDROID"){showAbout=true}
    }
   }
   item{Text("YEKI  /  PRIVATE BY DESIGN",color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,modifier=Modifier.fillMaxWidth().padding(vertical=12.dp),textAlign=TextAlign.Center)}
