@@ -229,99 +229,48 @@ internal fun AtelierHomeScreen(english:Boolean,server:String?,serverCount:Int,co
 
 
 @Composable
-private fun PrismReactor(
-    status: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val connected = status == "connected"
-    val connecting = status == "connecting"
-    val failed = status == "error"
-    val accent = when {
-        connected -> Color(0xFF55F5D0)
-        connecting -> Color(0xFFFFC46B)
-        failed -> Color(0xFFFF627F)
-        else -> Color(0xFFB7FF62)
-    }
-    val motion = rememberInfiniteTransition(label = "prism-reactor")
-    val orbit by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(17000, easing = LinearEasing)), label = "prism-orbit")
-    val counter by motion.animateFloat(360f, 0f, infiniteRepeatable(tween(23000, easing = LinearEasing)), label = "prism-counter")
-    val breathe by motion.animateFloat(.94f, 1.045f, infiniteRepeatable(tween(1850, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "prism-breathe")
-    val flare by motion.animateFloat(.35f, .95f, infiniteRepeatable(tween(1250), RepeatMode.Reverse), label = "prism-flare")
-    Box(modifier.size(286.dp).graphicsLayer {
-        rotationX = 7f
-        rotationY = -7f
-        cameraDistance = 30f * density
-    }.clickable(enabled = !connecting, onClick = onClick), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width * .5f, size.height * .5f)
-            val unit = size.minDimension
-            val outer = unit * .455f
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .22f * flare), accent.copy(alpha = .045f), Color.Transparent), c, outer * 1.08f), outer * 1.08f, c)
-            rotate(orbit, c) {
-                drawOval(Brush.sweepGradient(listOf(Color.Transparent, accent.copy(alpha = .9f), Color.White.copy(alpha = .9f), accent.copy(alpha = .2f), Color.Transparent), c),
-                    topLeft = Offset(c.x - outer, c.y - outer * .39f), size = androidx.compose.ui.geometry.Size(outer * 2f, outer * .78f),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
-                drawOval(accent.copy(alpha = .32f), topLeft = Offset(c.x - outer * .88f, c.y - outer * .34f),
-                    size = androidx.compose.ui.geometry.Size(outer * 1.76f, outer * .68f), style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 7.dp.toPx()))))
-            }
-            rotate(-19f + counter, c) {
-                drawOval(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF61DDF5), Color.White, Color.Transparent), c),
-                    topLeft = Offset(c.x - outer * .78f, c.y - outer * .54f), size = androidx.compose.ui.geometry.Size(outer * 1.56f, outer * 1.08f),
-                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
-            }
-            for (i in 0 until 48) {
-                val a = (i * 7.5 + orbit * .08) * Math.PI / 180.0
-                val inner = outer * if (i % 4 == 0) .91f else .96f
-                val p1 = Offset(c.x + kotlin.math.cos(a).toFloat() * inner, c.y + kotlin.math.sin(a).toFloat() * inner * .48f)
-                val p2 = Offset(c.x + kotlin.math.cos(a).toFloat() * outer, c.y + kotlin.math.sin(a).toFloat() * outer * .5f)
-                drawLine(accent.copy(alpha = if (i % 4 == 0) .8f else .25f), p1, p2, if (i % 4 == 0) 1.4.dp.toPx() else .7.dp.toPx())
-            }
-            val nodes = listOf(.03f, .28f, .53f, .78f)
-            nodes.forEachIndexed { index, v ->
-                val a = (v * 360f + orbit * if (index % 2 == 0) .12f else -.09f) * Math.PI / 180.0
-                val p = Offset(c.x + kotlin.math.cos(a).toFloat() * outer * .98f, c.y + kotlin.math.sin(a).toFloat() * outer * .48f)
-                drawCircle(accent.copy(alpha = .25f), 8.dp.toPx(), p)
-                drawCircle(if (index == 0) Color.White else accent, (if (index == 0) 3.5f else 2.3f).dp.toPx(), p)
-            }
-            val r = unit * .245f
-            fun hex(radius: Float): Path = Path().apply {
-                for (i in 0..5) {
-                    val a = (i * 60.0 - 30.0) * Math.PI / 180.0
-                    val p = Offset(c.x + kotlin.math.cos(a).toFloat() * radius, c.y + kotlin.math.sin(a).toFloat() * radius)
-                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-                }
-                close()
-            }
-            drawPath(hex(r * 1.23f), Brush.linearGradient(listOf(Color(0xFFB5C7B9), Color(0xFF354D4C), Color(0xFF101D22)), Offset(c.x-r,c.y-r), Offset(c.x+r,c.y+r)))
-            drawPath(hex(r * 1.10f), Brush.linearGradient(listOf(Color(0xFF243E3D), Color(0xFF071316), Color(0xFF1B3431))))
-            drawPath(hex(r * .98f), accent.copy(alpha = .24f), style = Stroke(1.2.dp.toPx()))
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .38f), Color(0xFF112426), Color(0xFF050D11)), c, r * .86f), r * .86f, c)
-            drawCircle(Color.White.copy(alpha = .22f), r * .68f, c, style = Stroke(1.dp.toPx()))
-            drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, Color.White, Color.Transparent), c), orbit * .6f, 105f, false,
-                topLeft = Offset(c.x-r*.72f,c.y-r*.72f), size = androidx.compose.ui.geometry.Size(r*1.44f,r*1.44f),
-                style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            for (i in 0..5) {
-                val a = (i * 60.0 + orbit * .035) * Math.PI / 180.0
-                val p = Offset(c.x + kotlin.math.cos(a).toFloat() * r * .61f, c.y + kotlin.math.sin(a).toFloat() * r * .61f)
-                drawLine(accent.copy(alpha = .5f), c, p, 1.dp.toPx())
-            }
-            drawCircle(Color.White.copy(alpha = .85f), 2.2.dp.toPx(), c)
+private fun YekiConnectSwitch(status:String,onClick:()->Unit) {
+    val connected=status=="connected"
+    val connecting=status=="connecting"||status=="disconnecting"
+    val accent=when { connected->Color(0xFF66D9C0); connecting->Color(0xFFFFC46B); status=="error"->Color(0xFFFF6B6B); else->Color(0xFFC5F36B) }
+    val pulse=rememberInfiniteTransition(label="fresh-connect")
+    val scale by pulse.animateFloat(1f,1.035f,infiniteRepeatable(tween(1100),RepeatMode.Reverse),label="connect-scale")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF151B17))
+            .border(1.dp,Color(0xFF2A342D),RoundedCornerShape(18.dp))
+            .clickable(onClick=onClick).padding(15.dp),
+        verticalAlignment=Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(72.dp).graphicsLayer{scaleX=if(connecting)scale else 1f;scaleY=if(connecting)scale else 1f}
+                .clip(RoundedCornerShape(21.dp)).background(accent),
+            contentAlignment=Alignment.Center
+        ) {
+            Icon(if(connected||connecting)Icons.Default.PowerSettingsNew else Icons.Default.Power,null,tint=Color(0xFF0A0E0C),modifier=Modifier.size(34.dp))
         }
-        Column(Modifier.size(92.dp).scale(breathe).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF416C5C), Color(0xFF102B2A), Color(0xFF061014)))).border(1.dp, accent.copy(alpha = .8f), CircleShape),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(if (connected) Icons.Default.Shield else Icons.Default.Bolt, null, tint = accent, modifier = Modifier.size(34.dp))
-            Text(if (connected) "SECURED" else if (connecting) "LINKING" else if (failed) "RETRY" else "YEKI", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+        Spacer(Modifier.width(15.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(when{connected->nLabel(false,"اتصال محافظت‌شده","PROTECTED");connecting->nLabel(false,"در حال برقراری اتصال","CONNECTING");status=="error"->nLabel(false,"اتصال ناموفق","CONNECTION FAILED");else->nLabel(false,"اتصال هنوز خاموش است","NOT CONNECTED")},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=.9.sp)
+            Text(when{connected->"Disconnect";connecting->"Please wait";status=="error"->"Try again";else->"Connect to Yeki"},color=Color(0xFFF4F6F0),fontSize=19.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.4).sp)
+            Text(if(connected)"Tap to stop your secure tunnel" else "Tap once to start your private connection",color=Color(0xFF9AA59B),fontSize=8.sp)
         }
+        Icon(Icons.Default.ChevronRight,null,tint=accent,modifier=Modifier.size(20.dp))
     }
 }
 
 @Composable
-private fun PrismDataSlab(title: String, value: String, detail: String, accent: Color, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 5.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = Color(0xFF91A8A0), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp, maxLines = 1)
-        Text(value, color = accent, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        Text(detail, color = Color(0xFF718782), fontSize = 8.sp, maxLines = 1)
+private fun YekiHomeAction(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,tint:Color,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF1B241D)),contentAlignment=Alignment.Center) {
+            Icon(icon,null,tint=tint,modifier=Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Text(title,color=Color(0xFFF4F6F0),fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Text(detail,color=Color(0xFF9AA59B),fontSize=8.sp)
+        }
+        Icon(Icons.Default.ArrowForwardIos,null,tint=Color(0xFF718077),modifier=Modifier.size(12.dp))
     }
 }
 
@@ -332,123 +281,76 @@ internal fun PrismHomeScreen(
     usage: SubscriptionUsage?, onServers: () -> Unit, onFree: () -> Unit,
     onActivate: () -> Unit, onConnect: () -> Unit
 ) {
-    val connected = connectionStatus == "connected"
-    val connecting = connectionStatus == "connecting"
-    val failed = connectionStatus == "error"
-    val accent = when {
-        connected -> Color(0xFFA78BFA)
-        connecting -> Color(0xFFFFB36B)
-        failed -> Color(0xFFFF5368)
-        else -> Color(0xFFFF7548)
-    }
-    Stage {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start=19.dp,end=19.dp,top=12.dp,bottom=22.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Text(nLabel(english,"اتصال خصوصی","PRIVATE CONNECTION"),color=Color(0xFFA78BFA),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.35.sp)
-                        Text(nLabel(english,"همه‌چیز آماده است؟","READY WHEN YOU ARE"),color=White,fontSize=20.sp,fontWeight=FontWeight.Black,letterSpacing=(-.45).sp)
-                        Text(nLabel(english,"مدیریت اتصال و مسیرها در یک نگاه","Your network, clearly in control"),color=Dim,fontSize=10.sp)
-                    }
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF1B202C)),contentAlignment=Alignment.Center) {
-                        Icon(Icons.Default.Shield,null,tint=Color(0xFFFF7548),modifier=Modifier.size(22.dp))
-                    }
+    val connected=connectionStatus=="connected"
+    val accent=if(connected)Color(0xFF66D9C0) else Color(0xFFC5F36B)
+    LazyColumn(
+        Modifier.fillMaxSize().background(Color(0xFF0A0E0C)),
+        contentPadding=PaddingValues(start=18.dp,end=18.dp,top=9.dp,bottom=18.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(top=7.dp),verticalAlignment=Alignment.Bottom) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("YOUR NETWORK  /  YEKI",color=Color(0xFFC5F36B),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
+                    Text(nLabel(english,"اینترنت، تحت کنترل تو","Your internet. Your rules."),color=Color(0xFFF4F6F0),fontSize=22.sp,fontWeight=FontWeight.ExtraBold,letterSpacing=(-.6).sp)
+                    Text(nLabel(english,"اتصال خصوصی، ساده و شفاف","Private connection, made simple."),color=Color(0xFF9AA59B),fontSize=9.sp)
+                }
+                Text("01",color=Color(0xFF59665C),fontSize=12.sp,fontWeight=FontWeight.Bold)
+            }
+        }
+        item { YekiConnectSwitch(connectionStatus,onConnect) }
+        item {
+            Row(Modifier.fillMaxWidth().clickable(onClick=onServers).padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically) {
+                Icon(Icons.Default.Public,null,tint=Color(0xFFC5F36B),modifier=Modifier.size(18.dp))
+                Spacer(Modifier.width(9.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    Text(nLabel(english,"موقعیت اتصال","CONNECTION LOCATION"),color=Color(0xFF9AA59B),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+                    Text(server?:nLabel(english,"انتخاب هوشمند","Smart location"),color=Color(0xFFF4F6F0),fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                Text(nLabel(english,"تغییر","CHANGE"),color=Color(0xFFC5F36B),fontSize=8.sp,fontWeight=FontWeight.Black)
+                Icon(Icons.Default.ChevronRight,null,tint=Color(0xFFC5F36B),modifier=Modifier.size(17.dp))
+            }
+            HorizontalDivider(color=Color(0xFF2A342D))
+        }
+        item {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(0.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(serverCount.toString(),color=Color(0xFFF4F6F0),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
+                    Text(nLabel(english,"موقعیت موجود","LOCATIONS"),color=Color(0xFF9AA59B),fontSize=7.sp,fontWeight=FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(readyServerCount.toString(),color=Color(0xFF66D9C0),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
+                    Text(nLabel(english,"پاسخ‌گوی TCP","TCP REACHABLE"),color=Color(0xFF9AA59B),fontSize=7.sp,fontWeight=FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(freeServerCount.toString(),color=Color(0xFFC5F36B),fontSize=22.sp,fontWeight=FontWeight.ExtraBold)
+                    Text(nLabel(english,"مسیر رایگان","FREE ROUTES"),color=Color(0xFF9AA59B),fontSize=7.sp,fontWeight=FontWeight.Bold)
                 }
             }
-            item {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                        .background(Color(0xFF121722))
-                        .border(1.dp,Color(0xFF2A3040),RoundedCornerShape(25.dp))
-                        .padding(horizontal=13.dp,vertical=13.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally
-                ) {
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                            Text("YEKI  /  LINK CONTROL",color=Color(0xFFA78BFA),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                            Text(nLabel(english,"هستهٔ اتصال","CONNECTION CORE"),color=White,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                        }
-                        Row(
-                            Modifier.clip(CircleShape).background(accent.copy(alpha=.12f))
-                                .border(1.dp,accent.copy(alpha=.35f),CircleShape).padding(horizontal=9.dp,vertical=6.dp),
-                            verticalAlignment=Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                when { connected -> nLabel(english,"متصل","ONLINE"); connecting -> nLabel(english,"در حال اتصال","CONNECTING"); failed -> nLabel(english,"خطا","ERROR"); else -> nLabel(english,"آماده","READY") },
-                                color=accent,fontSize=8.sp,fontWeight=FontWeight.Black
-                            )
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().height(270.dp),contentAlignment=Alignment.Center) {
-                        PrismReactor(connectionStatus,onConnect)
-                    }
-                    Text(
-                        when { connected -> nLabel(english,"اتصال امن برقرار است","SECURE TUNNEL ACTIVE"); connecting -> nLabel(english,"در حال ساخت تونل امن","ESTABLISHING SECURE TUNNEL"); failed -> nLabel(english,"برای تلاش دوباره لمس کن","TAP TO RETRY"); else -> nLabel(english,"برای اتصال، هسته را لمس کن","TAP THE CORE TO CONNECT") },
-                        color=accent,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=.65.sp
-                    )
-                    Text(server ?: nLabel(english,"مسیر هوشمند","SMART ROUTE"),color=Dim,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(top=4.dp))
+        }
+        item {
+            HorizontalDivider(color=Color(0xFF2A342D))
+            Text(nLabel(english,"دسترسی سریع","QUICK ACCESS"),color=Color(0xFF9AA59B),fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp,modifier=Modifier.padding(top=6.dp))
+            YekiHomeAction(Icons.Default.Dns,nLabel(english,"سرورهای اشتراکی","Premium locations"),nLabel(english,"انتخاب کشور و مسیر هوشمند","Choose a country or smart route"),Color(0xFFC5F36B),onServers)
+            HorizontalDivider(color=Color(0xFF2A342D))
+            YekiHomeAction(Icons.Default.Wifi,nLabel(english,"شبکهٔ رایگان","Free network"),nLabel(english,"مسیرهای عمومی قابل‌آزمایش","Public routes available to test"),Color(0xFF66D9C0),onFree)
+            HorizontalDivider(color=Color(0xFF2A342D))
+            YekiHomeAction(Icons.Default.VpnKey,nLabel(english,"حساب و اشتراک","Account & membership"),if(hasSubscription)nLabel(english,"سرویس تو فعال است","Your service is active")else nLabel(english,"کلید اختصاصی را فعال کن","Activate your access key"),Color(0xFFFFC46B),onActivate)
+        }
+        if(usage!=null) item {
+            Column(Modifier.fillMaxWidth().padding(top=2.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(nLabel(english,"مصرف اینترنت","DATA USAGE"),color=Color(0xFFF4F6F0),fontSize=9.sp,fontWeight=FontWeight.Black)
+                    Spacer(Modifier.weight(1f))
+                    Text(subscriptionBytes(usage.remaining)+" "+nLabel(english,"باقی‌مانده","LEFT"),color=accent,fontSize=9.sp,fontWeight=FontWeight.Bold)
                 }
-            }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF121722)).border(1.dp,Color(0xFF292F3D),RoundedCornerShape(18.dp))
-                        .padding(vertical=11.dp),
-                    horizontalArrangement=Arrangement.SpaceEvenly
-                ) {
-                    PrismDataSlab(nLabel(english,"مسیرها","ROUTES"),serverCount.toString(),nLabel(english,"در فهرست","IN LIST"),Color(0xFFFF7548),Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(35.dp).background(Color(0xFF292F3D)))
-                    PrismDataSlab(nLabel(english,"پاسخ TCP","TCP READY"),readyServerCount.toString(),nLabel(english,"تست پورت","PORT TEST"),Color(0xFFA78BFA),Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(35.dp).background(Color(0xFF292F3D)))
-                    PrismDataSlab(nLabel(english,"رایگان","FREE"),freeServerCount.toString(),nLabel(english,"عمومی","PUBLIC"),Color(0xFFFFB36B),Modifier.weight(1f))
+                val fraction=if(usage.total>0L)(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)else 0f
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0xFF2A342D))) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(accent))
                 }
-            }
-            item {
-                Text(nLabel(english,"دسترسی سریع","QUICK ACCESS"),color=Dim,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.25.sp)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                    HomeActionTile(Icons.Default.Public,nLabel(english,"سرورها","SERVERS"),nLabel(english,"انتخاب مسیر","Choose route"),Color(0xFFFF7548),onServers,Modifier.weight(1f))
-                    HomeActionTile(Icons.Default.Wifi,nLabel(english,"رایگان","FREE"),nLabel(english,"شبکه عمومی","Public routes"),Color(0xFFA78BFA),onFree,Modifier.weight(1f))
-                }
-            }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                        .background(Color(0xFF171B25)).clickable(onClick=onActivate)
-                        .padding(horizontal=13.dp,vertical=13.dp),
-                    verticalAlignment=Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF34231F)),contentAlignment=Alignment.Center) {
-                        Icon(Icons.Default.Key,null,tint=Color(0xFFFF7548),modifier=Modifier.size(20.dp))
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(nLabel(english,"اشتراک و کلید من","MY ACCESS KEY"),color=White,fontSize=11.sp,fontWeight=FontWeight.Bold)
-                        Text(if(hasSubscription)nLabel(english,"سرویس فعال و آمادهٔ مدیریت","Your service is active") else nLabel(english,"کلید اختصاصی را فعال کن","Activate your private key"),color=Dim,fontSize=9.sp)
-                    }
-                    Icon(Icons.Default.ChevronRight,null,tint=Color(0xFFFF7548),modifier=Modifier.size(19.dp))
-                }
-            }
-            if(usage!=null) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color(0xFF121722)).border(1.dp,Color(0xFF292F3D),RoundedCornerShape(17.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(nLabel(english,"مصرف اشتراک","SUBSCRIPTION USAGE"),color=White,fontSize=10.sp,fontWeight=FontWeight.Black)
-                        Spacer(Modifier.weight(1f))
-                        Text(subscriptionBytes(usage.remaining)+" "+nLabel(english,"باقی‌مانده","LEFT"),color=Color(0xFFFF7548),fontSize=9.sp,fontWeight=FontWeight.Bold)
-                    }
-                    val fraction=if(usage.total>0L)(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f) else 0f
-                    Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color(0xFF292F3D))) {
-                        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFFF7548),Color(0xFFA78BFA)))))
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text(nLabel(english,"مصرف‌شده","USED")+"  "+subscriptionBytes(usage.used),color=Dim,fontSize=8.sp)
-                        Text(nLabel(english,"کل","TOTAL")+"  "+subscriptionBytes(usage.total),color=Dim,fontSize=8.sp)
-                    }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(nLabel(english,"مصرف‌شده ","USED ")+subscriptionBytes(usage.used),color=Color(0xFF9AA59B),fontSize=8.sp)
+                    Text(nLabel(english,"کل ","TOTAL ")+subscriptionBytes(usage.total),color=Color(0xFF9AA59B),fontSize=8.sp)
                 }
             }
         }
