@@ -96,6 +96,8 @@ private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
 private const val FREE_SERVER_FALLBACK_SOURCE = "https://radarhub.top/by-protocol/vless.txt"
+// Additional community feed whose published candidates are checked end-to-end with Xray.
+private const val FREE_SERVER_QUALITY_SOURCE = "https://raw.githubusercontent.com/sakha1370/OpenRay/main/output/all_valid_proxies.txt"
 private const val FREE_SERVER_CANDIDATE_LIMIT = 40
 
 internal data class ServerEntry(
@@ -179,7 +181,7 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
 private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
     val sourceLists = mutableListOf<List<ServerEntry>>()
     val failures = mutableListOf<String>()
-    for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE)) {
+    for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE, FREE_SERVER_QUALITY_SOURCE)) {
         try {
             val freshUrl = "$source?yeki_refresh=${System.currentTimeMillis()}"
             val payload = readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
@@ -348,8 +350,8 @@ private suspend fun pingServerCatalog(
     onProgress: suspend (List<ServerEntry>) -> Unit = {}
 ): List<ServerEntry> = withContext(Dispatchers.IO) {
     val output = servers.toMutableList()
-    // Report a stable TCP connect RTT, not a single optimistic first-sample.
-    // This is a transport reachability estimate, not an ICMP ping or full VPN throughput test.
+    // Three independent TCP handshakes reduce lucky one-off readings. This remains
+    // a port RTT only; tunnel latency is measured separately after VPN connection.
     for (start in servers.indices step 4) {
         val batch = servers.drop(start).take(4)
         val measured = coroutineScope {
@@ -359,7 +361,7 @@ private suspend fun pingServerCatalog(
                         item.copy(latencyMs = null, online = false)
                     } else {
                         val samples = mutableListOf<Long>()
-                        repeat(2) { attempt ->
+                        repeat(3) { attempt ->
                             try {
                                 val started = System.nanoTime()
                                 java.net.Socket().use { socket ->
@@ -373,7 +375,7 @@ private suspend fun pingServerCatalog(
                             } catch (_: Exception) {
                                 // A failed probe is excluded; it is not converted to a fake latency.
                             }
-                            if (attempt < 1) delay(100L)
+                            if (attempt < 2) delay(120L)
                         }
                         if (samples.isNotEmpty()) {
                             val sorted = samples.sorted()
