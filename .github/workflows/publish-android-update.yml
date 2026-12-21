@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (for example 0.9.6)"
+        description: "Release version (for example 0.9.7)"
         required: true
-        default: "0.9.6"
+        default: "0.9.7"
       release_notes:
         description: "What is new in this version"
         required: true
-        default: "YekiVPN 0.9.6: full redesigned home, animated Cosmic Connection Core, redesigned Servers/Subscription/Settings, live subscription usage, themes and Vazirmatn typography; retains Energy Core startup and the existing VPN engine."
+        default: "YekiVPN 0.9.7: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience."
 
 permissions:
   contents: write
@@ -32,7 +32,7 @@ jobs:
       - name: Checkout release source
         uses: actions/checkout@v4
         with:
-          ref: recovery/premium-update-v080-20261219
+          ref: release-source/yeki-0.9.7
 
       - name: Validate signing credentials
         env:
@@ -87,7 +87,7 @@ jobs:
 
       - name: Set requested release version
         env:
-          RELEASE_VERSION: ${{ inputs.version || '0.9.6' }}
+          RELEASE_VERSION: ${{ inputs.version || '0.9.7' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -158,13 +158,13 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Verify update signing certificate matches v0.9.5
+      - name: Verify update signing certificate matches v0.9.6
         run: |
           set -euo pipefail
           APK="android-source/app/build/outputs/apk/release/app-release.apk"
           PREVIOUS="/tmp/yeki-previous-release.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          curl -fL --retry 3 "https://github.com/rezazarasvand401-spec/YekiVPN/releases/download/v0.9.5/app-release.apk" -o "$PREVIOUS"
+          curl -fL --retry 3 "https://github.com/rezazarasvand401-spec/YekiVPN/releases/download/v0.9.6/app-release.apk" -o "$PREVIOUS"
           "$APKSIGNER" verify --verbose "$PREVIOUS"
           "$APKSIGNER" verify --verbose "$APK"
           cert_digest() {
@@ -184,6 +184,6 @@ jobs:
         with:
           tag_name: v${{ inputs.version || '0.9.6' }}
           name: YekiVPN v${{ inputs.version || '0.9.6' }}
-          body: "${{ inputs.release_notes || 'YekiVPN 0.9.6: full redesigned home, animated Cosmic Connection Core, redesigned Servers/Subscription/Settings, live subscription usage, themes and Vazirmatn typography; retains Energy Core startup and the existing VPN engine.' }}"
+          body: "${{ inputs.release_notes || 'YekiVPN 0.9.7: improved free Smart Connect with repeated real-tunnel HTTPS validation and median latency scoring; preserves the existing VPN engine, paid subscriptions, and current app experience.' }}"
           files: android-source/app/build/outputs/apk/release/app-release.apk
           make_latest: true
