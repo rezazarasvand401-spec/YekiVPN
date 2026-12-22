@@ -91,7 +91,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 18
+private const val FREE_SERVER_CATALOG_VERSION = 19
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
@@ -118,7 +118,7 @@ internal data class SubscriptionUsage(val upload: Long, val download: Long, val 
 }
 private data class SubscriptionPayload(val text: String, val usage: SubscriptionUsage?)
 
-private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024): SubscriptionPayload = withContext(Dispatchers.IO) {
+private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024, resourceLabel: String = "اشتراک"): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
     var lastIo: java.io.IOException? = null
@@ -137,10 +137,9 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
                 val code = c.responseCode
                 require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
                 if (code !in 200..299) {
-                    val serverError = runCatching { c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
-                        .getOrNull()?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
-                    val suffix = serverError.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
-                    throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code)$suffix")
+                    // Never surface upstream HTML/error pages in the app UI.
+                    // Keep the status code and resource category useful for diagnosis.
+                    throw IllegalStateException("دریافت $resourceLabel ناموفق بود (HTTP $code)")
                 }
                 val bytes = c.inputStream.use { input ->
                     val out = java.io.ByteArrayOutputStream()
@@ -181,15 +180,36 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
 
 private const val YEKI_FREE_SERVER_CATALOG_URL =
     "https://raw.githubusercontent.com/rezazarasvand401-spec/YekiVPN/main/free-servers.txt"
+private const val YEKI_FREE_SERVER_CATALOG_FALLBACK_URL =
+    "https://github.com/rezazarasvand401-spec/YekiVPN/raw/refs/heads/main/free-servers.txt"
 
 private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
     // The catalog is hosted separately on main so future node rotations do not
-    // require another APK release. Only this YekiVPN-owned source is consulted.
-    val payload = readSubscriptionPayload(
-        "$YEKI_FREE_SERVER_CATALOG_URL?yeki_refresh=${System.currentTimeMillis()}",
-        512 * 1024
+    // require another APK release. Try the canonical raw endpoint first, then
+    // GitHub's raw redirect endpoint if the CDN returns an HTTP error.
+    val sources = listOf(YEKI_FREE_SERVER_CATALOG_URL, YEKI_FREE_SERVER_CATALOG_FALLBACK_URL)
+    var lastError: Exception? = null
+    var payload: SubscriptionPayload? = null
+    for (source in sources) {
+        try {
+            payload = readSubscriptionPayload(
+                "$source?yeki_refresh=${System.currentTimeMillis()}",
+                512 * 1024,
+                "فهرست سرورهای رایگان"
+            )
+            break
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = e
+        }
+    }
+    val result = payload ?: throw IllegalStateException(
+        "دریافت فهرست سرورهای رایگان از هر دو آدرس ناموفق بود: ${lastError?.message ?: "خطای شبکه"}",
+        lastError
     )
-    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
+    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(result.text) }
+    if (parsed.isEmpty()) throw IllegalStateException("فهرست آنلاین هیچ سرور رایگانی ندارد.")
     return parsed.map { it.copy(online = null, latencyMs = null, latencySource = null) }
 }
 
