@@ -6,7 +6,7 @@ on:
       - fix/production-free-servers
     paths:
       - "android-source/**"
-      - ".github/workflows/build-free-servers-preview.yml"
+      - ".github/workflows/build-production-free-servers-preview.yml"
 
 permissions:
   contents: read
