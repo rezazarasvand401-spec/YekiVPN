@@ -219,6 +219,100 @@ private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
 // The upstream best bundle contains mixed Xray protocols and is ordered by
 // repeated reachability checks. Keep only protocols supported by this app's
 // current converter and tunnel path.
+private fun parseVlessShareLink(line: String): ServerEntry {
+    val uri = java.net.URI(line.trim())
+    require(uri.scheme.equals("vless", true)) { "لینک VLESS نیست." }
+    val uuid = uri.rawUserInfo?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+    require(uuid.isNotBlank()) { "شناسه UUID در لینک VLESS خالی است." }
+    val address = uri.host?.takeIf { it.isNotBlank() }
+        ?: throw IllegalArgumentException("آدرس سرور در لینک VLESS معتبر نیست.")
+    val port = uri.port
+    require(port in 1..65535) { "پورت لینک VLESS معتبر نیست." }
+
+    val params = uri.rawQuery.orEmpty().split('&')
+        .filter { it.isNotBlank() }
+        .associate { item ->
+            val parts = item.split('=', limit = 2)
+            java.net.URLDecoder.decode(parts[0], "UTF-8") to
+                java.net.URLDecoder.decode(parts.getOrElse(1) { "" }, "UTF-8")
+        }
+    fun param(name: String) = params[name].orEmpty()
+    val network = param("type").ifBlank { "tcp" }.lowercase()
+    val security = param("security").ifBlank { "none" }.lowercase()
+    val tag = uri.rawFragment?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        ?.takeIf { it.isNotBlank() } ?: "YekiVPN Free"
+
+    val user = JSONObject().put("id", uuid).put("encryption", param("encryption").ifBlank { "none" })
+    param("flow").takeIf { it.isNotBlank() }?.let { user.put("flow", it) }
+    val settings = JSONObject().put(
+        "vnext",
+        JSONArray().put(
+            JSONObject().put("address", address).put("port", port)
+                .put("users", JSONArray().put(user))
+        )
+    )
+    val stream = JSONObject().put("network", network).put("security", security)
+    when (network) {
+        "ws" -> {
+            val headers = JSONObject()
+            param("host").ifBlank { param("authority") }.takeIf { it.isNotBlank() }
+                ?.let { headers.put("Host", it) }
+            val ws = JSONObject()
+            param("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
+            if (headers.length() > 0) ws.put("headers", headers)
+            stream.put("wsSettings", ws)
+        }
+        "grpc" -> {
+            val grpc = JSONObject()
+            param("serviceName").ifBlank { param("path").trim('/') }
+                .takeIf { it.isNotBlank() }?.let { grpc.put("serviceName", it) }
+            param("mode").takeIf { it.isNotBlank() }?.let { grpc.put("multiMode", it.equals("multi", true)) }
+            stream.put("grpcSettings", grpc)
+        }
+        "tcp", "httpupgrade", "xhttp" -> {
+            param("headerType").takeIf { it.isNotBlank() }?.let {
+                stream.put("tcpSettings", JSONObject().put("header", JSONObject().put("type", it)))
+            }
+            if (network != "tcp") {
+                val key = if (network == "httpupgrade") "httpupgradeSettings" else "xhttpSettings"
+                val transport = JSONObject()
+                param("path").takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
+                param("host").takeIf { it.isNotBlank() }?.let { transport.put("host", it) }
+                stream.put(key, transport)
+            }
+        }
+        else -> throw IllegalArgumentException("نوع انتقال VLESS پشتیبانی نمی‌شود: $network")
+    }
+
+    when (security) {
+        "none" -> Unit
+        "tls" -> {
+            val tls = JSONObject()
+            param("sni").ifBlank { param("host") }.takeIf { it.isNotBlank() }
+                ?.let { tls.put("serverName", it) }
+            param("fp").takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
+            param("alpn").takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
+            stream.put("tlsSettings", tls)
+        }
+        "reality" -> {
+            val reality = JSONObject()
+            param("sni").ifBlank { param("host") }.takeIf { it.isNotBlank() }
+                ?.let { reality.put("serverName", it) }
+            param("fp").ifBlank { "chrome" }.let { reality.put("fingerprint", it) }
+            param("pbk").takeIf { it.isNotBlank() }?.let { reality.put("publicKey", it) }
+            param("sid").takeIf { it.isNotBlank() }?.let { reality.put("shortId", it) }
+            param("spx").takeIf { it.isNotBlank() }?.let { reality.put("spiderX", it) }
+            stream.put("realitySettings", reality)
+        }
+        else -> throw IllegalArgumentException("نوع امنیت VLESS پشتیبانی نمی‌شود: $security")
+    }
+
+    val outbound = JSONObject().put("tag", tag).put("protocol", "vless")
+        .put("settings", settings).put("streamSettings", stream)
+    val normalized = JSONObject().put("outbounds", JSONArray().put(outbound))
+    return ServerEntry(tag, tag, "VLESS", address, port, normalized.toString())
+}
+
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
     val clean = subscriptionText.trim().removePrefix("\uFEFF")
     val hasRawLinks = clean.lineSequence().any { line ->
@@ -245,30 +339,38 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
         .take(400).toList()
     if (candidates.isEmpty()) {
         val converted = runCatching { parseServerCatalog(normalizedText) }.getOrElse {
-            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: ${it.message ?: "قالب ناشناخته"}")
+            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: \${it.message ?: "قالب ناشناخته"}")
         }
         val supported = converted.filter(::isFreeXrayProtocol)
             .filter { it.host.isNotBlank() && it.port in 1..65535 }
         if (supported.isEmpty()) throw IllegalStateException("منبع رایگان outbound سازگار ندارد.")
-        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
+        return supported.distinctBy { "\${it.protocol}|\${it.host}|\${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
     }
 
-    // Parse in small batches. A single stale public node must not poison the
-    // entire free catalog; if a batch fails, isolate and skip only bad lines.
+    // VLESS links are converted locally into native Xray outbound JSON.
+    // This avoids depending on LibXray's share-link converter for the free catalog.
     val parsed = mutableListOf<ServerEntry>()
-    candidates.chunked(20).forEach { batch ->
+    val vlessLines = candidates.filter { it.startsWith("vless://", true) }
+    vlessLines.forEach { line ->
+        runCatching { parseVlessShareLink(line) }.onSuccess { parsed += it }
+    }
+
+    // Keep the existing LibXray converter for the other supported share-link types.
+    val otherLines = candidates.filterNot { it.startsWith("vless://", true) }
+    otherLines.chunked(20).forEach { batch ->
         val batchResult = runCatching { parseServerCatalog(batch.joinToString("\n")) }
         val items = batchResult.getOrElse {
             batch.flatMap { line -> runCatching { parseServerCatalog(line) }.getOrDefault(emptyList()) }
         }
         parsed += items
     }
+
     val compatible = parsed
         .filter(::isFreeXrayProtocol)
         .filter { it.host.isNotBlank() && it.port in 1..65535 }
-        .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
+        .distinctBy { "\${it.protocol}|\${it.host}|\${it.port}|\${it.tag}" }
     if (compatible.isEmpty()) {
-        throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
+        throw IllegalStateException("هیچ لینک رایگانی قابل تبدیل نیست؛ لینک‌های VLESS مستقیم پردازش شدند اما دادهٔ معتبر به دست نیامد.")
     }
     return compatible.take(FREE_SERVER_CANDIDATE_LIMIT)
 }
