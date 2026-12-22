@@ -40,6 +40,29 @@ jobs:
           mkdir -p android-source/app/libs
           cp /tmp/libxray-artifact/libXray.aar android-source/app/libs/libXray.aar
 
+      - name: Stamp isolated preview identity
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android-source/app/build.gradle.kts")
+          s = gradle.read_text()
+          if 'applicationIdSuffix = ".preview"' not in s:
+              raise SystemExit("Preview package suffix missing; refusing to build over production package")
+          if 'versionName = "0.9.6"' not in s or 'versionCode = 906' not in s:
+              raise SystemExit("Unexpected base version; refusing blind version rewrite")
+          s = s.replace('versionCode = 906', 'versionCode = 10101', 1)
+          s = s.replace('versionName = "0.9.6"', 'versionName = "1.0.1-preview"', 1)
+          gradle.write_text(s)
+          manifest = Path("android-source/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          if 'android:label="Yeki VPN"' not in m:
+              raise SystemExit("Unexpected app label; refusing blind manifest rewrite")
+          manifest.write_text(m.replace('android:label="Yeki VPN"', 'android:label="Yeki VPN Preview"', 1))
+          print("Preview identity: com.yekivpn.app.preview / 1.0.1-preview")
+          PY
+
       - name: Configure SDK and Compose compatibility
         run: |
           set -euo pipefail
