@@ -229,6 +229,8 @@ private fun parseVlessShareLink(line: String): ServerEntry {
     val port = uri.port
     require(port in 1..65535) { "پورت لینک VLESS معتبر نیست." }
 
+    val rawAddress = uri.host?.takeIf { it.isNotBlank() }
+        ?: throw IllegalArgumentException("آدرس سرور در لینک VLESS معتبر نیست.")
     val params = uri.rawQuery.orEmpty().split('&')
         .filter { it.isNotBlank() }
         .associate { item ->
@@ -239,6 +241,15 @@ private fun parseVlessShareLink(line: String): ServerEntry {
     fun param(name: String) = params[name].orEmpty()
     val network = param("type").ifBlank { "tcp" }.lowercase()
     val security = param("security").ifBlank { "none" }.lowercase()
+    // New Xray cores reject plaintext VLESS when the endpoint is a public IP literal.
+    // For the supplied Cloudflare Workers WS links, connect through the same domain
+    // already used by the HTTP Host header. This preserves the worker route and avoids
+    // hard-coding Cloudflare edge IPs, while keeping the original (plaintext WS) mode.
+    val workerHost = param("host").trim()
+    val address = if (security == "none" && network == "ws" &&
+        workerHost.contains('.') && !workerHost.contains('/') &&
+        !workerHost.contains(':') && !workerHost.any { it.isWhitespace() }
+    ) workerHost else rawAddress
     val tag = uri.rawFragment?.let { java.net.URLDecoder.decode(it, "UTF-8") }
         ?.takeIf { it.isNotBlank() } ?: "YekiVPN Free"
 
