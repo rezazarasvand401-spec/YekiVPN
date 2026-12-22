@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import libXray.DialerController
 import libXray.LibXray
 import org.json.JSONArray
@@ -47,30 +50,70 @@ class YekiVpnService : VpnService() {
     private val stopping = AtomicBoolean(false)
     private var dialerController: DialerController? = null
     private var connectJob: Job? = null
+    private val lifecycleMutex = Mutex()
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                serviceScope.launch { stopTunnel() }
+                YekiVpnRuntime.update("disconnecting")
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        stopping.set(true)
+                        connectJob?.cancelAndJoin()
+                        connectJob = null
+                        withContext(Dispatchers.IO) {
+                            stopEngineQuietly()
+                            try { vpnInterface?.close() } catch (_: Exception) {}
+                            vpnInterface = null
+                            dialerController = null
+                        }
+                        YekiVpnRuntime.update("disconnected")
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
                 return START_NOT_STICKY
             }
             ACTION_START -> {
                 val subscriptionUrl = intent.getStringExtra(EXTRA_SUBSCRIPTION_URL)
                 val selectedOutboundTag = intent.getStringExtra(EXTRA_OUTBOUND_TAG)
-                if (subscriptionUrl.isNullOrBlank()) {
+                val selectedOutboundJson = intent.getStringExtra(EXTRA_OUTBOUND_JSON)
+                if (subscriptionUrl.isNullOrBlank() && selectedOutboundJson.isNullOrBlank()) {
                     YekiVpnRuntime.update("error", "لینک اشتراک در دسترس نیست.")
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                if (YekiVpnRuntime.state.value.status == "connecting" || YekiVpnRuntime.state.value.status == "connected") {
-                    return START_STICKY
+                // A new candidate must replace the previous tunnel. Silently ignoring
+                // ACTION_START here made free-server scanning retry the same dead node.
+                try {
+                    startAsForeground()
+                } catch (e: Exception) {
+                    YekiVpnRuntime.update("error", e.message?.take(180) ?: "شروع سرویس VPN توسط اندروید رد شد.")
+                    stopSelf(startId)
+                    return START_NOT_STICKY
                 }
-                stopping.set(false)
-                startAsForeground()
+                // Publish CONNECTING synchronously so the UI cannot mistake the previous
+                // DISCONNECTED state for failure before this service coroutine gets scheduled.
                 YekiVpnRuntime.update("connecting")
-                connectJob = serviceScope.launch { startTunnel(subscriptionUrl, selectedOutboundTag) }
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        stopping.set(true)
+                        connectJob?.cancelAndJoin()
+                        connectJob = null
+                        withContext(Dispatchers.IO) {
+                            stopEngineQuietly()
+                            try { vpnInterface?.close() } catch (_: Exception) {}
+                            vpnInterface = null
+                            dialerController = null
+                        }
+                        stopping.set(false)
+                        connectJob = serviceScope.launch {
+                            startTunnel(subscriptionUrl, selectedOutboundTag, selectedOutboundJson)
+                        }
+                    }
+                }
             }
         }
         return START_STICKY
@@ -114,11 +157,20 @@ class YekiVpnService : VpnService() {
             .build()
     }
 
-    private suspend fun startTunnel(subscriptionUrl: String, selectedOutboundTag: String?) {
+    private suspend fun startTunnel(subscriptionUrl: String?, selectedOutboundTag: String?, selectedOutboundJson: String? = null) {
         try {
-            val subscriptionText = fetchSubscription(subscriptionUrl)
-            if (stopping.get()) throw CancellationException("VPN start cancelled")
-            val parsed = convertSubscription(subscriptionText)
+            val parsed = if (!selectedOutboundJson.isNullOrBlank()) {
+                val singleOutbound = JSONObject(selectedOutboundJson)
+                val outboundArray = singleOutbound.optJSONArray("outbounds")
+                    ?: throw IllegalStateException("کانفیگ سرور رایگان ساختار outbounds ندارد.")
+                if (outboundArray.length() == 0) throw IllegalStateException("کانفیگ سرور رایگان خالی است.")
+                JSONObject().put("outbounds", outboundArray)
+            } else {
+                val url = subscriptionUrl ?: throw IllegalStateException("لینک اشتراک در دسترس نیست.")
+                val subscriptionText = fetchSubscription(url)
+                if (stopping.get()) throw CancellationException("VPN start cancelled")
+                convertSubscription(subscriptionText)
+            }
             val outbounds = parsed.optJSONArray("outbounds")
                 ?: throw IllegalStateException("هیچ سرور معتبری در اشتراک پیدا نشد.")
             if (outbounds.length() == 0) throw IllegalStateException("اشتراک فاقد سرور قابل استفاده است.")
@@ -162,12 +214,14 @@ class YekiVpnService : VpnService() {
             try { vpnInterface?.close() } catch (_: Exception) {}
             vpnInterface = null
             if (stopping.get() || t is CancellationException) {
+                // The lifecycle coordinator owns foreground/service teardown.
+                // Do not stop the service here: a replacement candidate may be queued.
                 YekiVpnRuntime.update("disconnected")
             } else {
                 YekiVpnRuntime.update("error", t.message?.take(180) ?: "اتصال برقرار نشد. دوباره تلاش کن.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
             }
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
         }
     }
 
@@ -277,18 +331,20 @@ class YekiVpnService : VpnService() {
     }
 
     private suspend fun stopTunnel() {
-        if (!stopping.compareAndSet(false, true)) return
-        connectJob?.cancel()
-        withContext(Dispatchers.IO) {
-            stopEngineQuietly()
-            try { vpnInterface?.close() } catch (_: Exception) {}
-            vpnInterface = null
-            dialerController = null
-            connectJob = null
+        lifecycleMutex.withLock {
+            stopping.set(true)
+            connectJob?.cancelAndJoin()
+            withContext(Dispatchers.IO) {
+                stopEngineQuietly()
+                try { vpnInterface?.close() } catch (_: Exception) {}
+                vpnInterface = null
+                dialerController = null
+                connectJob = null
+            }
+            YekiVpnRuntime.update("disconnected")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
-        YekiVpnRuntime.update("disconnected")
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     override fun onRevoke() {
@@ -311,6 +367,7 @@ class YekiVpnService : VpnService() {
         const val ACTION_STOP = "com.yekivpn.app.action.STOP_VPN"
         const val EXTRA_SUBSCRIPTION_URL = "subscription_url"
         const val EXTRA_OUTBOUND_TAG = "outbound_tag"
+        const val EXTRA_OUTBOUND_JSON = "outbound_json"
         private const val CHANNEL_ID = "yeki_vpn_connection"
         private const val NOTIFICATION_ID = 7319
         private const val MAX_SUBSCRIPTION_BYTES = 2 * 1024 * 1024

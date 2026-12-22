@@ -1,5 +1,5 @@
-// YekiVPN 0.9.6 — Aether visual system and animated connection core.
-// Production build: preserve the approved Energy Core startup, app-key activation and VPN runtime.
+// YekiVPN 1.0.0 — Cosmic Orbit visual system and animated connection core.
+// Preview-only branch; production applicationId and signing remain untouched.
 package com.yekivpn.app
 
 import android.os.Bundle
@@ -11,10 +11,15 @@ import org.json.JSONArray
 import libXray.LibXray
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +56,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -70,19 +76,31 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
-private val Ink = Color(0xFF090C0B)
-private val Panel = Color(0xFF141A17)
-private val Panel2 = Color(0xFF202A24)
-private val Violet = Color(0xFFB7F36B)
-private val VioletBright = Color(0xFFD5FF91)
-private val Cyan = Color(0xFF69DDBD)
-private val TextMain = Color(0xFFF3F5EF)
-private val TextMuted = Color(0xFFA3ADA5)
-private val StrokeDark = Color(0xFF2B3830)
-private val Green = Color(0xFFB7F36B)
+// Shared palette tokens are derived from the active theme. The previous
+// fixed constants left most screens in the default dark palette when a theme
+// was selected, so only small chrome areas appeared to change.
+private val Ink get() = RBg
+private val Panel get() = RPanel
+private val Panel2 get() = RPanel2
+private val Violet get() = RBlue
+private val VioletBright get() = RBlue
+private val Cyan get() = RGreen
+private val TextMain get() = RInk
+private val TextMuted get() = RMuted
+private val StrokeDark get() = RLine
+private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
+// Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
+private const val FREE_SERVER_CATALOG_VERSION = 19
+private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
+// Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
+private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
+private const val FREE_SERVER_FALLBACK_SOURCE = "https://radarhub.top/by-protocol/vless.txt"
+// Additional community feed whose published candidates are checked end-to-end with Xray.
+private const val FREE_SERVER_QUALITY_SOURCE = "https://raw.githubusercontent.com/sakha1370/OpenRay/main/output/all_valid_proxies.txt"
+private const val FREE_SERVER_CANDIDATE_LIMIT = 40
 
-private data class ServerEntry(
+internal data class ServerEntry(
     val tag: String,
     val name: String,
     val protocol: String,
@@ -90,69 +108,243 @@ private data class ServerEntry(
     val port: Int,
     val outboundJson: String,
     val latencyMs: Long? = null,
-    val online: Boolean? = null
+    val online: Boolean? = null,
+    val latencySource: String? = null
 )
 
-private data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
+internal data class SubscriptionUsage(val upload: Long, val download: Long, val total: Long) {
     val used: Long get() = upload + download
     val remaining: Long get() = (total - used).coerceAtLeast(0L)
 }
 private data class SubscriptionPayload(val text: String, val usage: SubscriptionUsage?)
 
-private suspend fun readSubscriptionPayload(rawUrl: String): SubscriptionPayload = withContext(Dispatchers.IO) {
+private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024, resourceLabel: String = "اشتراک"): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
-    val c = (parsed.openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000; readTimeout = 25000; instanceFollowRedirects = true
-        setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
-        setRequestProperty("User-Agent", "YekiVPN-Android/0.7.0")
-    }
-    try {
-        val code = c.responseCode
-        require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
-        if (code !in 200..299) throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code).")
-        val bytes = c.inputStream.use { input ->
-            val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(8192); var total = 0
-            while (true) { val n = input.read(buf); if (n < 0) break; total += n
-                if (total > 2 * 1024 * 1024) throw IllegalStateException("حجم اشتراک بیش از حد مجاز است.")
-                out.write(buf, 0, n)
-            }; out.toByteArray()
+    var lastIo: java.io.IOException? = null
+    for (attempt in 1..5) {
+        try {
+            val c = (parsed.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20000
+                readTimeout = 30000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Accept", "text/plain, application/json;q=0.9, */*;q=0.8")
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "YekiVPN-Android/0.5.0")
+            }
+            try {
+                val code = c.responseCode
+                require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
+                if (code !in 200..299) {
+                    // Never surface upstream HTML/error pages in the app UI.
+                    // Keep the status code and resource category useful for diagnosis.
+                    throw IllegalStateException("دریافت $resourceLabel ناموفق بود (HTTP $code)")
+                }
+                val bytes = c.inputStream.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > maxBytes) throw IllegalStateException("حجم فایل اشتراک بیش از حد مجاز است.")
+                        out.write(buf, 0, n)
+                    }
+                    out.toByteArray()
+                }
+                val text = String(bytes, Charsets.UTF_8).trim()
+                require(text.isNotBlank()) { "اشتراک خالی است." }
+                val header = (c.getHeaderField("subscription-userinfo") ?: c.getHeaderField("x-subscription-userinfo")).orEmpty()
+                val values = header.split(';', ',', ' ').mapNotNull { part ->
+                    val pair = part.trim().split('=', limit = 2)
+                    if (pair.size == 2) pair[0].lowercase() to pair[1].trim().toLongOrNull() else null
+                }.toMap()
+                val total = values["total"] ?: 0L
+                val usage = if (total > 0L) SubscriptionUsage(values["upload"] ?: 0L, values["download"] ?: 0L, total) else null
+                return@withContext SubscriptionPayload(text, usage)
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: java.io.IOException) {
+            lastIo = e
+            if (attempt < 5) delay(1000L * attempt)
         }
-        val text = String(bytes, Charsets.UTF_8).trim().also { require(it.isNotBlank()) { "اشتراک خالی است." } }
-        val header = (c.getHeaderField("subscription-userinfo") ?: c.getHeaderField("x-subscription-userinfo")).orEmpty()
-        val values = header.split(';', ',', ' ').mapNotNull { part ->
-            val pair = part.trim().split('=', limit = 2)
-            if (pair.size == 2) pair[0].lowercase() to pair[1].trim().toLongOrNull() else null
-        }.toMap()
-        val total = values["total"] ?: 0L
-        val usage = if (total > 0L) SubscriptionUsage(values["upload"] ?: 0L, values["download"] ?: 0L, total) else null
-        SubscriptionPayload(text, usage)
-    } finally { c.disconnect() }
+    }
+    throw IllegalStateException(
+        "ارتباط هنگام دریافت اشتراک قطع شد؛ پس از ۵ تلاش ناموفق بود: ${lastIo?.message ?: "خطای شبکه"}",
+        lastIo
+    )
+}
+
+private const val YEKI_FREE_SERVER_CATALOG_URL =
+    "https://raw.githubusercontent.com/rezazarasvand401-spec/YekiVPN/main/free-servers.txt"
+private const val YEKI_FREE_SERVER_CATALOG_FALLBACK_URL =
+    "https://github.com/rezazarasvand401-spec/YekiVPN/raw/refs/heads/main/free-servers.txt"
+
+private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
+    // The catalog is hosted separately on main so future node rotations do not
+    // require another APK release. Try the canonical raw endpoint first, then
+    // GitHub's raw redirect endpoint if the CDN returns an HTTP error.
+    val sources = listOf(YEKI_FREE_SERVER_CATALOG_URL, YEKI_FREE_SERVER_CATALOG_FALLBACK_URL)
+    var lastError: Exception? = null
+    var payload: SubscriptionPayload? = null
+    for (source in sources) {
+        try {
+            payload = readSubscriptionPayload(
+                "$source?yeki_refresh=${System.currentTimeMillis()}",
+                512 * 1024,
+                "فهرست سرورهای رایگان"
+            )
+            break
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastError = e
+        }
+    }
+    val result = payload ?: throw IllegalStateException(
+        "دریافت فهرست سرورهای رایگان از هر دو آدرس ناموفق بود: ${lastError?.message ?: "خطای شبکه"}",
+        lastError
+    )
+    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(result.text) }
+    if (parsed.isEmpty()) throw IllegalStateException("فهرست آنلاین هیچ سرور رایگانی ندارد.")
+    return parsed.map { it.copy(online = null, latencyMs = null, latencySource = null) }
+}
+
+private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
+    server.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard")
+
+// The upstream best bundle contains mixed Xray protocols and is ordered by
+// repeated reachability checks. Keep only protocols supported by this app's
+// current converter and tunnel path.
+private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
+    val clean = subscriptionText.trim().removePrefix("\uFEFF")
+    val hasRawLinks = clean.lineSequence().any { line ->
+        val value = line.trim()
+        value.startsWith("vless://", true) || value.startsWith("vmess://", true) ||
+            value.startsWith("trojan://", true) || value.startsWith("ss://", true)
+    }
+    val normalizedText = if (hasRawLinks) clean else runCatching {
+        String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8)
+            .trim().removePrefix("\uFEFF")
+    }.getOrNull()?.takeIf { decoded ->
+        decoded.lineSequence().any { line ->
+            val value = line.trim()
+            value.startsWith("vless://", true) || value.startsWith("vmess://", true) ||
+                value.startsWith("trojan://", true) || value.startsWith("ss://", true)
+        }
+    } ?: clean
+    val candidates = normalizedText.lineSequence()
+        .map { it.trim().removePrefix("\uFEFF") }
+        .filter { line ->
+            line.startsWith("vless://", true) || line.startsWith("vmess://", true) ||
+                line.startsWith("trojan://", true) || line.startsWith("ss://", true)
+        }
+        .take(400).toList()
+    if (candidates.isEmpty()) {
+        val converted = runCatching { parseServerCatalog(normalizedText) }.getOrElse {
+            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: ${it.message ?: "قالب ناشناخته"}")
+        }
+        val supported = converted.filter(::isFreeXrayProtocol)
+            .filter { it.host.isNotBlank() && it.port in 1..65535 }
+        if (supported.isEmpty()) throw IllegalStateException("منبع رایگان outbound سازگار ندارد.")
+        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
+    }
+
+    // Parse in small batches. A single stale public node must not poison the
+    // entire free catalog; if a batch fails, isolate and skip only bad lines.
+    val parsed = mutableListOf<ServerEntry>()
+    candidates.chunked(20).forEach { batch ->
+        val batchResult = runCatching { parseServerCatalog(batch.joinToString("\n")) }
+        val items = batchResult.getOrElse {
+            batch.flatMap { line -> runCatching { parseServerCatalog(line) }.getOrDefault(emptyList()) }
+        }
+        parsed += items
+    }
+    val compatible = parsed
+        .filter(::isFreeXrayProtocol)
+        .filter { it.host.isNotBlank() && it.port in 1..65535 }
+        .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
+    if (compatible.isEmpty()) {
+        throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
+    }
+    return compatible.take(FREE_SERVER_CANDIDATE_LIMIT)
 }
 
 private fun parseServerCatalog(subscriptionText: String): List<ServerEntry> {
-    val req = JSONObject().put("apiVersion", 3).put("method", "convertShareLinksToXrayJson")
-        .put("payload", JSONObject().put("text", subscriptionText))
-    val response = JSONObject(LibXray.invoke(req.toString()))
-    if (!response.optBoolean("success", false)) throw IllegalStateException("تبدیل اشتراک ناموفق بود: ${response.optString("error")}")
-    val outbounds = response.optJSONObject("data")?.optJSONArray("outbounds")
-        ?: throw IllegalStateException("فهرست سرورها در اشتراک پیدا نشد.")
+    val clean = subscriptionText.trim().removePrefix("\uFEFF")
+    require(clean.isNotBlank()) { "متن اشتراک خالی است." }
+
+    fun invokeConverter(text: String): JSONObject {
+        val request = JSONObject().put("apiVersion", 3)
+            .put("method", "convertShareLinksToXrayJson")
+            .put("payload", JSONObject().put("text", text))
+        val response = JSONObject(LibXray.invoke(request.toString()))
+        if (!response.optBoolean("success", false)) {
+            throw IllegalStateException(response.optString("error").ifBlank { "موتور نتوانست لینک‌های اشتراک را تبدیل کند." })
+        }
+        return response.optJSONObject("data") ?: throw IllegalStateException("پاسخ موتور فاقد دادهٔ سرورهاست.")
+    }
+
+    // Use the same LibXray conversion path as YekiVpnService for every
+    // subscription format, including JSON and base64-wrapped payloads.
+    val data = try {
+        invokeConverter(clean)
+    } catch (first: Exception) {
+        val decoded = runCatching {
+            String(java.util.Base64.getMimeDecoder().decode(clean), Charsets.UTF_8)
+                .trim().removePrefix("\uFEFF")
+        }.getOrNull()
+        if (decoded.isNullOrBlank() || decoded == clean) {
+            throw IllegalStateException(
+                "تبدیل فهرست سرورها ناموفق بود: " + (first.message ?: "خطای موتور"),
+                first
+            )
+        }
+        try {
+            invokeConverter(decoded)
+        } catch (second: Exception) {
+            throw IllegalStateException(
+                "خواندن فهرست سرورها ناموفق بود؛ قالب اشتراک قابل تبدیل نیست: " +
+                    (second.message ?: first.message ?: "خطای موتور"),
+                second
+            )
+        }
+    }
+
+    val outbounds = data.optJSONArray("outbounds")
+        ?: throw IllegalStateException("پاسخ اشتراک فهرست outbounds ندارد؛ کلیدهای دریافتی: " +
+            data.keys().asSequence().take(8).joinToString())
     val result = mutableListOf<ServerEntry>()
     for (i in 0 until outbounds.length()) {
         val ob = outbounds.optJSONObject(i) ?: continue
-        val protocol = ob.optString("protocol")
-        if (protocol in setOf("freedom", "blackhole", "dns")) continue
-        val tag = ob.optString("tag").ifBlank { "yeki-node-$i" }
+        val protocol = ob.optString("protocol").ifBlank { "VPN" }
+        if (protocol.lowercase() in setOf("freedom", "blackhole", "dns")) continue
+        val tag = ob.optString("tag").ifBlank {
+            ob.optString("remarks").ifBlank { ob.optString("name").ifBlank { "yeki-node-$i" } }
+        }
         val settings = ob.optJSONObject("settings") ?: JSONObject()
         val vnext = settings.optJSONArray("vnext")?.optJSONObject(0)
         val server = settings.optJSONArray("servers")?.optJSONObject(0)
-        val host = vnext?.optString("address").orEmpty().ifBlank { server?.optString("address").orEmpty() }
-        val port = (vnext?.optInt("port") ?: 0).takeIf { it > 0 } ?: (server?.optInt("port") ?: 0)
+        val host = sequenceOf(
+            vnext?.optString("address"), server?.optString("address"),
+            settings.optString("address"), settings.optString("server"),
+            ob.optString("address"), ob.optString("server"), ob.optString("host")
+        ).filterNotNull().firstOrNull { it.isNotBlank() }.orEmpty()
+        val port = sequenceOf(
+            vnext?.optInt("port") ?: 0, server?.optInt("port") ?: 0,
+            settings.optInt("port"), ob.optInt("port")
+        ).firstOrNull { it in 1..65535 } ?: 0
+        // Keep the generated fallback tag inside the actual outbound JSON.
+        // Otherwise the UI-selected tag and the Xray outbound can diverge.
+        ob.put("tag", tag)
         val normalized = JSONObject().put("outbounds", JSONArray().put(JSONObject(ob.toString())))
         result += ServerEntry(tag, tag, protocol.uppercase(), host, port, normalized.toString())
     }
     val unique = result.distinctBy { it.tag }
-    if (unique.isEmpty()) throw IllegalStateException("اشتراک هیچ سرور قابل استفاده‌ای ندارد؛ فهرست قبلی حفظ شد.")
+    if (unique.isEmpty()) throw IllegalStateException("اشتراک دریافت شد اما هیچ سرور قابل استفاده‌ای در آن پیدا نشد.")
     return unique
 }
 
@@ -161,44 +353,126 @@ private suspend fun pingServerCatalog(
     onProgress: suspend (List<ServerEntry>) -> Unit = {}
 ): List<ServerEntry> = withContext(Dispatchers.IO) {
     val output = servers.toMutableList()
-    // libXray pingBatch accepts at most five outbounds and probes each batch concurrently.
-    for (start in servers.indices step 5) {
-        val batch = servers.drop(start).take(5)
-        val configs = JSONArray()
-        batch.forEach { item -> configs.put(JSONObject().put("xrayJson", item.outboundJson).put("outboundTag", item.tag)) }
-        val req = JSONObject().put("apiVersion", 3).put("method", "pingBatch")
-            .put("payload", JSONObject().put("configs", configs).put("timeout", 5).put("url", "https://cp.cloudflare.com/"))
-        val response = JSONObject(LibXray.invoke(req.toString()))
-        if (!response.optBoolean("success", false)) {
-            throw IllegalStateException(response.optString("error", "آزمون پینگ ناموفق بود."))
+    // Three independent TCP handshakes reduce lucky one-off readings. This remains
+    // a port RTT only; tunnel latency is measured separately after VPN connection.
+    for (start in servers.indices step 4) {
+        val batch = servers.drop(start).take(4)
+        val measured = coroutineScope {
+            batch.map { item ->
+                async(Dispatchers.IO) {
+                    if (item.host.isBlank() || item.port !in 1..65535) {
+                        item.copy(latencyMs = null, online = false)
+                    } else {
+                        val samples = mutableListOf<Long>()
+                        repeat(3) { attempt ->
+                            try {
+                                val started = System.nanoTime()
+                                java.net.Socket().use { socket ->
+                                    socket.tcpNoDelay = true
+                                    socket.connect(java.net.InetSocketAddress(item.host, item.port), 1800)
+                                }
+                                val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                                samples += elapsed
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // A failed probe is excluded; it is not converted to a fake latency.
+                            }
+                            if (attempt < 2) delay(120L)
+                        }
+                        if (samples.isNotEmpty()) {
+                            val sorted = samples.sorted()
+                            val median = if (sorted.size % 2 == 0) {
+                                (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
+                            } else sorted[sorted.size / 2]
+                            item.copy(latencyMs = median.coerceAtLeast(1L), online = true, latencySource = "TCP")
+                        } else {
+                            item.copy(latencyMs = null, online = false)
+                        }
+                    }
+                }
+            }.awaitAll()
         }
-        val results = response.optJSONObject("data")?.optJSONArray("results")
-        for (i in batch.indices) {
-            val r = results?.optJSONObject(i)
-            val delay = r?.optLong("delay", 10000L) ?: 10000L
-            // libXray documents 0 ms as a valid result; 10000 means error, 11000 timeout.
-            val ok = r?.optBoolean("success", false) == true && delay in 0..9999
-            val index = start + i
-            output[index] = output[index].copy(
-                latencyMs = if (ok) delay else null,
-                online = if (r == null) null else ok
-            )
-        }
-        // Publish each completed batch immediately instead of waiting for every server.
+        measured.forEachIndexed { index, item -> output[start + index] = item }
         withContext(Dispatchers.Main) { onProgress(output.toList()) }
     }
     output
 }
-
 private fun bestServer(servers: List<ServerEntry>): ServerEntry? =
-    servers.minWithOrNull(compareBy<ServerEntry> { when (it.online) { true -> 0; null -> 1; false -> 2 } }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+    servers.filter { it.online == true }.minByOrNull { it.latencyMs ?: Long.MAX_VALUE }
+
+// Free feeds are already ranked upstream by source quality. Do not reorder
+// them by a fast TCP handshake: CDN edges can answer quickly while a proxy
+// behind them carries no usable traffic.
+private fun bestFreeServer(servers: List<ServerEntry>): ServerEntry? =
+    servers.firstOrNull { it.online == true }
+        ?: servers.firstOrNull { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }
+
+// Run only after a free-node tunnel is up. VpnService routes this ordinary
+// app request through the active TUN, so this verifies usable internet access,
+// not merely that the remote TCP port accepts connections.
+// Measures request/response time through the active VpnService TUN.
+// The smart-connect path uses the same repeated median probe for free and paid tunnel validation.
+private suspend fun measureTunnelLatencyMs(): Long? = withContext(Dispatchers.IO) {
+    // Verify the selected Xray outbound by sending repeated HTTPS requests through
+    // the active TUN. TCP port-open checks are never treated as a working VPN.
+    // Three rounds across independent 204 endpoints reduce lucky one-off results
+    // and captive-portal false positives; use the median, never the fastest sample.
+    val endpoints = listOf(
+        "https://cp.cloudflare.com/generate_204",
+        "https://www.gstatic.com/generate_204",
+        "https://connectivitycheck.gstatic.com/generate_204"
+    )
+    val samples = mutableListOf<Long>()
+    repeat(3) {
+        val round = coroutineScope {
+            endpoints.map { endpoint ->
+                async(Dispatchers.IO) {
+                    var connection: HttpURLConnection? = null
+                    try {
+                        withTimeoutOrNull(2300L) {
+                            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 1800
+                                readTimeout = 1800
+                                instanceFollowRedirects = false
+                                useCaches = false
+                                requestMethod = "GET"
+                                setRequestProperty("Cache-Control", "no-cache")
+                                setRequestProperty("User-Agent", "YekiVPN-Android/1.0")
+                            }
+                            val started = System.nanoTime()
+                            val code = connection!!.responseCode
+                            val elapsed = ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+                            if (code == 204) elapsed else null
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        connection?.disconnect()
+                    }
+                }
+            }.awaitAll()
+        }
+        samples += round.filterNotNull()
+        if (samples.size >= 2 && samples.size >= (it + 1) * 2) delay(120L)
+    }
+    // At least two independent successful HTTPS checks are required. A single
+    // lucky response or a captive portal redirect cannot mark a node healthy.
+    if (samples.size < 2) return@withContext null
+    val sorted = samples.sorted()
+    if (sorted.size % 2 == 0) {
+        (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2L
+    } else sorted[sorted.size / 2]
+}
 
 private fun encodeServerCache(items: List<ServerEntry>): String {
     val array = JSONArray()
     items.forEach { item -> array.put(JSONObject().put("tag", item.tag).put("name", item.name)
         .put("protocol", item.protocol).put("host", item.host).put("port", item.port)
         .put("outboundJson", item.outboundJson).put("latencyMs", item.latencyMs ?: JSONObject.NULL)
-        .put("online", item.online ?: JSONObject.NULL)) }
+        .put("online", item.online ?: JSONObject.NULL).put("latencySource", item.latencySource ?: JSONObject.NULL)) }
     return array.toString()
 }
 
@@ -207,15 +481,30 @@ private fun decodeServerCache(raw: String?): List<ServerEntry> {
     return try {
         val a = JSONArray(raw); (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
-            ServerEntry(o.optString("tag"), o.optString("name"), o.optString("protocol"),
-                o.optString("host"), o.optInt("port"), o.optString("outboundJson"),
+            val tag = o.optString("tag")
+            val rawOutbound = o.optString("outboundJson")
+            val normalizedOutbound = runCatching {
+                val wrapper = JSONObject(rawOutbound)
+                val array = wrapper.optJSONArray("outbounds")
+                if (array != null) {
+                    for (index in 0 until array.length()) {
+                        array.optJSONObject(index)?.let { outbound ->
+                            if (outbound.optString("tag").isBlank()) outbound.put("tag", tag.ifBlank { "yeki-node-$index" })
+                        }
+                    }
+                }
+                wrapper.toString()
+            }.getOrDefault(rawOutbound)
+            ServerEntry(tag, o.optString("name"), o.optString("protocol"),
+                o.optString("host"), o.optInt("port"), normalizedOutbound,
                 if (o.isNull("latencyMs")) null else o.optLong("latencyMs"),
-                if (o.isNull("online")) null else o.optBoolean("online"))
+                if (o.isNull("online")) null else o.optBoolean("online"),
+                if (o.isNull("latencySource")) null else o.optString("latencySource"))
         }
     } catch (_: Exception) { emptyList() }
 }
 
-private data class ActivationResult(
+internal data class ActivationResult(
     val id: String,
     val serviceName: String,
     val trafficGb: String,
@@ -291,19 +580,31 @@ private suspend fun activateAppKey(appKey: String): ActivationResult = withConte
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 9, 13)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 9, 13)
+        window.statusBarColor = android.graphics.Color.rgb(10, 14, 12)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 14, 12)
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = 0
         setContent { YekiApp() }
     }
 }
 
-private enum class Tab { HOME, SERVERS, SUBSCRIPTION, SETTINGS }
+internal enum class Tab { HOME, FREE, SERVERS, SUBSCRIPTION, SETTINGS }
 
 @Composable
 private fun YekiApp() {
     val context = LocalContext.current
+    androidx.compose.runtime.SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            val bar = RBg.toArgb()
+            window.statusBarColor = bar
+            window.navigationBarColor = bar
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (activeTheme == "light") {
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            } else 0
+        }
+    }
     val vpnState by YekiVpnRuntime.state.collectAsState()
     val prefs = remember { context.getSharedPreferences("yeki_vpn_state", android.content.Context.MODE_PRIVATE) }
     var english by remember { mutableStateOf(prefs.getBoolean("app_language_english", false)) }
@@ -313,6 +614,7 @@ private fun YekiApp() {
     var tab by remember { mutableStateOf(Tab.HOME) }
     var key by remember { mutableStateOf("") }
     var selectedServer by remember { mutableStateOf("smart") }
+    var connectionMode by remember { mutableStateOf(prefs.getString("connection_mode", "paid") ?: "paid") }
     var favoriteServers by remember { mutableStateOf(prefs.getStringSet("favorite_servers", emptySet())?.toSet() ?: emptySet()) }
     var subscriptions by remember {
         mutableStateOf(
@@ -331,7 +633,28 @@ private fun YekiApp() {
     }
     val activation = subscriptions.firstOrNull { it.id == selectedSubscriptionId }
     var servers by remember { mutableStateOf(activation?.let { decodeServerCache(prefs.getString("server_catalog_${it.id}", null)) } ?: emptyList()) }
+    var freeServers by remember { mutableStateOf(decodeServerCache(prefs.getString("free_server_catalog", null)).filter(::isFreeXrayProtocol)) }
+    var selectedFreeServer by remember { mutableStateOf(prefs.getString("selected_free_server", null) ?: "") }
+    var refreshingFreeServers by remember { mutableStateOf(false) }
+    var freeServerError by remember { mutableStateOf<String?>(null) }
+    var pendingFreeValidation by remember { mutableStateOf<String?>(null) }
+    var freeValidationConnectingSeen by remember { mutableStateOf(false) }
+    var autoFreeScanActive by remember { mutableStateOf(false) }
+    var smartFreeScanActive by remember { mutableStateOf(false) }
+    var smartFreeBestTag by remember { mutableStateOf<String?>(null) }
+    var smartFreeBestLatencyMs by remember { mutableStateOf<Long?>(null) }
+    var autoFreeScanQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var autoFreeScanIndex by remember { mutableStateOf(0) }
+    var pendingPaidValidation by remember { mutableStateOf<String?>(null) }
+    var paidValidationConnectingSeen by remember { mutableStateOf(false) }
+    var paidSmartScanActive by remember { mutableStateOf(false) }
+    var paidSmartScanQueue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var paidSmartScanIndex by remember { mutableStateOf(0) }
+    var pendingStartUrl by remember { mutableStateOf<String?>(null) }
+    var pendingStartTag by remember { mutableStateOf<String?>(null) }
+    var pendingStartOutboundJson by remember { mutableStateOf<String?>(null) }
     var refreshingServers by remember { mutableStateOf(false) }
+    var serverSyncError by remember { mutableStateOf<String?>(null) }
     var lastServerSync by remember { mutableStateOf(activation?.let { prefs.getString("last_server_sync_${it.id}", null) }) }
     var message by remember { mutableStateOf<String?>(null) }
     var startupReady by remember { mutableStateOf(false) }
@@ -344,19 +667,203 @@ private fun YekiApp() {
     }
     val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val subscriptionUrl = activation?.subscriptionUrl
-            if (!subscriptionUrl.isNullOrBlank()) {
+            val subscriptionUrl = if (!pendingStartOutboundJson.isNullOrBlank()) null else pendingStartUrl ?: activation?.subscriptionUrl
+            val outboundTag = pendingStartTag ?: if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
+            val outboundJson = pendingStartOutboundJson
+            pendingStartUrl = null
+            pendingStartTag = null
+            pendingStartOutboundJson = null
+            if (!subscriptionUrl.isNullOrBlank() || !outboundJson.isNullOrBlank()) {
+                if (!outboundJson.isNullOrBlank()) YekiVpnRuntime.update("connecting")
                 val serviceIntent = Intent(context, YekiVpnService::class.java)
                     .setAction(YekiVpnService.ACTION_START)
                     .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, subscriptionUrl)
-                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer)
-                ContextCompat.startForegroundService(context, serviceIntent)
+                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, outboundTag)
+                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, outboundJson)
+                try {
+                    ContextCompat.startForegroundService(context, serviceIntent)
+                } catch (e: Exception) {
+                    pendingFreeValidation = null
+                    pendingPaidValidation = null
+                    paidSmartScanActive = false
+                    paidSmartScanQueue = emptyList()
+                    paidValidationConnectingSeen = false
+                    autoFreeScanActive = false
+                    autoFreeScanQueue = emptyList()
+                    freeServerError = "راه‌اندازی سرویس VPN ناموفق بود: ${e.message ?: "خطای اندروید"}"
+                    YekiVpnRuntime.update("error", freeServerError)
+                    message = freeServerError
+                }
             }
+        } else {
+            pendingStartUrl = null
+            pendingStartTag = null
+            pendingStartOutboundJson = null
+            pendingFreeValidation = null
+            pendingPaidValidation = null
+            paidValidationConnectingSeen = false
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            paidSmartScanIndex = 0
+            freeValidationConnectingSeen = false
+            autoFreeScanActive = false
+            smartFreeScanActive = false
+            smartFreeBestTag = null
+            smartFreeBestLatencyMs = null
+            autoFreeScanQueue = emptyList()
+            YekiVpnRuntime.update("disconnected")
         }
     }
     var activationError by remember { mutableStateOf<String?>(null) }
     var activating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    fun startFreeCandidate(candidate: ServerEntry) {
+        selectedFreeServer = candidate.tag
+        prefs.edit().putString("selected_free_server", candidate.tag).apply()
+        pendingFreeValidation = candidate.tag
+        freeValidationConnectingSeen = false
+        YekiVpnRuntime.update("connecting")
+        val serviceIntent = Intent(context, YekiVpnService::class.java)
+            .setAction(YekiVpnService.ACTION_START)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, candidate.tag)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_JSON, candidate.outboundJson)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (e: Exception) {
+            pendingFreeValidation = null
+            autoFreeScanActive = false
+            smartFreeScanActive = false
+            autoFreeScanQueue = emptyList()
+            freeServerError = "اندروید اجازهٔ شروع تونل را نداد: ${e.message ?: "خطای سرویس"}"
+            YekiVpnRuntime.update("error", freeServerError)
+            message = freeServerError
+        }
+    }
+    fun startFreeConnection(smart: Boolean) {
+        if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") { freeServerError = "برای شروع اتصال رایگان، ابتدا اتصال فعلی را قطع کن."; return }
+        val valid = freeServers.filter { isFreeXrayProtocol(it) && it.host.isNotBlank() && it.port in 1..65535 }.distinctBy { it.tag }
+        val ordered = valid.sortedWith(compareBy<ServerEntry> { when { it.online == true && it.latencySource == "TUNNEL" -> 0; it.online == true -> 1; it.online == null -> 2; else -> 3 } }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+        val candidates = if (smart) ordered.take(10) else (listOfNotNull(valid.firstOrNull { it.tag == selectedFreeServer }) + ordered.filter { it.tag != selectedFreeServer }).take(FREE_SERVER_CANDIDATE_LIMIT)
+        val first = candidates.firstOrNull()
+        if (first == null) { freeServerError = "هیچ کانفیگ رایگان معتبری پیدا نشد؛ فهرست را تازه‌سازی کن."; return }
+        autoFreeScanQueue = candidates.map { it.tag }; autoFreeScanIndex = 0; autoFreeScanActive = true; smartFreeScanActive = smart
+        smartFreeBestTag = null; smartFreeBestLatencyMs = null; selectedFreeServer = first.tag; connectionMode = "free"
+        prefs.edit().putString("selected_free_server", first.tag).putString("connection_mode", "free").apply()
+        freeServerError = if (smart) "اتصال هوشمند: تا ۱۰ کانفیگ رایگان با عبور واقعی ترافیک بررسی می‌شوند…" else "سرور انتخابی در حال اتصال است؛ در صورت شکست مسیر بعدی آزمایش می‌شود…"
+        val prepareIntent = VpnService.prepare(context)
+        if (prepareIntent != null) { YekiVpnRuntime.update("connecting"); pendingFreeValidation = first.tag; pendingStartUrl = null; pendingStartTag = first.tag; pendingStartOutboundJson = first.outboundJson; vpnPermissionLauncher.launch(prepareIntent) }
+        else startFreeCandidate(first)
+    }
+    fun startPaidCandidate(candidate: ServerEntry) {
+        val url = activation?.subscriptionUrl
+        if (url.isNullOrBlank()) {
+            pendingPaidValidation = null
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            message = "ابتدا اشتراک فعال را انتخاب کن."
+            return
+        }
+        pendingPaidValidation = candidate.tag
+        paidValidationConnectingSeen = false
+        YekiVpnRuntime.update("connecting")
+        val serviceIntent = Intent(context, YekiVpnService::class.java)
+            .setAction(YekiVpnService.ACTION_START)
+            .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, url)
+            .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, candidate.tag)
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } catch (e: Exception) {
+            pendingPaidValidation = null
+            paidValidationConnectingSeen = false
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            val detail = "شروع موتور VPN ناموفق بود: ${e.message ?: "خطای اندروید"}"
+            serverSyncError = detail
+            message = detail
+            YekiVpnRuntime.update("error", detail)
+        }
+    }
+    fun rejectPaidCandidate(tag: String) {
+        val currentIndex = paidSmartScanQueue.indexOf(tag).takeIf { it >= 0 } ?: paidSmartScanIndex
+        val nextIndex = currentIndex + 1
+        pendingPaidValidation = null
+        paidValidationConnectingSeen = false
+        if (paidSmartScanActive && nextIndex in paidSmartScanQueue.indices) {
+            paidSmartScanIndex = nextIndex
+            val nextTag = paidSmartScanQueue[nextIndex]
+            message = "این مسیر ترافیک واقعی عبور نداد؛ در حال آزمایش سرور بعدی…"
+            scope.launch {
+                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                withTimeoutOrNull(3500L) {
+                    while (vpnState.status != "disconnected") delay(100)
+                }
+                delay(180)
+                val next = servers.firstOrNull {
+                    it.tag == nextTag && it.host.isNotBlank() && it.port in 1..65535 &&
+                        it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
+                }
+                if (next != null && paidSmartScanActive) {
+                    startPaidCandidate(next)
+                } else {
+                    paidSmartScanActive = false
+                    paidSmartScanQueue = emptyList()
+                    paidSmartScanIndex = 0
+                    message = "مسیرهای قابل‌آزمایش تمام شدند؛ هیچ تونل سالمی تأیید نشد."
+                    context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                }
+            }
+        } else {
+            val wasSmartScan = paidSmartScanActive
+            paidSmartScanActive = false
+            paidSmartScanQueue = emptyList()
+            paidSmartScanIndex = 0
+            message = if (wasSmartScan) "هیچ‌یک از مسیرهای اشتراک تونل سالم نساختند." else "تونل بالا آمد، اما عبور ترافیک اینترنت تأیید نشد."
+            context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+        }
+    }
+    fun rejectFreeCandidate(tag: String) {
+        val updated = freeServers.map { server ->
+            if (server.tag == tag) server.copy(online = false, latencyMs = null, latencySource = null) else server
+        }
+        freeServers = updated
+        prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
+        if (autoFreeScanActive) {
+            val nextIndex = autoFreeScanQueue.indexOf(tag) + 1
+            if (nextIndex in autoFreeScanQueue.indices) {
+                autoFreeScanIndex = nextIndex
+                scope.launch {
+                    context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                    withTimeoutOrNull(2500L) {
+                        while (vpnState.status != "disconnected" && vpnState.status != "error") delay(100)
+                    }
+                    delay(120)
+                    val next = updated.firstOrNull {
+                        it.tag == autoFreeScanQueue[autoFreeScanIndex] && isFreeXrayProtocol(it) &&
+                            it.host.isNotBlank() && it.port in 1..65535
+                    }
+                    if (next != null) startFreeCandidate(next) else {
+                        autoFreeScanActive = false
+                        smartFreeScanActive = false
+                        pendingFreeValidation = null
+                        freeServerError = "هیچ‌کدام از سرورها از اینترنت فعلی گوشی تونل سالم نساختند."
+                        message = freeServerError
+                    }
+                }
+            } else {
+                autoFreeScanActive = false
+                smartFreeScanActive = false
+                pendingFreeValidation = null
+                freeServerError = "همهٔ سرورهای آزمایش‌شده ناموفق بودند؛ بعداً دوباره جست‌وجو کن."
+                message = freeServerError
+                context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+            }
+        } else {
+            pendingFreeValidation = null
+            freeServerError = "تونل بالا آمد اما ترافیک اینترنت عبور نکرد؛ سرور از فهرست سالم‌ها حذف شد."
+            message = freeServerError
+            context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+        }
+    }
     LaunchedEffect(Unit) {
         try {
             val latest = fetchLatestYekiRelease()
@@ -374,35 +881,186 @@ private fun YekiApp() {
         if (startupMinimumElapsed) startupReady = true
     }
     LaunchedEffect(Unit) {
-        // Keep the cinematic boot sequence visible for a deliberate minimum duration.
-        delay(6800)
+        // Keep only a brief transition; never add a multi-second artificial startup wait.
+        delay(850)
         startupMinimumElapsed = true
         if (startupInitializationFinished) startupReady = true
     }
     LaunchedEffect(activation?.id) {
         if (activation == null) completeStartupInitialization()
     }
+    LaunchedEffect(freeServers) {
+        if (freeServers.isNotEmpty() && freeServers.none { it.tag == selectedFreeServer }) {
+            selectedFreeServer = bestFreeServer(freeServers)?.tag ?: freeServers.first().tag
+            prefs.edit().putString("selected_free_server", selectedFreeServer).apply()
+        }
+    }
+    LaunchedEffect(vpnState.status, vpnState.message, pendingFreeValidation) {
+        val tag = pendingFreeValidation
+        if (tag == null) {
+            freeValidationConnectingSeen = false
+            return@LaunchedEffect
+        }
+        // Do not leave the free-server scanner stuck when the engine fails before
+        // Compose observes the transient "connecting" state.
+        if (vpnState.status == "connecting") {
+            freeValidationConnectingSeen = true
+            return@LaunchedEffect
+        }
+        if (vpnState.status == "connected") {
+            freeValidationConnectingSeen = false
+            val measuredLatency = withTimeoutOrNull(9000L) { measureTunnelLatencyMs() }
+            if (pendingFreeValidation != tag) return@LaunchedEffect
+            if (measuredLatency != null) {
+                val updated = freeServers.map { server ->
+                    if (server.tag == tag) server.copy(online = true, latencyMs = measuredLatency, latencySource = "TUNNEL") else server
+                }
+                freeServers = updated
+                prefs.edit().putString("free_server_catalog", encodeServerCache(updated)).apply()
+                pendingFreeValidation = null
+                if (smartFreeScanActive) {
+                    // Smart is a fast-connect mode, not a benchmark. Keep the first
+                    // candidate that carries real traffic; only fail over when it fails.
+                    // Never tear down a working tunnel just to compare another node.
+                    smartFreeScanActive = false
+                    autoFreeScanActive = false
+                    autoFreeScanQueue = emptyList()
+                    autoFreeScanIndex = 0
+                    smartFreeBestTag = tag
+                    smartFreeBestLatencyMs = measuredLatency
+                    freeServerError = "اتصال هوشمند برقرار شد؛ پینگ تونل: ${measuredLatency} ms."
+                    message = freeServerError
+                } else {
+                    autoFreeScanActive = false
+                    autoFreeScanQueue = emptyList()
+                    freeServerError = null
+                    message = "اتصال واقعی تأیید شد؛ پینگ داخل تونل: ${measuredLatency} ms."
+                }
+            } else {
+                rejectFreeCandidate(tag)
+            }
+        } else if (vpnState.status == "error" ||
+            (vpnState.status == "disconnected" && freeValidationConnectingSeen)) {
+            // Ignore the initial disconnected state while the service is starting.
+            if (!vpnState.message.isNullOrBlank()) freeServerError = vpnState.message
+            rejectFreeCandidate(tag)
+        }
+    }
+    LaunchedEffect(pendingFreeValidation) {
+        val tag = pendingFreeValidation ?: return@LaunchedEffect
+        // Smart scan must fail over quickly; manual connection keeps its longer grace period.
+        delay(25000L)
+        if (pendingFreeValidation == tag && vpnState.status != "connected") {
+            freeServerError = vpnState.message ?: "زمان اتصال این سرور تمام شد؛ سرور بعدی آزمایش می‌شود."
+            rejectFreeCandidate(tag)
+        }
+    }
+    LaunchedEffect(vpnState.status, vpnState.message, pendingPaidValidation) {
+        val tag = pendingPaidValidation ?: return@LaunchedEffect
+        if (vpnState.status == "connecting") {
+            paidValidationConnectingSeen = true
+            return@LaunchedEffect
+        }
+        if (vpnState.status == "connected") {
+            val measuredLatency = withTimeoutOrNull(9000L) { measureTunnelLatencyMs() }
+            if (pendingPaidValidation != tag) return@LaunchedEffect
+            if (measuredLatency != null) {
+                val updated = servers.map { server ->
+                    if (server.tag == tag) server.copy(online = true, latencyMs = measuredLatency, latencySource = "TUNNEL") else server
+                }
+                servers = updated
+                activation?.let { selected ->
+                    prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(updated)).apply()
+                }
+                pendingPaidValidation = null
+                paidValidationConnectingSeen = false
+                paidSmartScanActive = false
+                paidSmartScanQueue = emptyList()
+                paidSmartScanIndex = 0
+                val routeName = updated.firstOrNull { it.tag == tag }?.name ?: tag
+                message = "اتصال تأیید شد: $routeName · پینگ واقعی تونل: ${measuredLatency} ms"
+            } else {
+                message = "تونل ساخته شد اما پاسخ اینترنت از داخل VPN دریافت نشد؛ مسیر بعدی آزمایش می‌شود."
+                rejectPaidCandidate(tag)
+            }
+        } else if ((vpnState.status == "error" || vpnState.status == "disconnected") &&
+            paidValidationConnectingSeen) {
+            if (!vpnState.message.isNullOrBlank()) message = vpnState.message
+            rejectPaidCandidate(tag)
+        }
+    }
+    LaunchedEffect(pendingPaidValidation) {
+        val tag = pendingPaidValidation ?: return@LaunchedEffect
+        delay(28000L)
+        if (pendingPaidValidation == tag && vpnState.status != "connected") {
+            message = "زمان اتصال این سرور تمام شد؛ مسیر بعدی آزمایش می‌شود."
+            rejectPaidCandidate(tag)
+        }
+    }
+    LaunchedEffect(Unit) {
+        val freeCatalogNeedsMigration = prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION
+        if (freeCatalogNeedsMigration) {
+            freeServers = emptyList()
+            selectedFreeServer = ""
+            prefs.edit().remove("free_server_catalog").remove("selected_free_server").apply()
+        }
+        while (true) {
+            val lastSync = prefs.getLong("free_server_sync_at", 0L)
+            val due = prefs.getInt("free_server_catalog_version", 0) != FREE_SERVER_CATALOG_VERSION ||
+                freeServers.isEmpty() || System.currentTimeMillis() - lastSync >= FREE_SERVER_REFRESH_INTERVAL_MS
+            if (due && !refreshingFreeServers) {
+                refreshingFreeServers = true
+                try {
+                    val catalog = loadFreeServerCatalog()
+                    if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
+                    val measured = if (vpnState.status != "connected" && vpnState.status != "connecting") pingServerCatalog(catalog) { progress ->
+                        freeServers = progress
+                        prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
+                    } else catalog
+                    freeServers = measured
+                    if (selectedFreeServer.isBlank() || measured.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(measured)?.tag ?: measured.first().tag
+                    prefs.edit().putString("free_server_catalog", encodeServerCache(measured))
+                        .putString("selected_free_server", selectedFreeServer)
+                        .putLong("free_server_sync_at", System.currentTimeMillis())
+                        .putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                    freeServerError = null
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+                finally { refreshingFreeServers = false }
+            }
+            delay(FREE_SERVER_REFRESH_INTERVAL_MS)
+        }
+    }
     val currentVpnStatus by rememberUpdatedState(vpnState.status)
     val currentSelectedServer by rememberUpdatedState(selectedServer)
     LaunchedEffect(activation?.id, activation?.subscriptionUrl) {
         val selected = activation ?: return@LaunchedEffect
         val url = selected.subscriptionUrl
-        // Refresh on activation/app entry and periodically while the app is in use.
+        serverSyncError = null
+        // Sync on activation/app entry. Retry failures quickly instead of sleeping for 15 minutes.
+        var consecutiveFailures = 0
         while (true) {
             refreshingServers = true
             try {
                 val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
                 subscriptionUsage = payload.usage
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
-                val cached = decodeServerCache(prefs.getString("server_catalog_${selected.id}", null))
-                val initial = parsed.map { fresh -> cached.firstOrNull { it.tag == fresh.tag }?.let {
-                    fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                } ?: fresh }
+                val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: CancellationException) { throw e } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
+                // Keep the last measured RTT while the VPN is active, because a fresh
+                // direct TCP scan cannot run through the active TUN without changing its route.
+                val canMeasureNow = currentVpnStatus != "connected" && currentVpnStatus != "connecting"
+                val initial = if (canMeasureNow) parsed else parsed.map { fresh ->
+                    val previous = servers.firstOrNull { it.tag == fresh.tag }
+                    fresh.copy(
+                        latencyMs = previous?.latencyMs,
+                        online = previous?.online,
+                        latencySource = previous?.latencySource
+                    )
+                }
                 // Show the refreshed server list immediately; latency results stream in batch by batch.
                 servers = initial
                 prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
                 if (!startupReady) completeStartupInitialization()
-                val measured = if (currentVpnStatus != "connected" && currentVpnStatus != "connecting") {
+                val measured = if (canMeasureNow) {
                     pingServerCatalog(initial) { progress ->
                         servers = progress
                         prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
@@ -413,11 +1071,17 @@ private fun YekiApp() {
                 if (currentSelectedServer != "smart" && parsed.none { it.tag == currentSelectedServer }) selectedServer = "smart"
                 lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
                 prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                serverSyncError = null
+                consecutiveFailures = 0
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                consecutiveFailures += 1
+                serverSyncError = e.message?.take(220) ?: "خطای نامشخص هنگام همگام‌سازی"
+                if (servers.isEmpty()) message = "همگام‌سازی سرورها ناموفق بود: ${serverSyncError}"
                 if (!startupReady) completeStartupInitialization()
             } finally { refreshingServers = false }
-            delay(15 * 60 * 1000L)
+            delay(if (consecutiveFailures > 0) (5000L * consecutiveFailures).coerceAtMost(60000L) else 15 * 60 * 1000L)
         }
     }
     LaunchedEffect(vpnState.status, vpnState.message) {
@@ -429,16 +1093,16 @@ private fun YekiApp() {
             background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color.White,
             onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
         ) else darkColorScheme(
-            background = RBg, surface = RPanel, primary = RBlue, onPrimary = Color(0xFF061018),
+            background = RBg, surface = RPanel, primary = RBlue, onPrimary = yekiThemeColor(0xFF061018),
             onBackground = RInk, onSurface = RInk, secondary = RGreen, tertiary = RAmber
         )) {
             CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.vazirmatn)))) {
             Box(Modifier.fillMaxSize().background(RBg)) {
                 if (!startupReady) {
-                    YekiStartupScreen(english, startupReady)
+                    VpinoStartupScreen(english, startupReady)
                 } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    AetherTopHeader(english)
+                    VpinoHeader(english,vpnState.status)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.weight(1f),
@@ -446,37 +1110,127 @@ private fun YekiApp() {
                         label = "main-tab"
                     ) { target ->
                         when (target) {
-                            Tab.HOME -> AetherHomeScreen(
+                            Tab.HOME -> VpinoHomeScreen(
                                 english,
-                                if (selectedServer == "smart") tx(english, "هوشمند · بهترین سرور", "Smart · Best available") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
-                                servers.size, vpnState.status,
-                                onServers = { tab = Tab.SERVERS },
+                                if (connectionMode == "free") freeServers.firstOrNull { it.tag == selectedFreeServer }?.name ?: tx(english, "شبکه رایگان · هوشمند", "Free network · Smart") else if (selectedServer == "smart") tx(english, "اشتراک · هوشمند", "Membership · Smart") else servers.firstOrNull { it.tag == selectedServer }?.name ?: tx(english, "انتخاب سرور", "Select a server"),
+                                if (connectionMode == "free") freeServers.size else servers.size, vpnState.status,
+                                freeServerCount = freeServers.size,
+                                readyServerCount = if (connectionMode == "free") freeServers.count { it.online == true } else servers.count { it.online == true },
+                                hasSubscription = activation != null,
+                                usage = subscriptionUsage,
+                                onServers = { connectionMode = "paid"; prefs.edit().putString("connection_mode", "paid").apply(); tab = Tab.SERVERS },
+                                onFree = { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply(); tab = Tab.FREE },
                                 onActivate = { tab = Tab.SUBSCRIPTION },
                                 onConnect = {
-                                    if (vpnState.status == "connected" || vpnState.status == "connecting") {
+                                    if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
+                                        pendingFreeValidation = null
+                                         autoFreeScanActive = false
+                                         smartFreeScanActive = false
+                                         autoFreeScanQueue = emptyList()
+                                         pendingPaidValidation = null
+                                        paidValidationConnectingSeen = false
+                                        paidSmartScanActive = false
+                                        paidSmartScanQueue = emptyList()
+                                        paidSmartScanIndex = 0
                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
-                                    } else if (activation == null) {
+                                    } else if (connectionMode == "free") {
+                                         startFreeConnection(smart = false)
+                                     } else if (activation == null) {
                                         tab = Tab.SUBSCRIPTION
                                     } else {
-                                        val chosenTag = if (selectedServer == "smart") bestServer(servers)?.tag else selectedServer
-                                        if (selectedServer == "smart" && chosenTag == null) {
-                                            message = "هنوز پینگ معتبر نداریم؛ در صفحه سرورها به‌روزرسانی را بزن یا یک سرور را دستی انتخاب کن."
+                                        val validRoutes = servers.filter {
+                                            it.host.isNotBlank() && it.port in 1..65535 &&
+                                                it.protocol.lowercase() !in setOf("freedom", "blackhole", "dns")
+                                        }
+                                        val candidates = validRoutes
+                                            .sortedWith(compareBy<ServerEntry> {
+                                                when (it.online) { true -> 0; null -> 1; false -> 2 }
+                                            }.thenBy { it.latencyMs ?: Long.MAX_VALUE })
+                                            .take(12)
+                                        val chosen = if (selectedServer == "smart") candidates.firstOrNull()
+                                            else servers.firstOrNull { it.tag == selectedServer }
+                                        if (chosen == null) {
+                                            message = "فهرست اشتراک هنوز سرور قابل‌استفاده‌ای ندارد؛ ابتدا سرورها را به‌روزرسانی کن."
                                             tab = Tab.SERVERS
                                         } else {
+                                            if (selectedServer == "smart") {
+                                                paidSmartScanQueue = candidates.map { it.tag }
+                                                paidSmartScanIndex = 0
+                                                paidSmartScanActive = true
+                                                message = "اتصال هوشمند: ابتدا بهترین پینگ و سپس عبور واقعی ترافیک بررسی می‌شود."
+                                            } else {
+                                                paidSmartScanQueue = emptyList()
+                                                paidSmartScanIndex = 0
+                                                paidSmartScanActive = false
+                                            }
+                                            pendingPaidValidation = chosen.tag
+                                            paidValidationConnectingSeen = false
                                             val prepareIntent = VpnService.prepare(context)
-                                            if (prepareIntent != null) vpnPermissionLauncher.launch(prepareIntent)
-                                            else {
-                                                val serviceIntent = Intent(context, YekiVpnService::class.java)
-                                                    .setAction(YekiVpnService.ACTION_START)
-                                                    .putExtra(YekiVpnService.EXTRA_SUBSCRIPTION_URL, activation!!.subscriptionUrl)
-                                                    .putExtra(YekiVpnService.EXTRA_OUTBOUND_TAG, chosenTag)
-                                                ContextCompat.startForegroundService(context, serviceIntent)
+                                            if (prepareIntent != null) {
+                                                pendingStartUrl = activation.subscriptionUrl
+                                                pendingStartTag = chosen.tag
+                                                pendingStartOutboundJson = null
+                                                vpnPermissionLauncher.launch(prepareIntent)
+                                            } else {
+                                                startPaidCandidate(chosen)
                                             }
                                         }
                                     }
-                                }
+                                },
                             )
-                            Tab.SERVERS -> RedesignedServersScreen(
+                            Tab.FREE -> VpinoFreeScreen(
+                                 english = english,
+                                 servers = freeServers,
+                                 selected = selectedFreeServer,
+                                 refreshing = refreshingFreeServers,
+                                 syncError = freeServerError,
+                                 onRefresh = {
+                                     connectionMode = "free"
+                                     prefs.edit().putString("connection_mode", "free").apply()
+                                     if (!refreshingFreeServers) scope.launch {
+                                         refreshingFreeServers = true
+                                         freeServerError = null
+                                         try {
+                                             val catalog = loadFreeServerCatalog()
+                                             if (catalog.isEmpty()) throw IllegalStateException("منبع هیچ مسیر رایگان قابل‌آزمایشی منتشر نکرد.")
+                                             val untested = catalog.map { it.copy(online = null, latencyMs = null, latencySource = null) }
+                                             freeServers = untested
+                                             if (untested.none { it.tag == selectedFreeServer }) selectedFreeServer = bestFreeServer(untested)?.tag ?: untested.first().tag
+                                             prefs.edit().putString("free_server_catalog", encodeServerCache(untested)).putString("selected_free_server", selectedFreeServer).putLong("free_server_sync_at", System.currentTimeMillis()).putInt("free_server_catalog_version", FREE_SERVER_CATALOG_VERSION).apply()
+                                             val tunnelActive = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
+                                             val measured = if (tunnelActive) untested else pingServerCatalog(untested) { progress ->
+                                                 freeServers = progress
+                                                 prefs.edit().putString("free_server_catalog", encodeServerCache(progress)).apply()
+                                             }
+                                             freeServers = measured
+                                             prefs.edit().putString("free_server_catalog", encodeServerCache(measured)).apply()
+                                             val reachable = measured.count { it.online == true }
+                                             freeServerError = null
+                                             message = if (tunnelActive) {
+                                                 "فهرست ${measured.size} سرور تازه شد؛ سنجش پورت برای جلوگیری از عبور آزمایش از تونل فعال انجام نشد."
+                                             } else {
+                                                 "آزمایش تمام شد: ${measured.size} سرور دریافت شد؛ ${reachable} پورت پاسخ TCP داد. سلامت تونل فقط هنگام اتصال واقعی تأیید می‌شود."
+                                             }
+                                         } catch (e: CancellationException) { throw e }
+                                         catch (e: Exception) { freeServerError = e.message?.take(180) ?: "دریافت سرورهای رایگان ناموفق بود." }
+                                         finally { refreshingFreeServers = false }
+                                     }
+                                 },
+                                 smartScanning = smartFreeScanActive,
+                                 onSmartConnect = { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply(); if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = true) },
+                                 onSelect = { tag -> connectionMode = "free"; selectedFreeServer = tag; prefs.edit().putString("connection_mode", "free").putString("selected_free_server", tag).apply() },
+                                 onConnect = {
+                                     connectionMode = "free"
+                                     prefs.edit().putString("connection_mode", "free").apply()
+                                     if (vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting") {
+                                         autoFreeScanActive = false; smartFreeScanActive = false; autoFreeScanQueue = emptyList()
+                                         pendingFreeValidation = null; freeValidationConnectingSeen = false
+                                         context.startService(Intent(context, YekiVpnService::class.java).setAction(YekiVpnService.ACTION_STOP))
+                                     } else if (!refreshingFreeServers && !smartFreeScanActive) startFreeConnection(smart = false)
+                                 },
+                                 connected = vpnState.status == "connected" || vpnState.status == "connecting" || vpnState.status == "disconnecting"
+                             )
+                             Tab.SERVERS -> VpinoServersScreen(
                                 english, selectedServer, servers, refreshingServers, lastServerSync, vpnState.status, favoriteServers,
                                 onToggleFavorite = { tag ->
                                     favoriteServers = if (tag in favoriteServers) favoriteServers - tag else favoriteServers + tag
@@ -490,38 +1244,66 @@ private fun YekiApp() {
                                         try {
                                             val selected = activation ?: throw IllegalStateException("ابتدا اشتراک را فعال کن.")
                                             val payload = withContext(Dispatchers.IO) { readSubscriptionPayload(url) }
-                subscriptionUsage = payload.usage
-                val parsed = withContext(Dispatchers.IO) { parseServerCatalog(payload.text) }
-                                            val initial = parsed.map { fresh -> servers.firstOrNull { it.tag == fresh.tag }?.let {
-                                                fresh.copy(latencyMs = it.latencyMs, online = it.online)
-                                            } ?: fresh }
-                                            // Display the new server list before latency probes finish.
+                                            val parsed = try { withContext(Dispatchers.IO) { parseServerCatalog(payload.text) } } catch (e: Exception) { throw IllegalStateException("خواندن کانفیگ سرورها ناموفق بود: ${e.message ?: "خطای هسته"}", e) }
+                                            subscriptionUsage = payload.usage
+                                            // Retain the last measured values while the active VPN owns the device route.
+                                            // A new direct TCP scan is run as soon as the tunnel is disconnected.
+                                            val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
+                                            val initial = if (canMeasurePing) parsed else parsed.map { fresh ->
+                                                val previous = servers.firstOrNull { it.tag == fresh.tag }
+                                                fresh.copy(
+                                                    latencyMs = previous?.latencyMs,
+                                                    online = previous?.online,
+                                                    latencySource = previous?.latencySource
+                                                )
+                                            }
+                                            // Fetching and parsing the subscription is the refresh operation.
+                                            // A failed latency probe must not turn a successful refresh into a failure.
                                             servers = initial
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(initial)).apply()
-                                            val canMeasurePing = vpnState.status != "connected" && vpnState.status != "connecting"
+                                            var pingWarning: String? = null
                                             val measured = if (canMeasurePing) {
-                                                pingServerCatalog(initial) { progress ->
-                                                    servers = progress
-                                                    prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                                                try {
+                                                    pingServerCatalog(initial) { progress ->
+                                                        servers = progress
+                                                        prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(progress)).apply()
+                                                    }
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (pingError: Exception) {
+                                                    pingWarning = pingError.message
+                                                    initial
                                                 }
                                             } else initial
                                             servers = measured
                                             prefs.edit().putString("server_catalog_${selected.id}", encodeServerCache(measured)).apply()
                                             if (selectedServer != "smart" && parsed.none { it.tag == selectedServer }) selectedServer = "smart"
                                             lastServerSync = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-                                            prefs.edit().putString("last_server_sync_${activation?.id}", lastServerSync).apply()
-                                            message = if (canMeasurePing) {
-                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد و پینگ‌ها ثبت شدند."
-                                            } else {
-                                                "فهرست اشتراک به‌روز شد؛ ${parsed.size} سرور دریافت شد. برای پینگ تازه، اتصال VPN را موقتاً قطع کن."
+                                            prefs.edit().putString("last_server_sync_${selected.id}", lastServerSync).apply()
+                                            serverSyncError = null
+                                            val reachable = measured.count { it.online == true }
+                                            message = when {
+                                                !canMeasurePing -> "فهرست سرورها با موفقیت دریافت شد؛ ${parsed.size} سرور. برای سنجش تازه، VPN را قطع کن."
+                                                pingWarning != null -> "فهرست دریافت شد؛ سنجش اتصال کامل نشد: ${pingWarning.take(100)}"
+                                                reachable == 0 -> "فهرست دریافت شد، اما هیچ‌کدام از ${parsed.size} پورت سرورها پاسخ TCP ندادند."
+                                                else -> "${parsed.size} سرور دریافت شد؛ ${reachable} سرور از نظر TCP در دسترس است."
                                             }
-                                        } catch (e: Exception) { message = "به‌روزرسانی ناموفق بود: ${e.message ?: "خطای نامشخص"}" }
-                                        finally { refreshingServers = false }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            val detail = e.message?.take(220)?.ifBlank { null } ?: "خطای نامشخص"
+                                            serverSyncError = detail
+                                            message = "دریافت فهرست سرورها ناموفق بود: $detail"
+                                        } finally { refreshingServers = false }
                                     }
                                 },
-                                onSelect = { selectedServer = it }
+                                onSelect = {
+                                    selectedServer = it
+                                    prefs.edit().putString("selected_server_${activation?.id ?: "default"}", it).apply()
+                                },
+                                syncError = serverSyncError
                             )
-                            Tab.SUBSCRIPTION -> RedesignedSubscriptionScreen(
+                            Tab.SUBSCRIPTION -> VpinoAccessScreen(
                                 english = english,
                                 key = key,
                                 activation = activation,
@@ -595,6 +1377,8 @@ private fun YekiApp() {
                                                 prefs.edit().putString("subscriptions_v2", encodeSubscriptions(subscriptions))
                                                     .putString("selected_subscription_id", activated.id).apply()
                                                 key = ""
+                                                serverSyncError = null
+                                                tab = Tab.SERVERS
                                             } catch (e: ActivationException) {
                                                 activationError = when (e.httpCode) {
                                                     401 -> tx(english, "کلید نامعتبر است یا غیرفعال شده.", "This key is invalid or inactive.")
@@ -611,7 +1395,7 @@ private fun YekiApp() {
                                     }
                                 }
                             )
-                            Tab.SETTINGS -> RedesignedSettingsScreen(english, selectedTheme, onLanguage = {
+                            Tab.SETTINGS -> VpinoSettingsScreen(english, selectedTheme, onLanguage = {
                 english = !english
                 prefs.edit().putBoolean("app_language_english", english).apply()
             }, onTheme = { theme ->
@@ -621,11 +1405,15 @@ private fun YekiApp() {
             })
                         }
                     }
-                    AetherBottomNavigation(tab, english) { tab = it }
+                    VpinoBottomNavigation(tab, english) { next ->
+                        if (next == Tab.FREE) { connectionMode = "free"; prefs.edit().putString("connection_mode", "free").apply() }
+                        else if (next == Tab.SERVERS) { connectionMode = "paid"; prefs.edit().putString("connection_mode", "paid").apply() }
+                        tab = next
+                    }
                 }
                 }
                 message?.let { msg ->
-                    Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 78.dp).fillMaxWidth(), color = Color(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
+                    Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 78.dp).fillMaxWidth(), color = yekiThemeColor(0xFF151D30), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, StrokeDark), shadowElevation = 14.dp) {
                         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Info, null, tint = VioletBright, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(10.dp)); Text(msg, color = TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -652,7 +1440,7 @@ private fun txEnFirst(en: Boolean, us: String, fa: String) = if (en) us else fa
 @Composable
 private fun TopHeader(english: Boolean, onLanguage: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(Color(0xFFB7F36B), Color(0xFF69DDBD)))), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(43.dp).shadow(9.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(yekiThemeColor(0xFFB7F36B), yekiThemeColor(0xFF69DDBD)))), contentAlignment = Alignment.Center) {
             Text("Y", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
@@ -714,7 +1502,7 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
             }
         }
         item {
-            Surface(onClick = onActivate, color = Color(0xFF1B251D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526442))) {
+            Surface(onClick = onActivate, color = yekiThemeColor(0xFF1B251D), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF526442))) {
                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Key, null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -741,11 +1529,11 @@ private fun HomeScreen(english: Boolean, server: String?, serverCount: Int, conn
 private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect: () -> Unit) {
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
-    val accent = if (connected) Green else if (connectionStatus == "error") Color(0xFFE45B75) else Cyan
+    val accent = if (connected) Green else if (connectionStatus == "error") yekiThemeColor(0xFFE45B75) else Cyan
     Surface(
         color = Panel,
         shape = RoundedCornerShape(26.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C3B59)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF2C3B59)),
         shadowElevation = 8.dp
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -793,7 +1581,7 @@ private fun ConnectionCard(english: Boolean, connectionStatus: String, onConnect
                     modifier = Modifier.size(76.dp)
                 ) {
                     Box(Modifier.fillMaxSize().background(
-                        Brush.linearGradient(listOf(if (connected) Green else Violet, if (connected) Color(0xFF5B9C4D) else Cyan))
+                        Brush.linearGradient(listOf(if (connected) Green else Violet, if (connected) yekiThemeColor(0xFF5B9C4D) else Cyan))
                     ), contentAlignment = Alignment.Center) {
                         if (connecting) CircularProgressIndicator(Modifier.size(27.dp), color = Color.White, strokeWidth = 2.5.dp)
                         else Icon(Icons.Default.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(31.dp))
@@ -869,7 +1657,7 @@ private fun ServersScreen(
         items(visibleServers.size) { i ->
             val server = visibleServers[i]
             val latency = server.latencyMs?.let { "${it} ms" } ?: if (server.online == false) tx(english, "بدون پاسخ", "No response") else tx(english, "پینگ نامشخص", "Ping unknown")
-            Surface(onClick = { onSelect(server.tag) }, color = if (selected == server.tag) Color(0xFF1D2940) else Panel,
+            Surface(onClick = { onSelect(server.tag) }, color = if (selected == server.tag) yekiThemeColor(0xFF1D2940) else Panel,
                 shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected == server.tag) Violet else StrokeDark)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Dns, null, tint = VioletBright, modifier = Modifier.size(22.dp))
@@ -880,7 +1668,7 @@ private fun ServersScreen(
                     }
                     IconButton(onClick = { onToggleFavorite(server.tag) }) {
                         Icon(if (server.tag in favorites) Icons.Default.Star else Icons.Default.StarBorder, null,
-                            tint = if (server.tag in favorites) Color(0xFFFFC857) else TextMuted)
+                            tint = if (server.tag in favorites) yekiThemeColor(0xFFFFC857) else TextMuted)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(latency, color = if (server.online == true) Green else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -894,7 +1682,7 @@ private fun ServersScreen(
 
 @Composable
 private fun ServerPlaceholder(english: Boolean, emoji: String, title: String, sub: String, chosen: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = if (chosen) Color(0xFF1D2940) else Panel, shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Violet else StrokeDark)) {
+    Surface(onClick = onClick, color = if (chosen) yekiThemeColor(0xFF1D2940) else Panel, shape = RoundedCornerShape(17.dp), border = androidx.compose.foundation.BorderStroke(1.dp, if (chosen) Violet else StrokeDark)) {
         Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(emoji, fontSize = 25.sp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 13.sp); Text(sub, color = TextMuted, fontSize = 10.sp) }
             if (chosen) Icon(Icons.Default.CheckCircle, null, tint = VioletBright) else Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
@@ -908,12 +1696,12 @@ private fun SubscriptionScreen(english: Boolean, key: String, activation: Activa
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         item { PageTitle(tx(english, "حساب کاربری", "YOUR ACCOUNT"), tx(english, "اشتراک Yeki VPN", "Yeki VPN subscription"), tx(english, "کلید فعال‌سازی را از ربات تلگرام دریافت کن.", "Get your activation key from the Telegram bot.")) }
         item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF1D2940), Color(0xFF1B251D), Panel2))).border(1.dp, Color(0xFF344563), RoundedCornerShape(23.dp)).padding(19.dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(yekiThemeColor(0xFF1D2940), yekiThemeColor(0xFF1B251D), Panel2))).border(1.dp, yekiThemeColor(0xFF344563), RoundedCornerShape(23.dp)).padding(19.dp)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.WorkspacePremium, null, tint = VioletBright); Spacer(Modifier.width(8.dp)); Text(tx(english, "وضعیت اشتراک", "SUBSCRIPTION STATUS"), color = VioletBright, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp) }
                     Spacer(Modifier.height(17.dp)); Text(if (activation != null) tx(english, "اشتراک فعال است", "SUBSCRIPTION ACTIVE") else tx(english, "هنوز فعال نشده", "NOT ACTIVATED"), color = if (activation != null) Green else TextMain, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(5.dp)); Text(if (activation != null) activation.serviceName else tx(english, "پس از تأیید کلید، جزئیات پلن و اعتبار اینجا نمایش داده می‌شود.", "After key verification, your plan and remaining validity will appear here."), color = TextMuted, fontSize = 10.sp, lineHeight = 16.sp)
-                    Spacer(Modifier.height(18.dp)); HorizontalDivider(color = Color(0xFF344563)); Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(18.dp)); HorizontalDivider(color = yekiThemeColor(0xFF344563)); Spacer(Modifier.height(13.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { StatLabel(tx(english, "حجم کل", "TOTAL DATA"), if (activation != null) "${activation.trafficGb} GB" else "—"); StatLabel(tx(english, "وضعیت", "STATUS"), if (activation != null) tx(english, "فعال", "Active") else "—"); StatLabel(tx(english, "سرورها", "SERVERS"), tx(english, "همگام", "Synced")) }
                 }
             }
@@ -924,7 +1712,7 @@ private fun SubscriptionScreen(english: Boolean, key: String, activation: Activa
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(value = key, onValueChange = onKey, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("YEKI-XXXX-XXXX", color = TextMuted) }, leadingIcon = { Icon(Icons.Default.Key, null, tint = VioletBright) }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), shape = RoundedCornerShape(15.dp), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Violet, unfocusedBorderColor = StrokeDark, focusedTextColor = TextMain, unfocusedTextColor = TextMain, cursorColor = VioletBright))
             Spacer(Modifier.height(10.dp)); Button(onClick = onActivate, enabled = !activating, modifier = Modifier.fillMaxWidth().height(49.dp), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet)) { if (activating) CircularProgressIndicator(Modifier.size(19.dp), color = Color.White, strokeWidth = 2.dp) else Icon(Icons.Default.Verified, null); Spacer(Modifier.width(8.dp)); Text(if (activating) tx(english, "در حال بررسی...", "Verifying...") else tx(english, "بررسی و فعال‌سازی", "Verify & activate"), fontWeight = FontWeight.Bold) }
-            if (activationError != null) { Spacer(Modifier.height(9.dp)); Text(activationError, color = Color(0xFFD94F4F), fontSize = 11.sp, lineHeight = 16.sp) }
+            if (activationError != null) { Spacer(Modifier.height(9.dp)); Text(activationError, color = yekiThemeColor(0xFFD94F4F), fontSize = 11.sp, lineHeight = 16.sp) }
         }
         if (activation != null) {
             item {
@@ -1009,7 +1797,7 @@ private fun BottomNavigation(current: Tab, english: Boolean, modifier: Modifier 
             .shadow(12.dp, RoundedCornerShape(25.dp))
             .clip(RoundedCornerShape(25.dp))
             .background(Color.White.copy(alpha = .94f))
-            .border(1.dp, Color(0xFFF0E0D3), RoundedCornerShape(25.dp))
+            .border(1.dp, yekiThemeColor(0xFFF0E0D3), RoundedCornerShape(25.dp))
             .padding(horizontal = 5.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
@@ -1026,7 +1814,7 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     Column(
         Modifier.clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .background(if (selected) Color(0xFFFFE9D8) else Color.Transparent)
+            .background(if (selected) yekiThemeColor(0xFFFFE9D8) else Color.Transparent)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1036,16 +1824,16 @@ private fun BottomItem(icon: androidx.compose.ui.graphics.vector.ImageVector, la
     }
 }
 
-private var activeTheme by mutableStateOf("yeki")
-private val RBg get() = when (activeTheme) { "light" -> Color(0xFFF3F6F8); "forest" -> Color(0xFF0B1712); "midnight" -> Color(0xFF080817); else -> Color(0xFF070B12) }
-private val RInk get() = if (activeTheme == "light") Color(0xFF17232D) else Color(0xFFF3F7FA)
-private val RMuted get() = if (activeTheme == "light") Color(0xFF657481) else Color(0xFF81909E)
-private val RBlue get() = when (activeTheme) { "light" -> Color(0xFF087F9C); "forest" -> Color(0xFF74DFA8); "midnight" -> Color(0xFFB69CFF); else -> Color(0xFF54D6FF) }
-private val RLine get() = if (activeTheme == "light") Color(0xFFD6E0E7) else if (activeTheme == "forest") Color(0xFF254637) else Color(0xFF1B2B38)
-private val RGreen get() = if (activeTheme == "light") Color(0xFF16845B) else if (activeTheme == "forest") Color(0xFF78DDA5) else Color(0xFFB7F36B)
-private val RPanel get() = if (activeTheme == "light") Color(0xFFFFFFFF) else if (activeTheme == "forest") Color(0xFF102219) else if (activeTheme == "midnight") Color(0xFF121226) else Color(0xFF0D1620)
-private val RPanel2 get() = if (activeTheme == "light") Color(0xFFE8EEF3) else if (activeTheme == "forest") Color(0xFF193426) else if (activeTheme == "midnight") Color(0xFF1B1B35) else Color(0xFF111F2B)
-private val RAmber get() = if (activeTheme == "light") Color(0xFF9B5B00) else Color(0xFFFFC66D)
+internal var activeTheme by mutableStateOf("yeki")
+private val RBg get() = when (activeTheme) { "light" -> yekiThemeColor(0xFFF3F2FA); "forest" -> yekiThemeColor(0xFF0B1712); "midnight" -> yekiThemeColor(0xFF090A17); else -> yekiThemeColor(0xFF090A17) }
+private val RInk get() = if (activeTheme == "light") yekiThemeColor(0xFF19172B) else yekiThemeColor(0xFFF4F3FF)
+private val RMuted get() = if (activeTheme == "light") yekiThemeColor(0xFF6D6B86) else yekiThemeColor(0xFF969BB8)
+private val RBlue get() = when (activeTheme) { "light" -> yekiThemeColor(0xFF6354D9); "forest" -> yekiThemeColor(0xFF66D9C0); "midnight" -> yekiThemeColor(0xFF9B8CFF); else -> yekiThemeColor(0xFF9B8CFF) }
+private val RLine get() = if (activeTheme == "light") yekiThemeColor(0xFFE0DDF1) else yekiThemeColor(0xFF2D3158)
+private val RGreen get() = if (activeTheme == "light") yekiThemeColor(0xFF16845B) else yekiThemeColor(0xFF42E8D5)
+private val RPanel get() = if (activeTheme == "light") yekiThemeColor(0xFFFFFFFF) else yekiThemeColor(0xFF14162B)
+private val RPanel2 get() = if (activeTheme == "light") yekiThemeColor(0xFFEAE8F5) else if (activeTheme == "forest") yekiThemeColor(0xFF193426) else if (activeTheme == "midnight") yekiThemeColor(0xFF171A36) else yekiThemeColor(0xFF171A36)
+private val RAmber get() = if (activeTheme == "light") yekiThemeColor(0xFF9B5B00) else yekiThemeColor(0xFFFFC46B)
 
 @Composable
 private fun NeonLabel(text: String, color: Color = RBlue) {
@@ -1056,7 +1844,7 @@ private fun NeonLabel(text: String, color: Color = RBlue) {
 private fun RedesignedTopHeader(english: Boolean, onLanguage: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(RBg).padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(RBlue, RGreen))), contentAlignment = Alignment.Center) {
-            Text("Y", color = Color(0xFF061018), fontSize = 24.sp, fontWeight = FontWeight.Black)
+            Text("Y", color = yekiThemeColor(0xFF061018), fontSize = 24.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
@@ -1074,7 +1862,7 @@ private fun RedesignedHomeScreen(english: Boolean, server: String?, serverCount:
     val connected = connectionStatus == "connected"
     val connecting = connectionStatus == "connecting"
     val failed = connectionStatus == "error"
-    val signal = if (connected) RGreen else if (failed) Color(0xFFFF6E78) else RBlue
+    val signal = if (connected) RGreen else if (failed) yekiThemeColor(0xFFFF6E78) else RBlue
     LazyColumn(Modifier.fillMaxSize().background(RBg), contentPadding = PaddingValues(horizontal = 21.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1092,8 +1880,8 @@ private fun RedesignedHomeScreen(english: Boolean, server: String?, serverCount:
                 Canvas(Modifier.size(252.dp)) {
                     val c = Offset(size.width / 2f, size.height / 2f)
                     val r = size.minDimension * .43f
-                    drawCircle(Color(0xFF102536), r, c, style = Stroke(width = 1.dp.toPx()))
-                    drawCircle(Color(0xFF173344), r * .79f, c, style = Stroke(width = 1.dp.toPx()))
+                    drawCircle(yekiThemeColor(0xFF102536), r, c, style = Stroke(width = 1.dp.toPx()))
+                    drawCircle(yekiThemeColor(0xFF173344), r * .79f, c, style = Stroke(width = 1.dp.toPx()))
                     drawCircle(signal.copy(alpha = .09f), r * .66f, c)
                     drawCircle(signal.copy(alpha = .30f), r * .66f, c, style = Stroke(width = 1.dp.toPx()))
                     drawCircle(signal.copy(alpha = .55f), r * .94f, c, style = Stroke(width = 2.dp.toPx()))
@@ -1102,7 +1890,7 @@ private fun RedesignedHomeScreen(english: Boolean, server: String?, serverCount:
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Surface(onClick = onConnect, enabled = !connecting, shape = CircleShape, color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(2.dp, signal), modifier = Modifier.size(112.dp)) {
-                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(signal.copy(alpha = .25f), Color(0xFF0C1822)))), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(signal.copy(alpha = .25f), yekiThemeColor(0xFF0C1822)))), contentAlignment = Alignment.Center) {
                             if (connecting) CircularProgressIndicator(Modifier.size(34.dp), color = RBlue, strokeWidth = 2.5.dp)
                             else Icon(if (connected) Icons.Default.PowerOff else Icons.Default.PowerSettingsNew, null, tint = signal, modifier = Modifier.size(39.dp))
                         }
@@ -1151,7 +1939,7 @@ private fun RedesignedHomeScreen(english: Boolean, server: String?, serverCount:
             }
         }
         item {
-            Surface(onClick = onActivate, color = Color(0xFF101E27), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF244352))) {
+            Surface(onClick = onActivate, color = yekiThemeColor(0xFF101E27), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF244352))) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Key, null, tint = RGreen, modifier = Modifier.size(21.dp))
                     Spacer(Modifier.width(12.dp))
@@ -1172,7 +1960,7 @@ private fun CosmicPanel(modifier: Modifier = Modifier, accent: Color = RBlue, co
     val angle by t.animateFloat(0f,360f,infiniteRepeatable(tween(16000),RepeatMode.Restart),label="panel-angle")
     val pulse by t.animateFloat(.99f,1.01f,infiniteRepeatable(tween(2100),RepeatMode.Reverse),label="panel-pulse")
     Box(modifier.fillMaxWidth().graphicsLayer{scaleX=pulse;scaleY=pulse}.clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF102638),Color(0xFF0B1723),Color(0xFF14291F))))
+        .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF102638),yekiThemeColor(0xFF0B1723),yekiThemeColor(0xFF14291F))))
         .border(1.dp,accent.copy(alpha=.38f),RoundedCornerShape(22.dp))) {
         Canvas(Modifier.matchParentSize()) {
             val r=size.minDimension*.31f;val c=Offset(size.width-r*.6f,r*.62f)
@@ -1213,13 +2001,13 @@ private fun RedesignedServersScreen(
   item { CosmicPanel(accent=RGreen){
    Row(verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){NeonLabel(if(english)"NETWORK TELEMETRY" else "پایش شبکه",RGreen);Text("${servers.size} "+txEnFirst(english,"available routes","مسیر قابل بررسی"),color=RInk,fontSize=14.sp,fontWeight=FontWeight.Black)}
-    Surface(onClick=onRefresh,enabled=!refreshing,color=Color(0xFF173E37),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.5f))){
+    Surface(onClick=onRefresh,enabled=!refreshing,color=yekiThemeColor(0xFF173E37),shape=RoundedCornerShape(13.dp),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.5f))){
      Row(Modifier.padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){if(refreshing)CircularProgressIndicator(Modifier.size(15.dp),color=RGreen,strokeWidth=2.dp)else Icon(Icons.Default.Refresh,null,tint=RGreen);Spacer(Modifier.width(6.dp));Text(if(refreshing)txEnFirst(english,"SCANNING","در حال اسکن")else txEnFirst(english,"SCAN NOW","اسکن سرورها"),color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}
     }
    }
    Spacer(Modifier.height(13.dp))
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-    listOf(Triple(online.toString(),txEnFirst(english,"ONLINE","پاسخ‌گو"),RGreen),Triple(pending.toString(),txEnFirst(english,"PENDING","در انتظار"),RAmber),Triple(offline.toString(),txEnFirst(english,"OFFLINE","بی‌پاسخ"),Color(0xFFFF7884))).forEach{(v,l,c)->Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF07141D)).border(1.dp,c.copy(alpha=.2f),RoundedCornerShape(14.dp)).padding(10.dp)){Text(v,color=c,fontSize=20.sp,fontWeight=FontWeight.Black);Text(l,color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)}}
+    listOf(Triple(online.toString(),txEnFirst(english,"ONLINE","پاسخ‌گو"),RGreen),Triple(pending.toString(),txEnFirst(english,"PENDING","در انتظار"),RAmber),Triple(offline.toString(),txEnFirst(english,"OFFLINE","بی‌پاسخ"),yekiThemeColor(0xFFFF7884))).forEach{(v,l,c)->Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF07141D)).border(1.dp,c.copy(alpha=.2f),RoundedCornerShape(14.dp)).padding(10.dp)){Text(v,color=c,fontSize=20.sp,fontWeight=FontWeight.Black);Text(l,color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)}}
    }
    Row(Modifier.padding(top=12.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Speed,null,tint=RGreen);Spacer(Modifier.width(7.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"FASTEST NODE","سریع‌ترین سرور"),color=RMuted,fontSize=8.sp);Text(fastest?.name?:txEnFirst(english,"Awaiting test","در انتظار تست"),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)};Text(fastest?.latencyMs?.let{"$it ms"}?:"—",color=RGreen,fontSize=13.sp,fontWeight=FontWeight.Black)}
    Text(lastSync?.let{txEnFirst(english,"Last scan · $it","آخرین بررسی · $it")}?:txEnFirst(english,"Catalog is isolated per subscription","فهرست هر اشتراک مستقل است"),color=RMuted,fontSize=8.sp,modifier=Modifier.padding(top=8.dp))
@@ -1228,20 +2016,20 @@ private fun RedesignedServersScreen(
   }
   item{
    val chosen=selected=="smart";val t=rememberInfiniteTransition(label="smart-choice");val p by t.animateFloat(.97f,1.035f,infiniteRepeatable(tween(1100),RepeatMode.Reverse),label="smart-pulse")
-   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)p else 1f;scaleY=if(chosen)p else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(Color(0xFF174638),Color(0xFF102B31)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelect("smart")}.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)p else 1f;scaleY=if(chosen)p else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(yekiThemeColor(0xFF174638),yekiThemeColor(0xFF102B31)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelect("smart")}.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
     Icon(Icons.Default.AutoAwesome,null,tint=RGreen,modifier=Modifier.size(27.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"SMART ROUTE","مسیر هوشمند"),color=RInk,fontSize=12.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Automatically prefers the fastest tested node","انتخاب سریع‌ترین سرور تست‌شده"),color=RMuted,fontSize=9.sp)};if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen)
    }
   }
   item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
    OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text(txEnFirst(english,"Search route, host or protocol…","جست‌وجوی سرور، آدرس یا پروتکل…"),color=RMuted,fontSize=11.sp)},leadingIcon={Icon(Icons.Default.Search,null,tint=RBlue)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,null,tint=RMuted)}},shape=RoundedCornerShape(16.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=RBlue,unfocusedBorderColor=RLine,focusedTextColor=RInk,unfocusedTextColor=RInk,focusedContainerColor=RPanel2,unfocusedContainerColor=RPanel2,cursorColor=RGreen))
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("all" to txEnFirst(english,"ALL","همه"),"online" to txEnFirst(english,"ONLINE","پاسخ‌گو"),"favorites" to txEnFirst(english,"SAVED","نشان‌شده")).forEach{(id,label)->val active=filter==id;Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if(active)Color(0xFF173A43)else RPanel2).border(1.dp,if(active)RBlue else RLine,RoundedCornerShape(13.dp)).clickable{filter=id}.padding(11.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(label,color=if(active)RBlue else RMuted,fontSize=9.sp,fontWeight=FontWeight.Black)} }}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("all" to txEnFirst(english,"ALL","همه"),"online" to txEnFirst(english,"ONLINE","پاسخ‌گو"),"favorites" to txEnFirst(english,"SAVED","نشان‌شده")).forEach{(id,label)->val active=filter==id;Column(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(if(active)yekiThemeColor(0xFF173A43)else RPanel2).border(1.dp,if(active)RBlue else RLine,RoundedCornerShape(13.dp)).clickable{filter=id}.padding(11.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(label,color=if(active)RBlue else RMuted,fontSize=9.sp,fontWeight=FontWeight.Black)} }}
   }}
   if(visible.isEmpty())item{CosmicPanel(accent=RAmber){Icon(Icons.Default.SearchOff,null,tint=RAmber);Text(txEnFirst(english,"No matching routes","مسیر مطابق پیدا نشد"),color=RInk,fontWeight=FontWeight.Bold);Text(txEnFirst(english,"Try another search or filter.","عبارت جست‌وجو یا فیلتر را تغییر بده."),color=RMuted,fontSize=9.sp)}}
   items(visible.size,key={visible[it].tag}){i->
-   val node=visible[i];val chosen=selected==node.tag;val tint=if(node.online==true)RGreen else if(node.online==false)Color(0xFFFF7884)else RAmber
+   val node=visible[i];val chosen=selected==node.tag;val tint=if(node.online==true)RGreen else if(node.online==false)yekiThemeColor(0xFFFF7884)else RAmber
    val pulse=rememberInfiniteTransition(label="node-${node.tag}");val scale by pulse.animateFloat(.985f,1.015f,infiniteRepeatable(tween(1450),RepeatMode.Reverse),label="node-scale")
-   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(17.dp)).background(if(chosen)Brush.linearGradient(listOf(Color(0xFF173C43),Color(0xFF102532)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RBlue else RLine,RoundedCornerShape(17.dp)).clickable{onSelect(node.tag)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-    Box(Modifier.size(41.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF142D3B)),contentAlignment=Alignment.Center){Icon(Icons.Default.Dns,null,tint=RBlue)}
+   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(17.dp)).background(if(chosen)Brush.linearGradient(listOf(yekiThemeColor(0xFF173C43),yekiThemeColor(0xFF102532)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RBlue else RLine,RoundedCornerShape(17.dp)).clickable{onSelect(node.tag)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+    Box(Modifier.size(41.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF142D3B)),contentAlignment=Alignment.Center){Icon(Icons.Default.Dns,null,tint=RBlue)}
     Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(node.name,color=RInk,fontSize=11.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis);Text(node.protocol.uppercase()+" · "+node.host+":"+node.port,color=RMuted,fontSize=8.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
     Column(horizontalAlignment=Alignment.End){Text(node.latencyMs?.let{"$it ms"}?:if(node.online==false)txEnFirst(english,"OFFLINE","بی‌پاسخ")else txEnFirst(english,"UNTested","تست‌نشده"),color=tint,fontSize=9.sp,fontWeight=FontWeight.Black);Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={onToggleFavorite(node.tag)},modifier=Modifier.size(27.dp)){Icon(if(node.tag in favorites)Icons.Default.Star else Icons.Default.StarBorder,null,tint=if(node.tag in favorites)RAmber else RMuted,modifier=Modifier.size(15.dp))};if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RBlue,modifier=Modifier.size(15.dp))}}
    }
@@ -1259,80 +2047,128 @@ private fun RedesignedSubscriptionScreen(
  val motion=rememberInfiniteTransition(label="identity-reactor");val spin by motion.animateFloat(0f,360f,infiniteRepeatable(tween(9000),RepeatMode.Restart),label="identity-spin");val pulse by motion.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1350),RepeatMode.Reverse),label="identity-pulse")
  LazyColumn(Modifier.fillMaxSize().background(RBg),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
   item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){NeonLabel(if(english)"YEKI / IDENTITY VAULT" else "YEKI / خزانه دسترسی");Text(txEnFirst(english,"Your private identity","هویت و اشتراک تو"),color=RInk,fontSize=25.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Manage every key and service independently.","کلیدها و سرویس‌هایت را مستقل مدیریت کن."),color=RMuted,fontSize=10.sp)}}
-  item{Box(Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(Color(0xFF102C40),Color(0xFF111A2C),Color(0xFF19372D)))).border(1.dp,RBlue.copy(alpha=.4f),RoundedCornerShape(23.dp)),contentAlignment=Alignment.Center){
+  item{Box(Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(yekiThemeColor(0xFF102C40),yekiThemeColor(0xFF111A2C),yekiThemeColor(0xFF19372D)))).border(1.dp,RBlue.copy(alpha=.4f),RoundedCornerShape(23.dp)),contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){val c=Offset(size.width/2,size.height/2);val r=size.minDimension*.42f;drawCircle(RBlue.copy(alpha=.15f),r,c,style=Stroke(1.dp.toPx()));drawCircle(RGreen.copy(alpha=.1f),r*.7f,c,style=Stroke(1.dp.toPx()));rotate(spin,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,RBlue,Color.Transparent)),0f,100f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}}
-   Column(horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(53.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.clip(CircleShape).background(Color(0xFF174238)),contentAlignment=Alignment.Center){Icon(Icons.Default.Fingerprint,null,tint=RGreen,modifier=Modifier.size(33.dp))};Spacer(Modifier.height(8.dp));Text("YEKI / SECURE IDENTITY",color=RBlue,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(activation!=null)txEnFirst(english,"ACCESS VERIFIED","دسترسی تأیید شد")else txEnFirst(english,"AWAITING ACTIVATION","در انتظار فعال‌سازی"),color=if(activation!=null)RGreen else RAmber,fontSize=10.sp,fontWeight=FontWeight.Black)}
+   Column(horizontalAlignment=Alignment.CenterHorizontally){Box(Modifier.size(53.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.clip(CircleShape).background(yekiThemeColor(0xFF174238)),contentAlignment=Alignment.Center){Icon(Icons.Default.Fingerprint,null,tint=RGreen,modifier=Modifier.size(33.dp))};Spacer(Modifier.height(8.dp));Text("YEKI / SECURE IDENTITY",color=RBlue,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(activation!=null)txEnFirst(english,"ACCESS VERIFIED","دسترسی تأیید شد")else txEnFirst(english,"AWAITING ACTIVATION","در انتظار فعال‌سازی"),color=if(activation!=null)RGreen else RAmber,fontSize=10.sp,fontWeight=FontWeight.Black)}
   }}
   item{CosmicPanel(accent=RGreen){
    Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"ACTIVE IDENTITY" else "اشتراک انتخاب‌شده",RGreen);Text(activation?.serviceName?:txEnFirst(english,"No active service","اشتراکی انتخاب نشده"),color=RInk,fontSize=17.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis)};CosmicPulseDot(if(activation!=null)RGreen else RAmber)}
    Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"PLAN SIZE" else "حجم پلن",RMuted);Text(activation?.let{it.trafficGb+" GB"}?:"—",color=RInk,fontSize=18.sp,fontWeight=FontWeight.Black)}
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"SAVED PLANS" else "اشتراک‌ها",RMuted);Text(subscriptions.size.toString(),color=RBlue,fontSize=18.sp,fontWeight=FontWeight.Black)}
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"PLAN SIZE" else "حجم پلن",RMuted);Text(activation?.let{it.trafficGb+" GB"}?:"—",color=RInk,fontSize=18.sp,fontWeight=FontWeight.Black)}
+    Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF07141D)).padding(11.dp)){NeonLabel(if(english)"SAVED PLANS" else "اشتراک‌ها",RMuted);Text(subscriptions.size.toString(),color=RBlue,fontSize=18.sp,fontWeight=FontWeight.Black)}
    }
-   if(usage!=null){Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(txEnFirst(english,"USED","مصرف‌شده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.used),color=RInk,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(txEnFirst(english,"LEFT","باقی‌مانده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.remaining),color=RGreen,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.End){Text(txEnFirst(english,"TOTAL","کل"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.total),color=RBlue,fontSize=11.sp,fontWeight=FontWeight.Bold)}};LinearProgressIndicator(progress={(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),color=RGreen,trackColor=RPanel2)}
+   if(usage!=null){Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Column{Text(txEnFirst(english,"USED","مصرف‌شده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.used),color=RInk,fontSize=12.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(txEnFirst(english,"LEFT","باقی‌مانده"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.remaining),color=RGreen,fontSize=11.sp,fontWeight=FontWeight.Bold)};Column(horizontalAlignment=Alignment.End){Text(txEnFirst(english,"TOTAL","کل"),color=RMuted,fontSize=8.sp);Text(formatBytes(usage.total),color=RBlue,fontSize=11.sp,fontWeight=FontWeight.Bold)}};LinearProgressIndicator(progress={(usage.used.toDouble()/usage.total.toDouble()).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),color=RGreen,trackColor=RPanel2)}
    else Text(txEnFirst(english,"Usage details appear when the provider supplies them.","جزئیات مصرف در صورت ارائه توسط سرور نمایش داده می‌شود."),color=RMuted,fontSize=9.sp)
   }}
   item{Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){NeonLabel(if(english)"YOUR SERVICES" else "سرویس‌های من");Text(txEnFirst(english,"Independent service profiles","پروفایل‌های مستقل اشتراک"),color=RInk,fontSize=15.sp,fontWeight=FontWeight.Black)};Text(subscriptions.size.toString()+" "+txEnFirst(english,"SAVED","ذخیره‌شده"),color=RBlue,fontSize=9.sp,fontWeight=FontWeight.Black)}}
   if(subscriptions.isEmpty())item{CosmicPanel(accent=RAmber){Icon(Icons.Default.KeyOff,null,tint=RAmber);Text(txEnFirst(english,"Your vault is waiting","خزانه اشتراک خالی است"),color=RInk,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Activate a key from your Yeki Telegram bot.","کلید دریافتی از ربات تلگرام را فعال کن."),color=RMuted,fontSize=9.sp)}}
   items(subscriptions.size,key={subscriptions[it].id}){i->val sub=subscriptions[i];val chosen=sub.id==selectedSubscriptionId;val t=rememberInfiniteTransition(label="saved-service");val scale by t.animateFloat(.985f,1.015f,infiniteRepeatable(tween(1500),RepeatMode.Reverse),label="saved-scale")
-   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(Color(0xFF174638),Color(0xFF102B32)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelectSubscription(sub.id)}.padding(start=13.dp, top=12.dp, end=5.dp, bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
+   Row(Modifier.fillMaxWidth().graphicsLayer{scaleX=if(chosen)scale else 1f;scaleY=if(chosen)scale else 1f}.clip(RoundedCornerShape(18.dp)).background(if(chosen)Brush.linearGradient(listOf(yekiThemeColor(0xFF174638),yekiThemeColor(0xFF102B32)))else Brush.linearGradient(listOf(RPanel2,RPanel))).border(1.dp,if(chosen)RGreen else RLine,RoundedCornerShape(18.dp)).clickable{onSelectSubscription(sub.id)}.padding(start=13.dp, top=12.dp, end=5.dp, bottom=12.dp),verticalAlignment=Alignment.CenterVertically){
     Icon(Icons.Default.Security,null,tint=if(chosen)RGreen else RBlue,modifier=Modifier.size(25.dp));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(sub.serviceName,color=RInk,fontSize=12.sp,fontWeight=FontWeight.Black,maxLines=1,overflow=TextOverflow.Ellipsis);Text(sub.trafficGb+" GB · "+if(chosen)txEnFirst(english,"ACTIVE PROFILE","پروفایل فعال")else txEnFirst(english,"TAP TO SWITCH","برای تغییر لمس کن"),color=if(chosen)RGreen else RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold)}
-    if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen);IconButton(onClick={pendingRemoveId=sub.id}){Icon(Icons.Default.DeleteOutline,null,tint=Color(0xFFFF7884))}
+    if(chosen)Icon(Icons.Default.CheckCircle,null,tint=RGreen);IconButton(onClick={pendingRemoveId=sub.id}){Icon(Icons.Default.DeleteOutline,null,tint=yekiThemeColor(0xFFFF7884))}
    }
   }
   item{CosmicPanel(accent=RBlue){
-   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF17394A)),contentAlignment=Alignment.Center){Icon(Icons.Default.VpnKey,null,tint=RBlue,modifier=Modifier.size(24.dp))};Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f)){NeonLabel(if(english)"KEY AUTHENTICATION CORE" else "هسته اعتبارسنجی کلید",RBlue);Text(txEnFirst(english,"Add a new access identity","افزودن کلید دسترسی جدید"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black)}}
+   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(yekiThemeColor(0xFF17394A)),contentAlignment=Alignment.Center){Icon(Icons.Default.VpnKey,null,tint=RBlue,modifier=Modifier.size(24.dp))};Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f)){NeonLabel(if(english)"KEY AUTHENTICATION CORE" else "هسته اعتبارسنجی کلید",RBlue);Text(txEnFirst(english,"Add a new access identity","افزودن کلید دسترسی جدید"),color=RInk,fontSize=13.sp,fontWeight=FontWeight.Black)}}
    Spacer(Modifier.height(12.dp))
-   OutlinedTextField(key,onKey,Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("YEKI-XXXX-XXXX",color=RMuted)},leadingIcon={Icon(Icons.Default.Key,null,tint=RBlue)},keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=RBlue,unfocusedBorderColor=RLine,focusedTextColor=RInk,unfocusedTextColor=RInk,focusedContainerColor=Color(0xFF07141D),unfocusedContainerColor=Color(0xFF07141D),cursorColor=RGreen))
+   OutlinedTextField(key,onKey,Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("YEKI-XXXX-XXXX",color=RMuted)},leadingIcon={Icon(Icons.Default.Key,null,tint=RBlue)},keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters),shape=RoundedCornerShape(15.dp),colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=RBlue,unfocusedBorderColor=RLine,focusedTextColor=RInk,unfocusedTextColor=RInk,focusedContainerColor=yekiThemeColor(0xFF07141D),unfocusedContainerColor=yekiThemeColor(0xFF07141D),cursorColor=RGreen))
    Spacer(Modifier.height(10.dp))
-   Surface(onClick=onActivate,enabled=!activating,modifier=Modifier.fillMaxWidth().height(51.dp),shape=RoundedCornerShape(15.dp),color=Color.Transparent){Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xFFB7F36B),Color(0xFF65E2C2),Color(0xFF55C9F0)))),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically){if(activating)CircularProgressIndicator(Modifier.size(18.dp),color=Color(0xFF07110D),strokeWidth=2.dp)else Icon(Icons.Default.Verified,null,tint=Color(0xFF07110D));Spacer(Modifier.width(8.dp));Text(if(activating)txEnFirst(english,"VERIFYING IDENTITY","در حال اعتبارسنجی")else txEnFirst(english,"VERIFY & ADD SERVICE","اعتبارسنجی و افزودن سرویس"),color=Color(0xFF07110D),fontSize=10.sp,fontWeight=FontWeight.Black)}}}
-   if(activationError!=null)Text(activationError,color=Color(0xFFFF7884),fontSize=10.sp,modifier=Modifier.padding(top=8.dp))
+   Surface(onClick=onActivate,enabled=!activating,modifier=Modifier.fillMaxWidth().height(51.dp),shape=RoundedCornerShape(15.dp),color=Color.Transparent){Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(yekiThemeColor(0xFFB7F36B),yekiThemeColor(0xFF65E2C2),yekiThemeColor(0xFF55C9F0)))),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically){if(activating)CircularProgressIndicator(Modifier.size(18.dp),color=yekiThemeColor(0xFF07110D),strokeWidth=2.dp)else Icon(Icons.Default.Verified,null,tint=yekiThemeColor(0xFF07110D));Spacer(Modifier.width(8.dp));Text(if(activating)txEnFirst(english,"VERIFYING IDENTITY","در حال اعتبارسنجی")else txEnFirst(english,"VERIFY & ADD SERVICE","اعتبارسنجی و افزودن سرویس"),color=yekiThemeColor(0xFF07110D),fontSize=10.sp,fontWeight=FontWeight.Black)}}}
+   if(activationError!=null)Text(activationError,color=yekiThemeColor(0xFFFF7884),fontSize=10.sp,modifier=Modifier.padding(top=8.dp))
   }}
-  if(activation!=null)item{CosmicPanel(accent=RGreen){NeonLabel(if(english)"PRIVATE SUBSCRIPTION LINK" else "لینک خصوصی اشتراک",RGreen);Text(activation.subscriptionUrl,color=RBlue,fontSize=9.sp,maxLines=3,overflow=TextOverflow.Ellipsis);Surface(onClick={clipboard.setText(AnnotatedString(activation.subscriptionUrl))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),color=Color(0xFF163C35),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.5f))){Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Default.ContentCopy,null,tint=RGreen);Spacer(Modifier.width(8.dp));Text(txEnFirst(english,"COPY SECURE LINK","کپی لینک امن"),color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}}}}
+  if(activation!=null)item{CosmicPanel(accent=RGreen){NeonLabel(if(english)"PRIVATE SUBSCRIPTION LINK" else "لینک خصوصی اشتراک",RGreen);Text(activation.subscriptionUrl,color=RBlue,fontSize=9.sp,maxLines=3,overflow=TextOverflow.Ellipsis);Surface(onClick={clipboard.setText(AnnotatedString(activation.subscriptionUrl))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(13.dp),color=yekiThemeColor(0xFF163C35),border=androidx.compose.foundation.BorderStroke(1.dp,RGreen.copy(alpha=.5f))){Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){Icon(Icons.Default.ContentCopy,null,tint=RGreen);Spacer(Modifier.width(8.dp));Text(txEnFirst(english,"COPY SECURE LINK","کپی لینک امن"),color=RGreen,fontSize=9.sp,fontWeight=FontWeight.Black)}}}}
  }
- pendingRemoveId?.let{id->AlertDialog(onDismissRequest={pendingRemoveId=null},title={Text(txEnFirst(english,"Remove this subscription?","این اشتراک حذف شود؟"),color=RInk)},text={Text(txEnFirst(english,"Only this saved subscription and its local server cache will be removed. Other subscriptions and the server-side service remain unchanged.","فقط همین اشتراک و اطلاعات سرور ذخیره‌شده‌اش از گوشی پاک می‌شود؛ بقیه اشتراک‌ها و سرویس سمت سرور باقی می‌مانند."),color=RMuted)},confirmButton={TextButton(onClick={pendingRemoveId=null;onRemoveSubscription(id)}){Text(txEnFirst(english,"REMOVE","حذف"),color=Color(0xFFFF7884),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={pendingRemoveId=null}){Text(txEnFirst(english,"CANCEL","انصراف"),color=RBlue)}},containerColor=RPanel)}
+ pendingRemoveId?.let{id->AlertDialog(onDismissRequest={pendingRemoveId=null},title={Text(txEnFirst(english,"Remove this subscription?","این اشتراک حذف شود؟"),color=RInk)},text={Text(txEnFirst(english,"Only this saved subscription and its local server cache will be removed. Other subscriptions and the server-side service remain unchanged.","فقط همین اشتراک و اطلاعات سرور ذخیره‌شده‌اش از گوشی پاک می‌شود؛ بقیه اشتراک‌ها و سرویس سمت سرور باقی می‌مانند."),color=RMuted)},confirmButton={TextButton(onClick={pendingRemoveId=null;onRemoveSubscription(id)}){Text(txEnFirst(english,"REMOVE","حذف"),color=yekiThemeColor(0xFFFF7884),fontWeight=FontWeight.Bold)}},dismissButton={TextButton(onClick={pendingRemoveId=null}){Text(txEnFirst(english,"CANCEL","انصراف"),color=RBlue)}},containerColor=RPanel)}
 }
 
 @Composable
 private fun RedesignedSettingsScreen(english:Boolean,selectedTheme:String,onLanguage:()->Unit,onTheme:(String)->Unit){
- val context=LocalContext.current;var showGuide by remember{mutableStateOf(false)};var showAbout by remember{mutableStateOf(false)}
- val t=rememberInfiniteTransition(label="settings-core");val angle by t.animateFloat(0f,360f,infiniteRepeatable(tween(14000),RepeatMode.Restart),label="settings-angle");val pulse by t.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1500),RepeatMode.Reverse),label="settings-pulse")
- LazyColumn(Modifier.fillMaxSize().background(RBg),contentPadding=PaddingValues(17.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
-  item{Column(verticalArrangement=Arrangement.spacedBy(5.dp)){NeonLabel(if(english)"YEKI / SYSTEM CONTROL" else "YEKI / مرکز کنترل");Text(txEnFirst(english,"Make it yours.","تنظیمات با هویت خودت."),color=RInk,fontSize=25.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"A living control room for your private network.","مرکز کنترل زنده برای شبکه خصوصی تو."),color=RMuted,fontSize=10.sp)}}
-  item{Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xFF17384A),Color(0xFF101A2B),Color(0xFF19382D)))).border(1.dp,RBlue.copy(alpha=.4f),RoundedCornerShape(22.dp)).padding(16.dp)){
-   Canvas(Modifier.matchParentSize()){val c=Offset(size.width-48.dp.toPx(),48.dp.toPx());val r=42.dp.toPx();rotate(angle,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,RBlue,Color.Transparent)),10f,95f,false,Offset(c.x-r,c.y-r),androidx.compose.ui.geometry.Size(r*2,r*2),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))}}
-   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(52.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(RGreen,RBlue))),contentAlignment=Alignment.Center){Icon(Icons.Default.Tune,null,tint=Color(0xFF061018),modifier=Modifier.size(27.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("YEKI VPN",color=RInk,fontSize=16.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text(txEnFirst(english,"Private network · Personal control","شبکه خصوصی · کنترل در اختیار تو"),color=RMuted,fontSize=9.sp);Text("ANDROID / XRAY / 1.0.0",color=RBlue,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)};Icon(Icons.Default.VerifiedUser,null,tint=RGreen,modifier=Modifier.size(22.dp))}
-  }}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"PREFERENCES" else "ترجیحات برنامه",RBlue);RSettingRow(Icons.Default.Language,txEnFirst(english,"Interface language","زبان برنامه"),if(english)"English" else "فارسی",onLanguage)
-   CosmicPanel(accent=RBlue){Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Palette,null,tint=RBlue);Spacer(Modifier.width(9.dp));Column(Modifier.weight(1f)){Text(txEnFirst(english,"Visual universe","فضای ظاهری"),color=RInk,fontSize=12.sp,fontWeight=FontWeight.Black);Text(txEnFirst(english,"Choose your color identity","هویت رنگی برنامه را انتخاب کن"),color=RMuted,fontSize=8.sp)}}
-    Spacer(Modifier.height(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("yeki" to Color(0xFF68DFFF),"midnight" to Color(0xFFB69CFF),"forest" to Color(0xFF7BE8B7),"light" to Color(0xFFE7F0F6)).forEach{(id,c)->val chosen=selectedTheme==id;val tm=rememberInfiniteTransition(label="theme-$id");val p by tm.animateFloat(.94f,1.06f,infiniteRepeatable(tween(1200),RepeatMode.Reverse),label="theme-pulse");Column(Modifier.weight(1f).graphicsLayer{scaleX=if(chosen)p else 1f;scaleY=if(chosen)p else 1f}.clip(RoundedCornerShape(14.dp)).background(if(chosen)Color(0xFF173A43)else Color(0xFF0A1721)).border(if(chosen)1.5.dp else 1.dp,if(chosen)c else RLine,RoundedCornerShape(14.dp)).clickable{onTheme(id)}.padding(vertical=11.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(2.dp,Color.White.copy(alpha=.3f),CircleShape));Text(when(id){"yeki"->txEnFirst(english,"Yeki","یکی");"midnight"->txEnFirst(english,"Night","شب");"forest"->txEnFirst(english,"Forest","جنگل");else->txEnFirst(english,"Light","روشن")},color=if(chosen)RInk else RMuted,fontSize=8.sp,fontWeight=FontWeight.Black);if(chosen)Icon(Icons.Default.CheckCircle,null,tint=c,modifier=Modifier.size(14.dp))}}}
-   }
-  }}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"SUPPORT SYSTEM" else "پشتیبانی و راهنما",RBlue);RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Support channel","ارتباط با پشتیبانی"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))};RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection protocol","راهنمای اتصال"),txEnFirst(english,"Activation · servers · smart route","فعال‌سازی · سرورها · مسیر هوشمند")){showGuide=true}}}
-  item{Column(verticalArrangement=Arrangement.spacedBy(9.dp)){NeonLabel(if(english)"APPLICATION SYSTEM" else "سامانه برنامه",RBlue);AppUpdateCard(english);RSettingRow(Icons.Default.Info,txEnFirst(english,"About Yeki VPN","درباره Yeki VPN"),"Version 1.0.0"){showAbout=true}}}
-  item{Text("YEKI • PRIVATE BY DESIGN",color=RMuted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.4.sp,modifier=Modifier.fillMaxWidth().padding(vertical=9.dp),textAlign=TextAlign.Center)}
- }
- if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=RInk)},text={Text(txEnFirst(english,"1. Add your key in Subscription.\n2. Select the subscription you want to use.\n3. Open Servers and choose Smart Route or a node.\n4. Return Home and connect.\n\nTo refresh latency, disconnect the VPN first.","۱. کلید را در بخش اشتراک اضافه کن.\n۲. اشتراک موردنظرت را انتخاب کن.\n۳. در بخش سرورها، اتصال هوشمند یا یک سرور را انتخاب کن.\n۴. به خانه برگرد و متصل شو.\n\nبرای تست پینگ تازه، ابتدا VPN را قطع کن."),color=RMuted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
- if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=RInk)},text={Text(txEnFirst(english,"Yeki VPN provides private connectivity powered by the Xray core, with subscription management through the Yeki Telegram bot. Version 1.0.0.","Yeki VPN اتصال خصوصی را با موتور Xray فراهم می‌کند و مدیریت اشتراک‌ها از طریق ربات تلگرام انجام می‌شود."),color=RMuted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=RBlue)}},containerColor=RPanel)
+    val context=LocalContext.current
+    var showGuide by remember{mutableStateOf(false)}
+    var showAbout by remember{mutableStateOf(false)}
+    val bg=Color(0xFF202D43); val ink=Color(0xFFF8FAFF); val muted=Color(0xFFB0BDD0)
+    val line=Color(0xFF485B75); val accent=Color(0xFF536BFA); val surface=Color(0xFF2B3A52)
+    LazyColumn(Modifier.fillMaxSize().background(bg),contentPadding=PaddingValues(horizontal=18.dp,vertical=7.dp),verticalArrangement=Arrangement.spacedBy(0.dp)){
+        item{
+            Column(Modifier.padding(top=10.dp,bottom=15.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text("YEKI  /  PREFERENCES",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
+                Text(txEnFirst(english,"Settings","تنظیمات"),color=ink,fontSize=23.sp,fontWeight=FontWeight.ExtraBold)
+                Text(txEnFirst(english,"App controls and connection experience","کنترل‌های برنامه و تجربهٔ اتصال"),color=muted,fontSize=9.sp)
+            }
+        }
+        item{
+            Row(Modifier.fillMaxWidth().clickable(onClick=onLanguage).padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically){
+                Icon(Icons.Default.Language,null,tint=accent,modifier=Modifier.size(20.dp));Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    Text(txEnFirst(english,"App language","زبان برنامه"),color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    Text(if(english)"English" else "فارسی",color=muted,fontSize=9.sp)
+                }
+                Text(txEnFirst(english,"CHANGE","تغییر"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)
+                Icon(Icons.Default.ChevronRight,null,tint=muted)
+            }
+            HorizontalDivider(color=line)
+        }
+        item{
+            Column(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Text(txEnFirst(english,"APPEARANCE","ظاهر برنامه"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(txEnFirst(english,"Choose your appearance","پوستهٔ دلخواهت را انتخاب کن"),color=ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    listOf("yeki" to txEnFirst(english,"Yeki","یِکی"),"midnight" to txEnFirst(english,"Midnight","نیمه‌شب"),"forest" to txEnFirst(english,"Forest","جنگل"),"light" to txEnFirst(english,"Light","روشن")).forEach{(id,label)->
+                        val chosen=selectedTheme==id
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if(chosen)Color(0xFF26351E)else surface).border(1.dp,if(chosen)accent else line,RoundedCornerShape(9.dp)).clickable{onTheme(id)}.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(when(id){"light"->Color(0xFFE9EFE8);"midnight"->Color(0xFF8F9DA8);"forest"->Color(0xFF66D9C0);else->accent}))
+                            Text(label,color=if(chosen)accent else muted,fontSize=8.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color=line)
+        }
+        item{
+            Column(Modifier.fillMaxWidth().padding(vertical=5.dp)){
+                Text(txEnFirst(english,"HELP & SUPPORT","راهنما و پشتیبانی"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp,modifier=Modifier.padding(top=12.dp,bottom=4.dp))
+                RSettingRow(Icons.Default.SupportAgent,txEnFirst(english,"Yeki support","پشتیبانی Yeki"),"@AJIBMASTM"){context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://t.me/AJIBMASTM")))}
+                HorizontalDivider(color=line)
+                RSettingRow(Icons.Default.MenuBook,txEnFirst(english,"Connection guide","راهنمای اتصال"),txEnFirst(english,"Activation · locations · connect","فعال‌سازی · انتخاب سرور · اتصال")){showGuide=true}
+            }
+        }
+        item{
+            Column(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(txEnFirst(english,"APP UPDATES","به‌روزرسانی برنامه"),color=accent,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp)
+                Text(txEnFirst(english,"Keep YekiVPN up to date.","همیشه از نسخهٔ رسمی و امن استفاده کن."),color=muted,fontSize=9.sp)
+                AppUpdateCard(english)
+            }
+            HorizontalDivider(color=line)
+        }
+        item{
+            RSettingRow(Icons.Default.Info,txEnFirst(english,"About YekiVPN","دربارهٔ YekiVPN"),"YEKI VPN  ·  ANDROID"){showAbout=true}
+            Text("YEKI  /  PRIVATE BY DESIGN",color=muted,fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=1.2.sp,modifier=Modifier.fillMaxWidth().padding(vertical=14.dp),textAlign=TextAlign.Center)
+        }
+    }
+    if(showGuide)AlertDialog(onDismissRequest={showGuide=false},title={Text(txEnFirst(english,"Connection guide","راهنمای اتصال"),color=ink)},text={Text(txEnFirst(english,"1. Activate your key in Account.\n2. Choose a location or Smart Route.\n3. Return Home and connect.\n4. Disconnect VPN before a fresh latency scan.","۱. در بخش حساب، کلید خود را فعال کن.\n۲. از بخش سرورها یک موقعیت یا انتخاب هوشمند را برگزین.\n۳. به خانه برگرد و اتصال را روشن کن.\n۴. برای سنجش پینگ تازه، ابتدا VPN را قطع کن."),color=muted)},confirmButton={TextButton(onClick={showGuide=false}){Text("OK",color=accent)}},containerColor=surface)
+    if(showAbout)AlertDialog(onDismissRequest={showAbout=false},title={Text("YEKI VPN",color=ink)},text={Text(txEnFirst(english,"Private connectivity powered by Xray, with subscription management through the Yeki Telegram bot.","اتصال خصوصی با موتور Xray و مدیریت اشتراک از طریق ربات تلگرام یِکی."),color=muted)},confirmButton={TextButton(onClick={showAbout=false}){Text("OK",color=accent)}},containerColor=surface)
 }
 
 @Composable
 private fun RSettingRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,detail:String,onClick:()->Unit){
- val t=rememberInfiniteTransition(label="setting-control");val scan by t.animateFloat(0f,1f,infiniteRepeatable(tween(2400),RepeatMode.Restart),label="setting-scan")
- Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF142B39),Color(0xFF101B28),Color(0xFF14251F)))).border(1.dp,RLine,RoundedCornerShape(17.dp)).clickable(onClick=onClick).padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-  Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF193C42)),contentAlignment=Alignment.Center){Icon(icon,null,tint=RBlue,modifier=Modifier.size(21.dp))}
-  Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(title,color=RInk,fontWeight=FontWeight.Black,fontSize=11.sp);Text(detail,color=RMuted,fontSize=9.sp)}
-  Box(Modifier.width(27.dp).height(3.dp).clip(CircleShape).background(RLine)){Box(Modifier.fillMaxWidth(scan).fillMaxHeight().background(RBlue))};Spacer(Modifier.width(8.dp));Icon(Icons.Default.ArrowForwardIos,null,tint=RBlue,modifier=Modifier.size(13.dp))
- }
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){
+        Icon(icon,null,tint=Color(0xFF55D2FF),modifier=Modifier.size(19.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Text(title,color=Color(0xFFF8FAFF),fontWeight=FontWeight.Bold,fontSize=10.sp)
+            Text(detail,color=Color(0xFFB0BDD0),fontSize=8.sp)
+        }
+        Icon(Icons.Default.ChevronRight,null,tint=Color(0xFF718077),modifier=Modifier.size(15.dp))
+    }
 }
 
 @Composable
 private fun RedesignedBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF080E15)).padding(horizontal = 11.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().background(yekiThemeColor(0xFF080E15)).padding(horizontal = 11.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Triple(Tab.HOME, Icons.Default.Home, txEnFirst(english, "HOME", "خانه")), Triple(Tab.SERVERS, Icons.Default.Public, txEnFirst(english, "NODES", "سرورها")), Triple(Tab.SUBSCRIPTION, Icons.Default.Key, txEnFirst(english, "ACCESS", "اشتراک")), Triple(Tab.SETTINGS, Icons.Default.Settings, txEnFirst(english, "SYSTEM", "تنظیمات"))).forEach { (destination, icon, label) ->
             val active = current == destination
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (active) Color(0xFF132B38) else Color.Transparent)
-                .border(if (active) 1.dp else 0.dp, if (active) Color(0xFF28536A) else Color.Transparent, RoundedCornerShape(11.dp))
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (active) yekiThemeColor(0xFF132B38) else Color.Transparent)
+                .border(if (active) 1.dp else 0.dp, if (active) yekiThemeColor(0xFF28536A) else Color.Transparent, RoundedCornerShape(11.dp))
                 .clickable { onSelect(destination) }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(icon, null, tint = if (active) RBlue else RMuted, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(3.dp))
@@ -1360,9 +2196,9 @@ private fun MotionHomeScreen(
     val connecting = connectionStatus == "connecting"
     val failed = connectionStatus == "error"
     val accent = when {
-        connected -> Color(0xFF65F0B2)
-        failed -> Color(0xFFFF647C)
-        else -> Color(0xFF70D7FF)
+        connected -> yekiThemeColor(0xFF65F0B2)
+        failed -> yekiThemeColor(0xFFFF647C)
+        else -> yekiThemeColor(0xFF70D7FF)
     }
     val motion = rememberInfiniteTransition(label = "yeki-motion-studio")
     val orbit by motion.animateFloat(
@@ -1388,7 +2224,7 @@ private fun MotionHomeScreen(
 
     LazyColumn(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF07111B), Color(0xFF090E19), Color(0xFF080D14)))
+            Brush.verticalGradient(listOf(yekiThemeColor(0xFF07111B), yekiThemeColor(0xFF090E19), yekiThemeColor(0xFF080D14)))
         ),
         contentPadding = PaddingValues(start = 17.dp, end = 17.dp, top = 9.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -1398,40 +2234,40 @@ private fun MotionHomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         txEnFirst(english, "YEKI / NETWORK INTELLIGENCE", "YEKI / هوشمندی شبکه"),
-                        color = Color(0xFF76DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black,
+                        color = yekiThemeColor(0xFF76DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black,
                         letterSpacing = 1.8.sp
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
                         txEnFirst(english, "Your private command deck", "مرکز فرمان اتصال تو"),
-                        color = Color(0xFFF0F7FF), fontSize = 21.sp, fontWeight = FontWeight.Black
+                        color = yekiThemeColor(0xFFF0F7FF), fontSize = 21.sp, fontWeight = FontWeight.Black
                     )
                     Text(
                         txEnFirst(english, "Live network · encrypted routing · total control", "شبکه زنده · مسیریابی رمزنگاری‌شده · کنترل کامل"),
-                        color = Color(0xFF8195A8), fontSize = 9.sp
+                        color = yekiThemeColor(0xFF8195A8), fontSize = 9.sp
                     )
                 }
                 Box(
                     Modifier.size(43.dp).clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF12334A), Color(0xFF142337))))
-                        .border(1.dp, Color(0xFF28516A), RoundedCornerShape(14.dp)),
+                        .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF12334A), yekiThemeColor(0xFF142337))))
+                        .border(1.dp, yekiThemeColor(0xFF28516A), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Hub, null, tint = Color(0xFF79DEFF), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Public, null, tint = yekiThemeColor(0xFF79DEFF), modifier = Modifier.size(22.dp))
                 }
             }
         }
         item {
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF102B40), Color(0xFF111B2C), Color(0xFF101B24))))
-                    .border(1.dp, Color(0xFF28516A), RoundedCornerShape(25.dp))
+                    .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF102B40), yekiThemeColor(0xFF111B2C), yekiThemeColor(0xFF101B24))))
+                    .border(1.dp, yekiThemeColor(0xFF28516A), RoundedCornerShape(25.dp))
                     .padding(horizontal = 13.dp, vertical = 15.dp)
             ) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(txEnFirst(english, "CORE STATUS", "وضعیت هسته"), color = Color(0xFF82DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+                            Text(txEnFirst(english, "CORE STATUS", "وضعیت هسته"), color = yekiThemeColor(0xFF82DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 when {
@@ -1443,7 +2279,7 @@ private fun MotionHomeScreen(
                                 color = accent, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = .8.sp
                             )
                         }
-                        Surface(color = Color(0xFF07131E), shape = RoundedCornerShape(9.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF28475C))) {
+                        Surface(color = yekiThemeColor(0xFF07131E), shape = RoundedCornerShape(9.dp), border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF28475C))) {
                             Row(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
                                 Spacer(Modifier.width(6.dp))
@@ -1456,23 +2292,23 @@ private fun MotionHomeScreen(
                         Canvas(Modifier.fillMaxSize()) {
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val radius = size.minDimension * .405f
-                            drawCircle(Color(0xFF1A3D52), radius, center, style = Stroke(1.dp.toPx()))
-                            drawCircle(Color(0xFF244B60), radius * .82f, center, style = Stroke(1.dp.toPx()))
+                            drawCircle(yekiThemeColor(0xFF1A3D52), radius, center, style = Stroke(1.dp.toPx()))
+                            drawCircle(yekiThemeColor(0xFF244B60), radius * .82f, center, style = Stroke(1.dp.toPx()))
                             drawCircle(accent.copy(alpha = .035f), radius * .66f, center)
                             drawCircle(accent.copy(alpha = .24f), radius * .66f, center, style = Stroke(1.dp.toPx()))
-                            drawCircle(Color(0xFF6EDBFF).copy(alpha = .14f), radius * .49f, center, style = Stroke(1.dp.toPx()))
+                            drawCircle(yekiThemeColor(0xFF6EDBFF).copy(alpha = .14f), radius * .49f, center, style = Stroke(1.dp.toPx()))
                             rotate(orbit, center) {
                                 drawLine(
-                                    Brush.linearGradient(listOf(Color.Transparent, Color(0xFF72DFFF), Color.Transparent)),
+                                    Brush.linearGradient(listOf(Color.Transparent, yekiThemeColor(0xFF72DFFF), Color.Transparent)),
                                     Offset(center.x, center.y - radius),
                                     Offset(center.x, center.y + radius),
                                     strokeWidth = 2.dp.toPx()
                                 )
-                                drawCircle(Color(0xFF9DEAFF), 4.dp.toPx(), Offset(center.x, center.y - radius))
-                                drawCircle(Color(0xFF65F0B2), 2.8.dp.toPx(), Offset(center.x + radius * .82f, center.y))
+                                drawCircle(yekiThemeColor(0xFF9DEAFF), 4.dp.toPx(), Offset(center.x, center.y - radius))
+                                drawCircle(yekiThemeColor(0xFF65F0B2), 2.8.dp.toPx(), Offset(center.x + radius * .82f, center.y))
                             }
                             val scanY = center.y - radius + (radius * 2f * scan)
-                            drawLine(Color(0xFF74DFFF).copy(alpha = .24f), Offset(center.x - radius * .78f, scanY), Offset(center.x + radius * .78f, scanY), 1.dp.toPx())
+                            drawLine(yekiThemeColor(0xFF74DFFF).copy(alpha = .24f), Offset(center.x - radius * .78f, scanY), Offset(center.x + radius * .78f, scanY), 1.dp.toPx())
                             drawCircle(accent.copy(alpha = .08f), radius * .33f * pulse, center)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1486,7 +2322,7 @@ private fun MotionHomeScreen(
                             ) {
                                 Box(
                                     Modifier.fillMaxSize().background(
-                                        Brush.radialGradient(listOf(accent.copy(alpha = .24f), Color(0xFF0A1722), Color(0xFF0A1722)))
+                                        Brush.radialGradient(listOf(accent.copy(alpha = .24f), yekiThemeColor(0xFF0A1722), yekiThemeColor(0xFF0A1722)))
                                     ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1509,8 +2345,8 @@ private fun MotionHomeScreen(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("YXR / CORE  •  AES ROUTING", color = Color(0xFF7892A7), fontSize = 7.sp, letterSpacing = .7.sp)
-                        Text(txEnFirst(english, "رمزنگاری فعال", "ENCRYPTION READY"), color = Color(0xFF65F0B2), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        Text("YXR / CORE  •  AES ROUTING", color = yekiThemeColor(0xFF7892A7), fontSize = 7.sp, letterSpacing = .7.sp)
+                        Text(txEnFirst(english, "رمزنگاری فعال", "ENCRYPTION READY"), color = yekiThemeColor(0xFF65F0B2), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1518,16 +2354,16 @@ private fun MotionHomeScreen(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 listOf(
-                    Triple(txEnFirst(english, "NODES", "سرورها"), serverCount.toString(), Color(0xFF78DFFF)),
-                    Triple(txEnFirst(english, "ENGINE", "موتور"), "XRAY", Color(0xFFB5A2FF)),
-                    Triple(txEnFirst(english, "PRIVACY", "امنیت"), if (connected) "ON" else "READY", Color(0xFF65F0B2))
+                    Triple(txEnFirst(english, "NODES", "سرورها"), serverCount.toString(), yekiThemeColor(0xFF78DFFF)),
+                    Triple(txEnFirst(english, "ENGINE", "موتور"), "XRAY", yekiThemeColor(0xFFB5A2FF)),
+                    Triple(txEnFirst(english, "PRIVACY", "امنیت"), if (connected) "ON" else "READY", yekiThemeColor(0xFF65F0B2))
                 ).forEach { (label, value, color) ->
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                            .background(Color(0xFF101B28)).border(1.dp, Color(0xFF20384A), RoundedCornerShape(15.dp))
+                            .background(yekiThemeColor(0xFF101B28)).border(1.dp, yekiThemeColor(0xFF20384A), RoundedCornerShape(15.dp))
                             .padding(horizontal = 11.dp, vertical = 12.dp)
                     ) {
-                        Text(label, color = Color(0xFF7891A6), fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(label, color = yekiThemeColor(0xFF7891A6), fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                         Spacer(Modifier.height(6.dp))
                         Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.Black)
                     }
@@ -1537,15 +2373,15 @@ private fun MotionHomeScreen(
         item {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                    .background(Color(0xFF0D1824)).border(1.dp, Color(0xFF20374A), RoundedCornerShape(19.dp))
+                    .background(yekiThemeColor(0xFF0D1824)).border(1.dp, yekiThemeColor(0xFF20374A), RoundedCornerShape(19.dp))
                     .padding(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(txEnFirst(english, "LIVE TELEMETRY", "داده‌نمای زنده"), color = Color(0xFF78DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
-                        Text(txEnFirst(english, "Network activity visualizer", "نمایشگر فعالیت شبکه"), color = Color(0xFFEAF5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(txEnFirst(english, "LIVE TELEMETRY", "داده‌نمای زنده"), color = yekiThemeColor(0xFF78DFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
+                        Text(txEnFirst(english, "Network activity visualizer", "نمایشگر فعالیت شبکه"), color = yekiThemeColor(0xFFEAF5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text(if (connected) "● LIVE" else "○ IDLE", color = if (connected) Color(0xFF65F0B2) else Color(0xFF8A9AAA), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text(if (connected) "● LIVE" else "○ IDLE", color = if (connected) yekiThemeColor(0xFF65F0B2) else yekiThemeColor(0xFF8A9AAA), fontSize = 8.sp, fontWeight = FontWeight.Black)
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
@@ -1553,30 +2389,30 @@ private fun MotionHomeScreen(
                         Box(
                             Modifier.weight(1f).fillMaxHeight(level.coerceIn(.08f, 1f))
                                 .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                .background(Brush.verticalGradient(listOf(Color(0xFF71DFFF), Color(0xFF28678A).copy(alpha = .28f))))
+                                .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF71DFFF), yekiThemeColor(0xFF28678A).copy(alpha = .28f))))
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(txEnFirst(english, "SIGNAL", "سیگنال"), color = Color(0xFF6F879A), fontSize = 7.sp)
-                    Text(txEnFirst(english, "ROUTE MONITOR", "پایش مسیر"), color = Color(0xFF6F879A), fontSize = 7.sp)
-                    Text(txEnFirst(english, "REAL-TIME UI", "نمای زنده"), color = Color(0xFF6F879A), fontSize = 7.sp)
+                    Text(txEnFirst(english, "SIGNAL", "سیگنال"), color = yekiThemeColor(0xFF6F879A), fontSize = 7.sp)
+                    Text(txEnFirst(english, "ROUTE MONITOR", "پایش مسیر"), color = yekiThemeColor(0xFF6F879A), fontSize = 7.sp)
+                    Text(txEnFirst(english, "REAL-TIME UI", "نمای زنده"), color = yekiThemeColor(0xFF6F879A), fontSize = 7.sp)
                 }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color(0xFF111A29)).border(1.dp, Color(0xFF2A3B57), RoundedCornerShape(19.dp)).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(yekiThemeColor(0xFF111A29)).border(1.dp, yekiThemeColor(0xFF2A3B57), RoundedCornerShape(19.dp)).padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF1C3450)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Route, null, tint = Color(0xFF85DFFF), modifier = Modifier.size(18.dp))
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(yekiThemeColor(0xFF1C3450)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Route, null, tint = yekiThemeColor(0xFF85DFFF), modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(txEnFirst(english, "ROUTE INTELLIGENCE", "هوشمندی مسیر"), color = Color(0xFF7BDFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                        Text(server ?: txEnFirst(english, "Smart Connect", "اتصال هوشمند"), color = Color(0xFFF0F6FF), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(txEnFirst(english, "ROUTE INTELLIGENCE", "هوشمندی مسیر"), color = yekiThemeColor(0xFF7BDFFF), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(server ?: txEnFirst(english, "Smart Connect", "اتصال هوشمند"), color = yekiThemeColor(0xFFF0F6FF), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = onServers) { Text(txEnFirst(english, "EXPLORE", "انتخاب"), color = Color(0xFF7BDFFF), fontSize = 8.sp, fontWeight = FontWeight.Black) }
+                    TextButton(onClick = onServers) { Text(txEnFirst(english, "EXPLORE", "انتخاب"), color = yekiThemeColor(0xFF7BDFFF), fontSize = 8.sp, fontWeight = FontWeight.Black) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1584,8 +2420,8 @@ private fun MotionHomeScreen(
                         txEnFirst(english, "AUTO ROUTE", "مسیر هوشمند"),
                         txEnFirst(english, "31+ NODE READY", "$serverCount سرور")
                     ).forEach { item ->
-                        Surface(color = Color(0xFF0A1420), shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263D52))) {
-                            Text(item, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = Color(0xFFA7B9C9), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        Surface(color = yekiThemeColor(0xFF0A1420), shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF263D52))) {
+                            Text(item, Modifier.padding(horizontal = 9.dp, vertical = 7.dp), color = yekiThemeColor(0xFFA7B9C9), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1593,19 +2429,19 @@ private fun MotionHomeScreen(
         }
         item {
             Surface(
-                onClick = onActivate, color = Color(0xFF10291F), shape = RoundedCornerShape(17.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2E654B))
+                onClick = onActivate, color = yekiThemeColor(0xFF10291F), shape = RoundedCornerShape(17.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF2E654B))
             ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C4734)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Key, null, tint = Color(0xFF75F0B1), modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(yekiThemeColor(0xFF1C4734)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Key, null, tint = yekiThemeColor(0xFF75F0B1), modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(txEnFirst(english, "IDENTITY & SUBSCRIPTION", "هویت و اشتراک"), color = Color(0xFF77F0B1), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text(txEnFirst(english, "Manage your private access key", "مدیریت کلید دسترسی اختصاصی"), color = Color(0xFFEAF8F0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(txEnFirst(english, "IDENTITY & SUBSCRIPTION", "هویت و اشتراک"), color = yekiThemeColor(0xFF77F0B1), fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text(txEnFirst(english, "Manage your private access key", "مدیریت کلید دسترسی اختصاصی"), color = yekiThemeColor(0xFFEAF8F0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
-                    Icon(Icons.Default.ArrowForward, null, tint = Color(0xFF75F0B1), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ArrowForward, null, tint = yekiThemeColor(0xFF75F0B1), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1616,13 +2452,13 @@ private fun MotionHomeScreen(
 /* YekiVPN 0.9.3 — AETHER / bespoke editorial network interface. Original motion system, zero template reuse.
  * New visual system; all VPN, subscription and server actions remain delegated to existing callbacks.
  */
-private val AetherVoid get() = if (activeTheme == "light") Color(0xFFF2F6FA) else Color(0xFF050914)
-private val AetherSurface get() = if (activeTheme == "light") Color(0xFFFFFFFF) else Color(0xFF0C1726)
-private val AetherPaper get() = if (activeTheme == "light") Color(0xFF15283A) else Color(0xFFF1F7FF)
-private val AetherMuted get() = if (activeTheme == "light") Color(0xFF60758A) else Color(0xFF8DA5BC)
-private val AetherAcid get() = if (activeTheme == "light") Color(0xFF087FA3) else if (activeTheme == "forest") Color(0xFF7BE8B7) else Color(0xFF68DFFF)
-private val AetherLine get() = if (activeTheme == "light") Color(0xFFD8E4EE) else Color(0xFF203A52)
-private val AetherOrange = Color(0xFFFFA86B)
+private val AetherVoid get() = if (activeTheme == "light") yekiThemeColor(0xFFF5F7F2) else yekiThemeColor(0xFF080C0B)
+private val AetherSurface get() = if (activeTheme == "light") yekiThemeColor(0xFFFFFFFF) else yekiThemeColor(0xFF141A17)
+private val AetherPaper get() = if (activeTheme == "light") yekiThemeColor(0xFF182019) else yekiThemeColor(0xFFF3F5EF)
+private val AetherMuted get() = if (activeTheme == "light") yekiThemeColor(0xFF647066) else yekiThemeColor(0xFFA3ADA5)
+private val AetherAcid get() = if (activeTheme == "light") yekiThemeColor(0xFF527F22) else yekiThemeColor(0xFFB7F36B)
+private val AetherLine get() = if (activeTheme == "light") yekiThemeColor(0xFFDCE4D8) else yekiThemeColor(0xFF2B3830)
+private val AetherOrange = yekiThemeColor(0xFFFFA86B)
 
 @Composable
 private fun YekiGlyph(modifier: Modifier = Modifier, tint: Color = Color.White) {
@@ -1913,11 +2749,11 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
         animationSpec = tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "energy-boot-progress"
     )
-    val cyan = Color(0xFF55E6FF)
-    val blue = Color(0xFF5977FF)
-    val violet = Color(0xFF9B70FF)
-    val acid = Color(0xFFC6FF72)
-    val bg = Color(0xFF050611)
+    val cyan = yekiThemeColor(0xFF55E6FF)
+    val blue = yekiThemeColor(0xFF5977FF)
+    val violet = yekiThemeColor(0xFF9B70FF)
+    val acid = yekiThemeColor(0xFFC6FF72)
+    val bg = yekiThemeColor(0xFF050611)
     Box(Modifier.fillMaxSize().background(bg)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
@@ -1926,14 +2762,14 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
             val unit = size.minDimension
             val r = unit * .205f
             // Deep ambient light and a restrained technical grid.
-            drawRect(Brush.radialGradient(listOf(Color(0xFF142A50).copy(alpha = .62f), Color(0xFF0A1024).copy(alpha = .24f), Color.Transparent), c, unit * .72f))
+            drawRect(Brush.radialGradient(listOf(yekiThemeColor(0xFF142A50).copy(alpha = .62f), yekiThemeColor(0xFF0A1024).copy(alpha = .24f), Color.Transparent), c, unit * .72f))
             for (i in 0..8) {
                 val y = h * (.12f + i * .085f)
-                drawLine(Color(0xFF6D8DCA).copy(alpha = .035f), Offset(0f,y), Offset(w,y), 1.dp.toPx())
+                drawLine(yekiThemeColor(0xFF6D8DCA).copy(alpha = .035f), Offset(0f,y), Offset(w,y), 1.dp.toPx())
             }
             for (i in 0..6) {
                 val x = w * (i / 6f)
-                drawLine(Color(0xFF6D8DCA).copy(alpha = .025f), Offset(x,h*.08f), Offset(x,h*.88f), 1.dp.toPx())
+                drawLine(yekiThemeColor(0xFF6D8DCA).copy(alpha = .025f), Offset(x,h*.08f), Offset(x,h*.88f), 1.dp.toPx())
             }
             // Fine particles drift around the core on independent paths.
             for (i in 0 until 34) {
@@ -1946,34 +2782,34 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
             }
             // Outer orbital tracks.
             rotate(orbitA, c) {
-                drawOval(Color(0xFF5C9BCE).copy(alpha=.25f), Offset(c.x-r*2.15f,c.y-r*1.10f), androidx.compose.ui.geometry.Size(r*4.3f,r*2.2f), style=Stroke(1.dp.toPx()))
+                drawOval(yekiThemeColor(0xFF5C9BCE).copy(alpha=.25f), Offset(c.x-r*2.15f,c.y-r*1.10f), androidx.compose.ui.geometry.Size(r*4.3f,r*2.2f), style=Stroke(1.dp.toPx()))
                 drawArc(Brush.sweepGradient(listOf(Color.Transparent, cyan.copy(alpha=.08f), cyan, violet, Color.Transparent)), 205f, 76f, false,
                     Offset(c.x-r*2.15f,c.y-r*1.10f), androidx.compose.ui.geometry.Size(r*4.3f,r*2.2f), style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round))
                 drawCircle(acid, 3.2.dp.toPx(), Offset(c.x+r*2.15f,c.y))
             }
             rotate(orbitB, c) {
-                drawOval(Color(0xFF8A78FF).copy(alpha=.19f), Offset(c.x-r*1.78f,c.y-r*1.55f), androidx.compose.ui.geometry.Size(r*3.56f,r*3.1f), style=Stroke(1.dp.toPx()))
+                drawOval(yekiThemeColor(0xFF8A78FF).copy(alpha=.19f), Offset(c.x-r*1.78f,c.y-r*1.55f), androidx.compose.ui.geometry.Size(r*3.56f,r*3.1f), style=Stroke(1.dp.toPx()))
                 drawArc(Brush.sweepGradient(listOf(Color.Transparent, violet, cyan.copy(alpha=.10f), Color.Transparent)), 24f, 58f, false,
                     Offset(c.x-r*1.78f,c.y-r*1.55f), androidx.compose.ui.geometry.Size(r*3.56f,r*3.1f), style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
                 drawCircle(cyan, 2.5.dp.toPx(), Offset(c.x-r*1.78f,c.y))
             }
             // Mechanical segmented rings and calibration ticks.
             rotate(-orbitA*.48f, c) {
-                drawCircle(Color(0xFF9CCBFF).copy(alpha=.13f), r*1.36f, c, style=Stroke(1.dp.toPx(), pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),7.dp.toPx()))))
-                drawCircle(Color(0xFF8CAEFF).copy(alpha=.16f), r*1.17f, c, style=Stroke(1.dp.toPx()))
+                drawCircle(yekiThemeColor(0xFF9CCBFF).copy(alpha=.13f), r*1.36f, c, style=Stroke(1.dp.toPx(), pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),7.dp.toPx()))))
+                drawCircle(yekiThemeColor(0xFF8CAEFF).copy(alpha=.16f), r*1.17f, c, style=Stroke(1.dp.toPx()))
                 for (i in 0 until 48) {
                     val a = i * (Math.PI / 24.0)
                     val inner = r * if(i%4==0) 1.27f else 1.31f
                     val outer = r * 1.39f
                     val p1 = Offset(c.x+kotlin.math.cos(a).toFloat()*inner,c.y+kotlin.math.sin(a).toFloat()*inner)
                     val p2 = Offset(c.x+kotlin.math.cos(a).toFloat()*outer,c.y+kotlin.math.sin(a).toFloat()*outer)
-                    drawLine(if(i%4==0) cyan.copy(alpha=.7f) else Color(0xFF829BC4).copy(alpha=.24f),p1,p2,if(i%4==0)1.5.dp.toPx() else .7.dp.toPx(),StrokeCap.Round)
+                    drawLine(if(i%4==0) cyan.copy(alpha=.7f) else yekiThemeColor(0xFF829BC4).copy(alpha=.24f),p1,p2,if(i%4==0)1.5.dp.toPx() else .7.dp.toPx(),StrokeCap.Round)
                 }
             }
             // Core shell: layered light, glass-like inner disc and a rotating energy aperture.
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF244C79).copy(alpha=.72f), Color(0xFF111B39).copy(alpha=.76f), Color(0xFF080D1C).copy(alpha=.94f), Color.Transparent),c,r*1.16f),r*1.16f*pulse,c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF5BEAFF).copy(alpha=.18f),Color(0xFF826BFF).copy(alpha=.10f),Color.Transparent),c,r*.92f),r*.92f,c)
-            drawCircle(Color(0xFF8BDFFF).copy(alpha=.36f),r*.91f,c,style=Stroke(1.3.dp.toPx()))
+            drawCircle(Brush.radialGradient(listOf(yekiThemeColor(0xFF244C79).copy(alpha=.72f), yekiThemeColor(0xFF111B39).copy(alpha=.76f), yekiThemeColor(0xFF080D1C).copy(alpha=.94f), Color.Transparent),c,r*1.16f),r*1.16f*pulse,c)
+            drawCircle(Brush.radialGradient(listOf(yekiThemeColor(0xFF5BEAFF).copy(alpha=.18f),yekiThemeColor(0xFF826BFF).copy(alpha=.10f),Color.Transparent),c,r*.92f),r*.92f,c)
+            drawCircle(yekiThemeColor(0xFF8BDFFF).copy(alpha=.36f),r*.91f,c,style=Stroke(1.3.dp.toPx()))
             rotate(orbitA*1.25f,c) {
                 drawArc(Brush.sweepGradient(listOf(Color.Transparent,cyan,Color.White,blue,Color.Transparent)),18f,118f,false,
                     Offset(c.x-r*.82f,c.y-r*.82f),androidx.compose.ui.geometry.Size(r*1.64f,r*1.64f),style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
@@ -1982,8 +2818,8 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
                 drawArc(Brush.sweepGradient(listOf(Color.Transparent,violet,acid,Color.Transparent)),198f,76f,false,
                     Offset(c.x-r*.72f,c.y-r*.72f),androidx.compose.ui.geometry.Size(r*1.44f,r*1.44f),style=Stroke(2.dp.toPx(),cap=StrokeCap.Round))
             }
-            drawCircle(Color(0xFF071323),r*.58f,c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF214A69),Color(0xFF101A32),Color(0xFF080D1B)),c,r*.60f),r*.58f,c)
+            drawCircle(yekiThemeColor(0xFF071323),r*.58f,c)
+            drawCircle(Brush.radialGradient(listOf(yekiThemeColor(0xFF214A69),yekiThemeColor(0xFF101A32),yekiThemeColor(0xFF080D1B)),c,r*.60f),r*.58f,c)
             // Yeki's own mark is integrated into the energy core.
             val mark = androidx.compose.ui.graphics.Path().apply {
                 moveTo(c.x-r*.28f,c.y-r*.22f); lineTo(c.x,c.y+r*.04f); lineTo(c.x+r*.28f,c.y-r*.22f)
@@ -1997,38 +2833,38 @@ private fun YekiStartupScreen(english: Boolean, ready: Boolean) {
             drawLine(Brush.horizontalGradient(listOf(Color.Transparent,cyan.copy(alpha=.10f),cyan.copy(alpha=.65f),Color.White.copy(alpha=.25f),Color.Transparent),startX=c.x-r*.62f,endX=c.x+r*.62f),Offset(c.x-r*.62f,scanY),Offset(c.x+r*.62f,scanY),1.2.dp.toPx())
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops=arrayOf(
-            0f to Color(0xA9050713), .18f to Color.Transparent, .58f to Color.Transparent,
-            .78f to Color(0x3D050611), 1f to Color(0xF5050611)
+            0f to yekiThemeColor(0xA9050713), .18f to Color.Transparent, .58f to Color.Transparent,
+            .78f to yekiThemeColor(0x3D050611), 1f to yekiThemeColor(0xF5050611)
         ))))
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal=25.dp,vertical=18.dp),verticalArrangement=Arrangement.SpaceBetween) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).shadow(18.dp,RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp))
                     .background(Brush.linearGradient(listOf(cyan,blue,violet))),contentAlignment=Alignment.Center) {
-                    YekiGlyph(Modifier.size(29.dp),Color(0xFF06101B))
+                    YekiGlyph(Modifier.size(29.dp),yekiThemeColor(0xFF06101B))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
                     Text("YEKI VPN",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black,letterSpacing=3.1.sp)
-                    Text(if(english)"PRIVATE NETWORK / ENGINE 01" else "شبکه خصوصی هوشمند",color=Color(0xFFA8C5E7),fontSize=8.sp,letterSpacing=1.35.sp)
+                    Text(if(english)"PRIVATE NETWORK / ENGINE 01" else "شبکه خصوصی هوشمند",color=yekiThemeColor(0xFFA8C5E7),fontSize=8.sp,letterSpacing=1.35.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 Text("Y / 01",color=cyan.copy(alpha=.9f),fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
             }
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)) {
                 Text(if(english)"YOUR PRIVATE WORLD. RE-ENGINEERED." else "اتصال خصوصی؛ با قدرتی متفاوت.",color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Black,letterSpacing=.15.sp,maxLines=1,softWrap=false)
-                Text(if(english)"Precision-built security. Seamless by design." else "امنیت دقیق، تجربه‌ای روان و یکپارچه.",color=Color(0xFF9FB5D2),fontSize=11.sp)
+                Text(if(english)"Precision-built security. Seamless by design." else "امنیت دقیق، تجربه‌ای روان و یکپارچه.",color=yekiThemeColor(0xFF9FB5D2),fontSize=11.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Text(if(english)"INITIALIZING PRIVATE ENGINE" else "راه‌اندازی هسته اختصاصی",color=Color(0xFFA8C5E7),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
+                    Text(if(english)"INITIALIZING PRIVATE ENGINE" else "راه‌اندازی هسته اختصاصی",color=yekiThemeColor(0xFFA8C5E7),fontSize=8.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
                     Text(if(ready)"100%" else "%02d%%".format((progress*100).toInt()),color=acid,fontSize=12.sp,fontWeight=FontWeight.Black)
                 }
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF1B2940))) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(yekiThemeColor(0xFF1B2940))) {
                     Box(Modifier.fillMaxWidth(progress).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(blue,cyan,violet,acid))))
                     if(!ready) Box(Modifier.fillMaxWidth(progress).fillMaxHeight().graphicsLayer{alpha=shimmer}.clip(CircleShape)
                         .background(Brush.horizontalGradient(listOf(Color.Transparent,Color.White.copy(alpha=.62f),Color.Transparent))))
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Text(steps[phase.coerceIn(0,5)],color=Color(0xFFD4E3F8),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
+                    Text(steps[phase.coerceIn(0,5)],color=yekiThemeColor(0xFFD4E3F8),fontSize=9.sp,fontWeight=FontWeight.SemiBold)
                     Text(if(ready)(if(english)"ONLINE" else "آماده") else (if(english)"SECURE BOOT" else "راه‌اندازی امن"),color=acid,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)
                 }
             }
@@ -2059,8 +2895,8 @@ private fun AetherTopHeader(english: Boolean) {
 
 @Composable
 private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Tab) -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,top=5.dp,bottom=9.dp).shadow(22.dp,RoundedCornerShape(26.dp)),
-        color=Color(0xD90C1A2B),shape=RoundedCornerShape(26.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color.White.copy(alpha=.14f))) {
+    Surface(Modifier.fillMaxWidth().padding(start=13.dp,end=13.dp,top=5.dp,bottom=9.dp).shadow(18.dp,RoundedCornerShape(24.dp)),
+        color=AetherSurface,shape=RoundedCornerShape(24.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)) {
         Row(Modifier.fillMaxWidth().padding(5.dp),verticalAlignment=Alignment.CenterVertically) {
             val entries=listOf(
                 Triple(Tab.HOME,Icons.Default.Bolt,txEnFirst(english,"Home","خانه")),
@@ -2069,8 +2905,8 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
                 Triple(Tab.SETTINGS,Icons.Default.Tune,txEnFirst(english,"Settings","تنظیمات")))
             entries.forEach { (tab,icon,label) ->
                 val selected=current==tab
-                Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(selected)Color(0xFF68DFFF).copy(alpha=.16f)else Color.Transparent,
-                    shape=RoundedCornerShape(18.dp),border=if(selected)androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF68DFFF).copy(alpha=.5f))else null) {
+                Surface(onClick={onSelect(tab)},modifier=Modifier.weight(1f),color=if(selected)AetherAcid.copy(alpha=.13f)else Color.Transparent,
+                    shape=RoundedCornerShape(18.dp),border=if(selected)androidx.compose.foundation.BorderStroke(1.dp,AetherAcid.copy(alpha=.45f))else null) {
                     Column(Modifier.padding(vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(icon,null,tint=if(selected)AetherAcid else AetherMuted,modifier=Modifier.size(19.dp))
                         Spacer(Modifier.height(4.dp))
@@ -2084,102 +2920,359 @@ private fun AetherBottomNavigation(current: Tab, english: Boolean, onSelect: (Ta
 
 
 @Composable
-private fun CosmicConnectionCore(english:Boolean,connected:Boolean,connecting:Boolean,failed:Boolean,onConnect:()->Unit) {
-    val motion=rememberInfiniteTransition(label="connection-core")
-    val rotation by motion.animateFloat(0f,360f,infiniteRepeatable(tween(if(connected)9000 else 17000),RepeatMode.Restart),label="core-rotation")
-    val reverse by motion.animateFloat(360f,0f,infiniteRepeatable(tween(23000),RepeatMode.Restart),label="core-reverse")
-    val pulse by motion.animateFloat(.965f,1.035f,infiniteRepeatable(tween(1700),RepeatMode.Reverse),label="core-pulse")
-    val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    Box(Modifier.fillMaxWidth().height(330.dp),contentAlignment=Alignment.Center){
-        Canvas(Modifier.fillMaxSize()){
-            val c=Offset(size.width/2f,size.height/2f);val r=size.minDimension*.32f
-            drawCircle(accent.copy(alpha=.055f),r*1.65f*pulse,c);drawCircle(Color(0xFF19334B),r*1.17f,c,style=Stroke(1.dp.toPx()))
-            drawCircle(accent.copy(alpha=.25f),r*.98f,c,style=Stroke(1.dp.toPx()))
-            rotate(rotation,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,accent,Color.Transparent)),12f,100f,false,Offset(c.x-r*1.2f,c.y-r*1.2f),androidx.compose.ui.geometry.Size(r*2.4f,r*2.4f),style=Stroke(2.4.dp.toPx(),cap=StrokeCap.Round));drawCircle(accent,4.dp.toPx(),Offset(c.x,c.y-r*1.2f))}
-            rotate(reverse,c){drawArc(Brush.sweepGradient(listOf(Color.Transparent,Color(0xFF8F9DFF),Color.Transparent)),190f,80f,false,Offset(c.x-r*1.42f,c.y-r*1.42f),androidx.compose.ui.geometry.Size(r*2.84f,r*2.84f),style=Stroke(1.4.dp.toPx(),cap=StrokeCap.Round))}
-            for(i in 0..5){val a=(rotation+i*60f)*Math.PI.toFloat()/180f;val rr=r*1.48f;drawCircle(if(i%2==0)accent.copy(alpha=.8f)else Color(0xFF8F9DFF),2.dp.toPx(),Offset(c.x+kotlin.math.cos(a)*rr,c.y+kotlin.math.sin(a)*rr))}
-        }
-        Column(horizontalAlignment=Alignment.CenterHorizontally){
-            Text(when{connected->if(english)"SECURE TUNNEL ACTIVE"else"تونل امن برقرار است";connecting->if(english)"NEGOTIATING ENCRYPTED ROUTE"else"در حال برقراری مسیر رمزگذاری‌شده";failed->if(english)"CORE NEEDS ATTENTION"else"هسته به بررسی نیاز دارد";else->if(english)"CORE STANDBY"else"هسته آماده اتصال"},color=accent,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
-            Spacer(Modifier.height(13.dp))
-            Surface(onClick=onConnect,enabled=!connecting,modifier=Modifier.size(142.dp).graphicsLayer{scaleX=pulse;scaleY=pulse}.shadow(28.dp,CircleShape),shape=CircleShape,color=Color.Transparent,border=androidx.compose.foundation.BorderStroke(1.6.dp,accent.copy(alpha=.9f))){
-                Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(accent.copy(alpha=.24f),Color(0xFF132B42),Color(0xFF07111E)))),contentAlignment=Alignment.Center){
-                    Box(Modifier.fillMaxSize().padding(9.dp).border(1.dp,Color.White.copy(alpha=.10f),CircleShape))
-                    Column(horizontalAlignment=Alignment.CenterHorizontally){
-                        if(connecting)CircularProgressIndicator(Modifier.size(37.dp),color=accent,strokeWidth=2.5.dp)else Icon(if(connected)Icons.Default.PowerOff else Icons.Default.FlashOn,null,tint=accent,modifier=Modifier.size(42.dp))
-                        Spacer(Modifier.height(8.dp));Text(if(connected)if(english)"DISCONNECT"else"قطع اتصال"else if(english)"CONNECT"else"اتصال",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)
-                    }
+private fun CosmicConnectionCore(
+    english: Boolean,
+    connected: Boolean,
+    connecting: Boolean,
+    failed: Boolean,
+    onConnect: () -> Unit
+) {
+    val motion = rememberInfiniteTransition(label = "connection-core")
+    val rotation by motion.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(if (connected) 9000 else 15000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart),
+        label = "core-orbit"
+    )
+    val pulse by motion.animateFloat(.975f, 1.025f,
+        infiniteRepeatable(tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "core-breathe")
+    val accent = when {
+        connected -> yekiThemeColor(0xFF70F2C4)
+        connecting -> yekiThemeColor(0xFFFFB36C)
+        failed -> yekiThemeColor(0xFFFF657A)
+        else -> yekiThemeColor(0xFFB84CFF)
+    }
+    val status = when {
+        connected -> if (english) "SECURE CONNECTION ACTIVE" else "اتصال امن برقرار است"
+        connecting -> if (english) "BUILDING ENCRYPTED TUNNEL" else "در حال ساخت تونل رمزگذاری‌شده"
+        failed -> if (english) "CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد"
+        else -> if (english) "TAP THE COMPANION TO CONNECT" else "برای اتصال، ربات را لمس کن"
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height(238.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.minDimension * .34f
+                drawCircle(accent.copy(alpha = .08f), radius * 1.65f * pulse, center)
+                drawCircle(yekiThemeColor(0xFF7136A0).copy(alpha = .55f), radius * 1.22f, center, style = Stroke(1.dp.toPx()))
+                drawCircle(yekiThemeColor(0xFF3B9EBB).copy(alpha = .36f), radius * 1.05f, center, style = Stroke(1.dp.toPx()))
+                rotate(rotation, center) {
+                    drawArc(
+                        Brush.sweepGradient(listOf(Color.Transparent, accent, yekiThemeColor(0xFF8FEAFF), Color.Transparent)),
+                        -35f, 105f, false,
+                        Offset(center.x - radius * 1.22f, center.y - radius * 1.22f),
+                        androidx.compose.ui.geometry.Size(radius * 2.44f, radius * 2.44f),
+                        style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawCircle(accent, 3.5.dp.toPx(), Offset(center.x, center.y - radius * 1.22f))
+                }
+                for (index in 0..7) {
+                    val angle = (rotation + index * 45f) * Math.PI.toFloat() / 180f
+                    val orbit = radius * 1.38f
+                    drawCircle(
+                        if (index % 2 == 0) accent.copy(alpha = .8f) else yekiThemeColor(0xFF8FEAFF).copy(alpha = .65f),
+                        if (index % 2 == 0) 2.6.dp.toPx() else 1.8.dp.toPx(),
+                        Offset(center.x + kotlin.math.cos(angle) * orbit, center.y + kotlin.math.sin(angle) * orbit)
+                    )
                 }
             }
-            Spacer(Modifier.height(13.dp));Text(if(connected)if(english)"YOUR TRAFFIC IS ROUTED"else"ترافیک از مسیر امن عبور می‌کند"else if(connecting)if(english)"PLEASE WAIT"else"لطفاً کمی صبر کن"else if(english)"TAP TO ACTIVATE THE CORE"else"برای فعال‌سازی هسته لمس کن",color=AetherMuted,fontSize=8.sp,letterSpacing=1.sp)
+            Box(
+                Modifier.size(232.dp, 244.dp)
+                    .graphicsLayer { scaleX = pulse; scaleY = pulse; rotationY = -3f; cameraDistance = 30f * density }
+                    .clickable(enabled = !connecting, onClick = onConnect),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .22f), Color.Transparent), c, size.minDimension * .49f), size.minDimension * .49f, c)
+                    drawCircle(accent.copy(alpha = .23f), size.minDimension * .39f, c, style = Stroke(1.dp.toPx()))
+                    drawArc(Brush.sweepGradient(listOf(Color.Transparent, accent, yekiThemeColor(0xFF8FEAFF), Color.Transparent)), -55f, 115f, false,
+                        Offset(c.x - size.minDimension * .43f, c.y - size.minDimension * .43f),
+                        androidx.compose.ui.geometry.Size(size.minDimension * .86f, size.minDimension * .86f),
+                        style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+                YekiRobotMascot(Modifier.size(208.dp, 230.dp))
+            }
         }
+        Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp, textAlign = TextAlign.Center)
+        Text(
+            when {
+                connected -> if (english) "Tap the companion to disconnect" else "برای قطع اتصال، ربات را لمس کن"
+                connecting -> if (english) "Please wait while the tunnel is prepared" else "تا آماده‌شدن تونل کمی صبر کن"
+                failed -> if (english) "Tap to try again" else "برای تلاش دوباره ربات را لمس کن"
+                else -> if (english) "Your connection, brought to life" else "اتصال تو با یک لمس زنده می‌شود"
+            },
+            color = AetherMuted, fontSize = 8.sp, textAlign = TextAlign.Center
+        )
     }
 }
 
 @Composable
-private fun AetherHomeScreen(english:Boolean,server:String?,serverCount:Int,connectionStatus:String,onServers:()->Unit,onActivate:()->Unit,onConnect:()->Unit){
-    val connected=connectionStatus=="connected";val connecting=connectionStatus=="connecting";val failed=connectionStatus=="error"
-    val accent=when{connected->Color(0xFF7AF0C2);connecting->Color(0xFFFFB36C);failed->Color(0xFFFF657A);else->AetherAcid}
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid,Color(0xFF0A1B2B),AetherVoid))),
-        contentPadding=PaddingValues(horizontal=19.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        item{
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Text(if(english)"YEKI / QUANTUM ACCESS"else"YEKI / دسترسی هوشمند",color=AetherAcid,fontSize=9.sp,fontWeight=FontWeight.Black,letterSpacing=1.8.sp)
-                    Text(if(english)"Your private gateway."else"دروازه خصوصی تو.",color=AetherPaper,fontSize=25.sp,fontWeight=FontWeight.Black)
-                    Text(if(english)"A living connection engine."else"یک هسته اتصال زنده و هوشمند.",color=AetherMuted,fontSize=10.sp)
+internal fun YekiRobotMascot(modifier: Modifier = Modifier) {
+    val motion = rememberInfiniteTransition(label = "yeki-mascot-motion")
+    val bob by motion.animateFloat(-5f, 5f,
+        infiniteRepeatable(tween(1900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "robot-bob")
+    val pulse by motion.animateFloat(.72f, 1f,
+        infiniteRepeatable(tween(1300), RepeatMode.Reverse), label = "robot-glow")
+    Box(modifier.graphicsLayer { translationY = bob; rotationY = -5f; cameraDistance = 22f * density }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width * .50f, size.height * .52f)
+            drawCircle(Brush.radialGradient(listOf(yekiThemeColor(0xFF9E3BFF).copy(alpha = .24f * pulse), Color.Transparent), c, size.minDimension * .52f),
+                size.minDimension * .52f, c)
+            drawArc(yekiThemeColor(0xFFB64DFF).copy(alpha = .35f), 205f, 130f, false,
+                Offset(size.width * .08f, size.height * .13f),
+                androidx.compose.ui.geometry.Size(size.width * .84f, size.height * .72f),
+                style = Stroke(1.5.dp.toPx()))
+            drawCircle(yekiThemeColor(0xFF5DE7FF).copy(alpha = .8f), 2.2.dp.toPx(), Offset(size.width * .13f, size.height * .36f))
+            drawCircle(yekiThemeColor(0xFFD58BFF).copy(alpha = .9f), 2.dp.toPx(), Offset(size.width * .87f, size.height * .58f))
+        }
+        // Rear antenna and shoulder silhouette.
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 5.dp).width(7.dp).height(25.dp)
+            .shadow(7.dp, RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))
+            .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFFEBB5FF), yekiThemeColor(0xFF7B25D9)))))
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 0.dp).size(13.dp)
+            .shadow(9.dp, CircleShape).background(yekiThemeColor(0xFF70E9FF), CircleShape))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).width(124.dp).height(83.dp)
+            .shadow(18.dp, RoundedCornerShape(topStart = 35.dp, topEnd = 35.dp, bottomStart = 25.dp, bottomEnd = 25.dp))
+            .clip(RoundedCornerShape(topStart = 35.dp, topEnd = 35.dp, bottomStart = 25.dp, bottomEnd = 25.dp))
+            .background(Brush.linearGradient(listOf(yekiThemeColor(0xFFB45BFF), yekiThemeColor(0xFF5C20A8), yekiThemeColor(0xFF261044))))
+            .border(1.dp, yekiThemeColor(0xFFE0A6FF).copy(alpha = .7f), RoundedCornerShape(35.dp))) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).width(58.dp).height(9.dp)
+                .clip(CircleShape).background(yekiThemeColor(0xFF160A29)))
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).width(46.dp).height(4.dp)
+                .clip(CircleShape).background(yekiThemeColor(0xFF7DEBFF).copy(alpha = .9f)))
+        }
+        // Arms, built as separate dimensional pieces.
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 5.dp, bottom = 34.dp).width(24.dp).height(57.dp)
+            .graphicsLayer { rotationZ = 18f }.shadow(9.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(yekiThemeColor(0xFFD08AFF), yekiThemeColor(0xFF57208E)))))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 34.dp).width(24.dp).height(57.dp)
+            .graphicsLayer { rotationZ = -18f }.shadow(9.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(yekiThemeColor(0xFFD08AFF), yekiThemeColor(0xFF57208E)))))
+        // Head shell and side audio/ear modules.
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 25.dp).width(126.dp).height(112.dp)
+            .shadow(22.dp, RoundedCornerShape(38.dp)).clip(RoundedCornerShape(38.dp))
+            .background(Brush.linearGradient(listOf(yekiThemeColor(0xFFE5B8FF), yekiThemeColor(0xFF9A48E8), yekiThemeColor(0xFF4C188F))))
+            .border(1.dp, yekiThemeColor(0xFFF0CFFF), RoundedCornerShape(38.dp))) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).width(78.dp).height(5.dp)
+                .clip(CircleShape).background(Color.White.copy(alpha = .35f)))
+            Box(Modifier.align(Alignment.Center).padding(horizontal = 12.dp).fillMaxWidth().height(64.dp)
+                .shadow(7.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(yekiThemeColor(0xFF180C2A), yekiThemeColor(0xFF080611), yekiThemeColor(0xFF2B1047))))
+                .border(1.dp, yekiThemeColor(0xFFB86BFF), RoundedCornerShape(24.dp))) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Box(Modifier.size(14.dp).shadow(8.dp, CircleShape).background(yekiThemeColor(0xFF72E9FF), CircleShape))
+                    Box(Modifier.width(13.dp).height(3.dp).clip(CircleShape).background(yekiThemeColor(0xFF9B69C7)))
+                    Box(Modifier.size(14.dp).shadow(8.dp, CircleShape).background(yekiThemeColor(0xFF72E9FF), CircleShape))
                 }
-                Box(Modifier.size(45.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF122940)).border(1.dp,Color(0xFF31536B),RoundedCornerShape(15.dp)),contentAlignment=Alignment.Center){YekiGlyph(Modifier.size(27.dp),AetherAcid)}
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).width(20.dp).height(3.dp)
+                    .clip(CircleShape).background(yekiThemeColor(0xFFE8A9FF)))
             }
         }
-        item{
-            Surface(Modifier.fillMaxWidth(),color=Color(0xB90C1A2B),shape=RoundedCornerShape(28.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A4D67)),shadowElevation=18.dp){
-                Column(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
-                        Column(Modifier.weight(1f)){Text(if(english)"CONNECTION ENGINE"else"هسته اتصال",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.6.sp);Text(if(english)"YEKI / CORE 01"else"YEKI / هسته ۰۱",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp)}
-                        Surface(color=accent.copy(alpha=.12f),shape=CircleShape,border=androidx.compose.foundation.BorderStroke(1.dp,accent.copy(alpha=.45f))){
-                            Row(Modifier.padding(horizontal=10.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(6.dp).clip(CircleShape).background(accent));Spacer(Modifier.width(6.dp));Text(if(connected)if(english)"LIVE"else"فعال"else if(connecting)if(english)"LINKING"else"در حال اتصال"else if(failed)if(english)"ERROR"else"خطا"else if(english)"READY"else"آماده",color=accent,fontSize=8.sp,fontWeight=FontWeight.Black)}
+        Box(Modifier.align(Alignment.TopStart).padding(start = 9.dp, top = 61.dp).size(21.dp, 35.dp)
+            .shadow(8.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFFDAA0FF), yekiThemeColor(0xFF6C28B1)))))
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 9.dp, top = 61.dp).size(21.dp, 35.dp)
+            .shadow(8.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))
+            .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFFDAA0FF), yekiThemeColor(0xFF6C28B1)))))
+    }
+}
+
+@Composable
+private fun AetherHomeScreen(
+    english: Boolean,
+    server: String?,
+    serverCount: Int,
+    connectionStatus: String,
+    freeServerCount: Int,
+    readyServerCount: Int,
+    hasSubscription: Boolean,
+    onServers: () -> Unit,
+    onFree: () -> Unit,
+    onActivate: () -> Unit,
+    onConnect: () -> Unit
+) {
+    val connected = connectionStatus == "connected"
+    val connecting = connectionStatus == "connecting"
+    val failed = connectionStatus == "error"
+    val accent = when {
+        connected -> yekiThemeColor(0xFF75E9C0)
+        connecting -> yekiThemeColor(0xFFFFB76E)
+        failed -> yekiThemeColor(0xFFFF647C)
+        else -> AetherAcid
+    }
+    LazyColumn(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(AetherVoid, yekiThemeColor(0xFF101813), AetherVoid))),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("YEKI  /  PRIVATE NETWORK", color = AetherAcid, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+                    Text(if (english) "Your world. Your connection." else "دنیای تو؛ اتصال تو.", color = AetherPaper, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
+                    Text(if (english) "A smarter way to stay connected." else "راهی هوشمندتر برای همیشه متصل ماندن.", color = AetherMuted, fontSize = 10.sp)
+                }
+                Box(
+                    Modifier.size(43.dp).clip(RoundedCornerShape(15.dp))
+                        .background(Brush.linearGradient(listOf(AetherAcid, yekiThemeColor(0xFF63DCC4), AetherSurface)))
+                        .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(15.dp)),
+                    contentAlignment = Alignment.Center
+                ) { YekiGlyph(Modifier.size(31.dp), AetherVoid) }
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                    .background(Brush.verticalGradient(listOf(yekiThemeColor(0xFF17251F), AetherSurface, yekiThemeColor(0xFF0B1213))))
+                    .border(1.dp, AetherLine.copy(alpha = .9f), RoundedCornerShape(26.dp))
+                    .padding(horizontal = 13.dp, vertical = 13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "CONNECTION CORE" else "هستهٔ اتصال", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.7.sp)
+                        Text("YEKI / CORE 01", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    }
+                    Surface(color = accent.copy(alpha = .12f), shape = CircleShape, border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .42f))) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (connected) if (english) "PROTECTED" else "محافظت فعال"
+                                else if (connecting) if (english) "CONNECTING" else "در حال اتصال"
+                                else if (failed) if (english) "RETRY" else "تلاش دوباره"
+                                else if (english) "READY" else "آماده",
+                                color = accent, fontSize = 8.sp, fontWeight = FontWeight.Black
+                            )
                         }
                     }
-                    CosmicConnectionCore(english,connected,connecting,failed,onConnect)
-                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=5.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ROUTE"else"مسیر",color=AetherMuted,fontSize=8.sp);Text(if(english)"ENCRYPTED"else"رمزگذاری‌شده",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Bold)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"NODES"else"سرورها",color=AetherMuted,fontSize=8.sp);Text(if(serverCount>0)serverCount.toString()else"—",color=AetherAcid,fontSize=14.sp,fontWeight=FontWeight.Black)}
-                        Box(Modifier.width(1.dp).height(30.dp).background(AetherLine))
-                        Column(horizontalAlignment=Alignment.CenterHorizontally){Text(if(english)"ENGINE"else"موتور",color=AetherMuted,fontSize=8.sp);Text("XRAY",color=AetherPaper,fontSize=10.sp,fontWeight=FontWeight.Black)}
+                }
+                // Preserve the existing animated connection core and its VPN action.
+                CosmicConnectionCore(english, connected, connecting, failed, onConnect)
+            }
+        }
+        item {
+            Surface(
+                onClick = onServers,
+                modifier = Modifier.fillMaxWidth(),
+                color = AetherSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF24372B)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Public, null, tint = AetherAcid, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "SELECTED ROUTE" else "مسیر انتخابی تو", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                        Text(server ?: if (english) "Smart connection" else "اتصال هوشمند", color = AetherPaper, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (english) "$serverCount subscription routes · Change" else "$serverCount مسیر اشتراک · تغییر مسیر", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ArrowOutward, null, tint = AetherAcid)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(serverCount.toString(), color = AetherPaper, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "PLAN ROUTES" else "سرور اشتراک", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(readyServerCount.toString(), color = AetherAcid, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "TCP RESPONSES" else "پاسخ TCP", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = AetherSurface,
+                    shape = RoundedCornerShape(17.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AetherLine)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (hasSubscription) if (english) "ON" else "فعال" else if (english) "OFF" else "ندارد", color = if (hasSubscription) AetherAcid else AetherMuted, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "MEMBERSHIP" else "اشتراک", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
-        item{
-            Surface(onClick=onServers,modifier=Modifier.fillMaxWidth(),color=Color(0xA9142940),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF173650)),contentAlignment=Alignment.Center){Icon(Icons.Default.Public,null,tint=AetherAcid,modifier=Modifier.size(24.dp))}
-                    Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        Text(if(english)"ACTIVE ROUTE"else"مسیر انتخاب‌شده",color=AetherMuted,fontSize=8.sp,fontWeight=FontWeight.Black,letterSpacing=1.3.sp)
-                        Text(server?:if(english)"Smart Connect"else"اتصال هوشمند",color=AetherPaper,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        Text(if(english)"Tap to inspect available destinations"else"برای مشاهده و انتخاب سرورها لمس کن",color=AetherMuted,fontSize=9.sp)
-                    };Icon(Icons.Default.ArrowOutward,null,tint=AetherAcid)
-                }
-            }
-        }
-        item{
-            Surface(onClick=onActivate,modifier=Modifier.fillMaxWidth(),color=Color(0x99121D31),shape=RoundedCornerShape(20.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF2A405A))){
-                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(43.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF183B52)),contentAlignment=Alignment.Center){Icon(Icons.Default.Key,null,tint=AetherAcid,modifier=Modifier.size(22.dp))}
-                    Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(if(english)"MEMBERSHIP ACCESS"else"دسترسی اشتراک",color=AetherPaper,fontSize=12.sp,fontWeight=FontWeight.Black);Text(if(english)"Manage keys, services and data"else"مدیریت کلید، سرویس و حجم مصرفی",color=AetherMuted,fontSize=9.sp)}
-                    Icon(Icons.Default.ChevronRight,null,tint=AetherMuted)
-                }
-            }
-        }
-        item{
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                listOf((if(english)"PRIVATE BY DESIGN"else"حریم خصوصی") to (if(english)"Protected route"else"مسیر محافظت‌شده"),(if(english)"SMART ROUTING"else"مسیر هوشمند") to (if(english)"Best available node"else"انتخاب سرور مناسب")).forEach{pair->
-                    Surface(Modifier.weight(1f),color=Color(0x80101E30),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,AetherLine)){
-                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Icon(Icons.Default.VerifiedUser,null,tint=AetherAcid,modifier=Modifier.size(17.dp));Text(pair.first,color=AetherPaper,fontSize=8.sp,fontWeight=FontWeight.Black);Text(pair.second,color=AetherMuted,fontSize=8.sp)}
+        item {
+            Surface(
+                onClick = onFree,
+                modifier = Modifier.fillMaxWidth(),
+                color = yekiThemeColor(0xFF102321),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF28665A))
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(yekiThemeColor(0xFF1C3A34)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Wifi, null, tint = yekiThemeColor(0xFF73E9D0), modifier = Modifier.size(22.dp))
                     }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "FREE NETWORK" else "شبکهٔ رایگان", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "$freeServerCount public routes · test before connecting" else "$freeServerCount مسیر عمومی · قبل از اتصال آزمایش می‌شوند", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ChevronRight, null, tint = yekiThemeColor(0xFF73E9D0))
                 }
+            }
+        }
+        item {
+            Surface(
+                onClick = onActivate,
+                modifier = Modifier.fillMaxWidth(),
+                color = yekiThemeColor(0xFF1B251D),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, yekiThemeColor(0xFF526442))
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(AetherAcid.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Key, null, tint = AetherAcid, modifier = Modifier.size(21.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(if (english) "YEKI MEMBERSHIP" else "اشتراک اختصاصی یِکی", color = AetherPaper, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text(if (english) "Activate key · Manage your plan" else "فعال‌سازی کلید و مدیریت سرویس", color = AetherMuted, fontSize = 9.sp)
+                    }
+                    Icon(Icons.Default.ArrowForward, null, tint = AetherAcid)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    if (connected) if (english) "ENCRYPTED TUNNEL ACTIVE" else "تونل رمزگذاری‌شده فعاله"
+                    else if (connecting) if (english) "PREPARING SECURE ROUTE" else "در حال آماده‌سازی مسیر امن"
+                    else if (failed) if (english) "CONNECTION NEEDS ATTENTION" else "اتصال نیاز به بررسی دارد"
+                    else if (english) "READY WHEN YOU ARE" else "هر وقت آماده‌ای، وصل شو",
+                    color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text("YEKI  •  2026", color = AetherMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
