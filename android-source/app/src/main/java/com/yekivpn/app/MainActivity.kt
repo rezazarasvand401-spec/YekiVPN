@@ -339,12 +339,12 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
         .take(400).toList()
     if (candidates.isEmpty()) {
         val converted = runCatching { parseServerCatalog(normalizedText) }.getOrElse {
-            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: \${it.message ?: "قالب ناشناخته"}")
+            throw IllegalStateException("منبع رایگان لینک سازگار ندارد: ${it.message ?: "قالب ناشناخته"}")
         }
         val supported = converted.filter(::isFreeXrayProtocol)
             .filter { it.host.isNotBlank() && it.port in 1..65535 }
         if (supported.isEmpty()) throw IllegalStateException("منبع رایگان outbound سازگار ندارد.")
-        return supported.distinctBy { "\${it.protocol}|\${it.host}|\${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
+        return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
     }
 
     // VLESS links are converted locally into native Xray outbound JSON.
@@ -368,7 +368,7 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
     val compatible = parsed
         .filter(::isFreeXrayProtocol)
         .filter { it.host.isNotBlank() && it.port in 1..65535 }
-        .distinctBy { "\${it.protocol}|\${it.host}|\${it.port}|\${it.tag}" }
+        .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
     if (compatible.isEmpty()) {
         throw IllegalStateException("هیچ لینک رایگانی قابل تبدیل نیست؛ لینک‌های VLESS مستقیم پردازش شدند اما دادهٔ معتبر به دست نیامد.")
     }
