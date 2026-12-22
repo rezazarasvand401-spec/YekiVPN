@@ -224,8 +224,6 @@ private fun parseVlessShareLink(line: String): ServerEntry {
     require(uri.scheme.equals("vless", true)) { "لینک VLESS نیست." }
     val uuid = uri.rawUserInfo?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
     require(uuid.isNotBlank()) { "شناسه UUID در لینک VLESS خالی است." }
-    val address = uri.host?.takeIf { it.isNotBlank() }
-        ?: throw IllegalArgumentException("آدرس سرور در لینک VLESS معتبر نیست.")
     val port = uri.port
     require(port in 1..65535) { "پورت لینک VLESS معتبر نیست." }
 
