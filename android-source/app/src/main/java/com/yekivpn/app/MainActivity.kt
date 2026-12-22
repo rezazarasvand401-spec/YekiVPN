@@ -179,14 +179,18 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
-private suspend fun loadFreeServerCatalog(): List<ServerEntry> = withContext(Dispatchers.IO) {
-    // Curated YekiVPN trial nodes. External public feeds are intentionally disabled
-    // so old ZEUS/community nodes cannot reappear in the free-server list.
-    val curatedYekiNodes = """
-        vless://50414e45-4c5f-5a45-5553-dc8ce30c4f20@172.67.143.191:2086?path=%2Fstream%2FPANEL_ZEUS%2Fdc8ce30c4f20&security=&encryption=none&host=5zzw8de8u79s.rezazarasvand401.workers.dev&type=ws#YekiVPN%20Free%201
-        vless://50414e45-4c5f-5a45-5553-dc8ce30c4f20@104.24.150.148:8880?path=%2Fstream%2FPANEL_ZEUS%2Fdc8ce30c4f20&security=&encryption=none&host=5zzw8de8u79s.rezazarasvand401.workers.dev&type=ws#YekiVPN%20Free%202
-    """.trimIndent()
-    parseFreeServerCatalog(curatedYekiNodes).map { it.copy(online = null, latencyMs = null, latencySource = null) }
+private const val YEKI_FREE_SERVER_CATALOG_URL =
+    "https://raw.githubusercontent.com/rezazarasvand401-spec/YekiVPN/main/free-servers.txt"
+
+private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
+    // The catalog is hosted separately on main so future node rotations do not
+    // require another APK release. Only this YekiVPN-owned source is consulted.
+    val payload = readSubscriptionPayload(
+        "$YEKI_FREE_SERVER_CATALOG_URL?yeki_refresh=${System.currentTimeMillis()}",
+        512 * 1024
+    )
+    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
+    return parsed.map { it.copy(online = null, latencyMs = null, latencySource = null) }
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
