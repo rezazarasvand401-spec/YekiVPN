@@ -238,16 +238,19 @@ private fun parseVlessShareLink(line: String): ServerEntry {
         }
     fun param(name: String) = params[name].orEmpty()
     val network = param("type").ifBlank { "tcp" }.lowercase()
-    val security = param("security").ifBlank { "none" }.lowercase()
-    // New Xray cores reject plaintext VLESS when the endpoint is a public IP literal.
-    // For the supplied Cloudflare Workers WS links, connect through the same domain
-    // already used by the HTTP Host header. This preserves the worker route and avoids
-    // hard-coding Cloudflare edge IPs, while keeping the original (plaintext WS) mode.
+    val requestedSecurity = param("security").ifBlank { "none" }.lowercase()
     val workerHost = param("host").trim()
-    val address = if (security == "none" && network == "ws" &&
+    // These two Yeki free nodes are Cloudflare Workers WebSocket endpoints.
+    // Xray rejects plaintext VLESS outbounds, so use the Workers HTTPS/WSS
+    // endpoint (TLS on 443) while preserving the exact Worker Host and WS path.
+    // This is real TLS to the workers.dev hostname, not a fabricated TLS flag.
+    val useWorkersTls = requestedSecurity == "none" && network == "ws" &&
         workerHost.contains('.') && !workerHost.contains('/') &&
-        !workerHost.contains(':') && !workerHost.any { it.isWhitespace() }
-    ) workerHost else rawAddress
+        !workerHost.contains(':') && !workerHost.any { it.isWhitespace() } &&
+        workerHost.endsWith(".workers.dev", ignoreCase = true)
+    val address = if (useWorkersTls) workerHost else rawAddress
+    val portToConnect = if (useWorkersTls) 443 else port
+    val security = if (useWorkersTls) "tls" else requestedSecurity
     val tag = uri.rawFragment?.let { java.net.URLDecoder.decode(it, "UTF-8") }
         ?.takeIf { it.isNotBlank() } ?: "YekiVPN Free"
 
@@ -256,7 +259,7 @@ private fun parseVlessShareLink(line: String): ServerEntry {
     val settings = JSONObject().put(
         "vnext",
         JSONArray().put(
-            JSONObject().put("address", address).put("port", port)
+            JSONObject().put("address", address).put("port", portToConnect)
                 .put("users", JSONArray().put(user))
         )
     )
@@ -319,7 +322,7 @@ private fun parseVlessShareLink(line: String): ServerEntry {
     val outbound = JSONObject().put("tag", tag).put("protocol", "vless")
         .put("settings", settings).put("streamSettings", stream)
     val normalized = JSONObject().put("outbounds", JSONArray().put(outbound))
-    return ServerEntry(tag, tag, "VLESS", address, port, normalized.toString())
+    return ServerEntry(tag, tag, "VLESS", address, portToConnect, normalized.toString())
 }
 
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
