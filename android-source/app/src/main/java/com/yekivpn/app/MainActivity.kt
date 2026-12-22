@@ -91,7 +91,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 17
+private const val FREE_SERVER_CATALOG_VERSION = 18
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
@@ -179,36 +179,14 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
-private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
-    val sourceLists = mutableListOf<List<ServerEntry>>()
-    val failures = mutableListOf<String>()
-    for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE, FREE_SERVER_QUALITY_SOURCE)) {
-        try {
-            val freshUrl = "$source?yeki_refresh=${System.currentTimeMillis()}"
-            val payload = readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
-            val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-            sourceLists += parsed.map { it.copy(online = null, latencyMs = null) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failures += "${source.substringAfter("://").substringBefore("/")}: ${e.message ?: "fetch/parse failed"}"
-        }
-    }
-    // Interleave independently tested feeds instead of letting one stale source
-    // occupy all 40 slots before the fallback is even considered.
-    val collected = mutableListOf<ServerEntry>()
-    for (index in 0 until FREE_SERVER_CANDIDATE_LIMIT) {
-        for (sourceList in sourceLists) {
-            val candidate = sourceList.getOrNull(index) ?: continue
-            if (collected.none { it.tag == candidate.tag || (it.host == candidate.host && it.port == candidate.port) }) {
-                collected += candidate
-                if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
-            }
-        }
-        if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
-    }
-    if (collected.isNotEmpty()) return collected
-    throw IllegalStateException("دریافت مسیرهای رایگان ناموفق بود: ${failures.joinToString(" | ").take(220)}")
+private suspend fun loadFreeServerCatalog(): List<ServerEntry> = withContext(Dispatchers.IO) {
+    // Curated YekiVPN trial nodes. External public feeds are intentionally disabled
+    // so old ZEUS/community nodes cannot reappear in the free-server list.
+    val curatedYekiNodes = """
+        vless://50414e45-4c5f-5a45-5553-dc8ce30c4f20@172.67.143.191:2086?path=%2Fstream%2FPANEL_ZEUS%2Fdc8ce30c4f20&security=&encryption=none&host=5zzw8de8u79s.rezazarasvand401.workers.dev&type=ws#YekiVPN%20Free%201
+        vless://50414e45-4c5f-5a45-5553-dc8ce30c4f20@104.24.150.148:8880?path=%2Fstream%2FPANEL_ZEUS%2Fdc8ce30c4f20&security=&encryption=none&host=5zzw8de8u79s.rezazarasvand401.workers.dev&type=ws#YekiVPN%20Free%202
+    """.trimIndent()
+    parseFreeServerCatalog(curatedYekiNodes).map { it.copy(online = null, latencyMs = null, latencySource = null) }
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
