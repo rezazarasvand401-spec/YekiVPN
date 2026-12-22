@@ -91,7 +91,7 @@ private val StrokeDark get() = RLine
 private val Green get() = RGreen
 private const val APP_ACTIVATE_URL = "https://api.yekibaraihame.ir/v1/app/activate"
 // Upstream "best" bundle is ranked by repeated real proxy checks, not just port reachability.
-private const val FREE_SERVER_CATALOG_VERSION = 17
+private const val FREE_SERVER_CATALOG_VERSION = 19
 private const val FREE_SERVER_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
 // Prefer feeds that run Xray end-to-end traffic checks before publishing nodes.
 private const val FREE_SERVER_SOURCE = "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt"
@@ -118,7 +118,7 @@ internal data class SubscriptionUsage(val upload: Long, val download: Long, val 
 }
 private data class SubscriptionPayload(val text: String, val usage: SubscriptionUsage?)
 
-private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024): SubscriptionPayload = withContext(Dispatchers.IO) {
+private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 1024 * 1024, resourceLabel: String = "اشتراک"): SubscriptionPayload = withContext(Dispatchers.IO) {
     val parsed = URL(rawUrl)
     require(parsed.protocol.equals("https", true)) { "لینک اشتراک امن نیست." }
     var lastIo: java.io.IOException? = null
@@ -137,10 +137,9 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
                 val code = c.responseCode
                 require(c.url.protocol.equals("https", true)) { "تغییر مسیر ناامن رد شد." }
                 if (code !in 200..299) {
-                    val serverError = runCatching { c.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
-                        .getOrNull()?.replace(Regex("\\s+"), " ")?.take(180).orEmpty()
-                    val suffix = serverError.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
-                    throw IllegalStateException("دریافت اشتراک ناموفق بود (HTTP $code)$suffix")
+                    // Never surface upstream HTML/error pages in the app UI.
+                    // Keep the status code and resource category useful for diagnosis.
+                    throw IllegalStateException("دریافت $resourceLabel ناموفق بود (HTTP $code)")
                 }
                 val bytes = c.inputStream.use { input ->
                     val out = java.io.ByteArrayOutputStream()
@@ -179,36 +178,39 @@ private suspend fun readSubscriptionPayload(rawUrl: String, maxBytes: Int = 4 * 
     )
 }
 
+private const val YEKI_FREE_SERVER_CATALOG_URL =
+    "https://raw.githubusercontent.com/rezazarasvand401-spec/YekiVPN/main/free-servers.txt"
+private const val YEKI_FREE_SERVER_CATALOG_FALLBACK_URL =
+    "https://github.com/rezazarasvand401-spec/YekiVPN/raw/refs/heads/main/free-servers.txt"
+
 private suspend fun loadFreeServerCatalog(): List<ServerEntry> {
-    val sourceLists = mutableListOf<List<ServerEntry>>()
-    val failures = mutableListOf<String>()
-    for (source in listOf(FREE_SERVER_SOURCE, FREE_SERVER_FALLBACK_SOURCE, FREE_SERVER_QUALITY_SOURCE)) {
+    // The catalog is hosted separately on main so future node rotations do not
+    // require another APK release. Try the canonical raw endpoint first, then
+    // GitHub's raw redirect endpoint if the CDN returns an HTTP error.
+    val sources = listOf(YEKI_FREE_SERVER_CATALOG_URL, YEKI_FREE_SERVER_CATALOG_FALLBACK_URL)
+    var lastError: Exception? = null
+    var payload: SubscriptionPayload? = null
+    for (source in sources) {
         try {
-            val freshUrl = "$source?yeki_refresh=${System.currentTimeMillis()}"
-            val payload = readSubscriptionPayload(freshUrl, 2 * 1024 * 1024)
-            val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(payload.text) }
-            sourceLists += parsed.map { it.copy(online = null, latencyMs = null) }
+            payload = readSubscriptionPayload(
+                "$source?yeki_refresh=${System.currentTimeMillis()}",
+                512 * 1024,
+                "فهرست سرورهای رایگان"
+            )
+            break
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failures += "${source.substringAfter("://").substringBefore("/")}: ${e.message ?: "fetch/parse failed"}"
+            lastError = e
         }
     }
-    // Interleave independently tested feeds instead of letting one stale source
-    // occupy all 40 slots before the fallback is even considered.
-    val collected = mutableListOf<ServerEntry>()
-    for (index in 0 until FREE_SERVER_CANDIDATE_LIMIT) {
-        for (sourceList in sourceLists) {
-            val candidate = sourceList.getOrNull(index) ?: continue
-            if (collected.none { it.tag == candidate.tag || (it.host == candidate.host && it.port == candidate.port) }) {
-                collected += candidate
-                if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
-            }
-        }
-        if (collected.size >= FREE_SERVER_CANDIDATE_LIMIT) break
-    }
-    if (collected.isNotEmpty()) return collected
-    throw IllegalStateException("دریافت مسیرهای رایگان ناموفق بود: ${failures.joinToString(" | ").take(220)}")
+    val result = payload ?: throw IllegalStateException(
+        "دریافت فهرست سرورهای رایگان از هر دو آدرس ناموفق بود: ${lastError?.message ?: "خطای شبکه"}",
+        lastError
+    )
+    val parsed = withContext(Dispatchers.IO) { parseFreeServerCatalog(result.text) }
+    if (parsed.isEmpty()) throw IllegalStateException("فهرست آنلاین هیچ سرور رایگانی ندارد.")
+    return parsed.map { it.copy(online = null, latencyMs = null, latencySource = null) }
 }
 
 private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
@@ -217,6 +219,112 @@ private fun isFreeXrayProtocol(server: ServerEntry): Boolean =
 // The upstream best bundle contains mixed Xray protocols and is ordered by
 // repeated reachability checks. Keep only protocols supported by this app's
 // current converter and tunnel path.
+private fun parseVlessShareLink(line: String): ServerEntry {
+    val uri = java.net.URI(line.trim())
+    require(uri.scheme.equals("vless", true)) { "لینک VLESS نیست." }
+    val uuid = uri.rawUserInfo?.let { java.net.URLDecoder.decode(it, "UTF-8") }.orEmpty()
+    require(uuid.isNotBlank()) { "شناسه UUID در لینک VLESS خالی است." }
+    val port = uri.port
+    require(port in 1..65535) { "پورت لینک VLESS معتبر نیست." }
+
+    val rawAddress = uri.host?.takeIf { it.isNotBlank() }
+        ?: throw IllegalArgumentException("آدرس سرور در لینک VLESS معتبر نیست.")
+    val params = uri.rawQuery.orEmpty().split('&')
+        .filter { it.isNotBlank() }
+        .associate { item ->
+            val parts = item.split('=', limit = 2)
+            java.net.URLDecoder.decode(parts[0], "UTF-8") to
+                java.net.URLDecoder.decode(parts.getOrElse(1) { "" }, "UTF-8")
+        }
+    fun param(name: String) = params[name].orEmpty()
+    val network = param("type").ifBlank { "tcp" }.lowercase()
+    val requestedSecurity = param("security").ifBlank { "none" }.lowercase()
+    val workerHost = param("host").trim()
+    // These two Yeki free nodes are Cloudflare Workers WebSocket endpoints.
+    // Xray rejects plaintext VLESS outbounds, so use the Workers HTTPS/WSS
+    // endpoint (TLS on 443) while preserving the exact Worker Host and WS path.
+    // This is real TLS to the workers.dev hostname, not a fabricated TLS flag.
+    val useWorkersTls = requestedSecurity == "none" && network == "ws" &&
+        workerHost.contains('.') && !workerHost.contains('/') &&
+        !workerHost.contains(':') && !workerHost.any { it.isWhitespace() } &&
+        workerHost.endsWith(".workers.dev", ignoreCase = true)
+    val address = if (useWorkersTls) workerHost else rawAddress
+    val portToConnect = if (useWorkersTls) 443 else port
+    val security = if (useWorkersTls) "tls" else requestedSecurity
+    val tag = uri.rawFragment?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        ?.takeIf { it.isNotBlank() } ?: "YekiVPN Free"
+
+    val user = JSONObject().put("id", uuid).put("encryption", param("encryption").ifBlank { "none" })
+    param("flow").takeIf { it.isNotBlank() }?.let { user.put("flow", it) }
+    val settings = JSONObject().put(
+        "vnext",
+        JSONArray().put(
+            JSONObject().put("address", address).put("port", portToConnect)
+                .put("users", JSONArray().put(user))
+        )
+    )
+    val stream = JSONObject().put("network", network).put("security", security)
+    when (network) {
+        "ws" -> {
+            val headers = JSONObject()
+            param("host").ifBlank { param("authority") }.takeIf { it.isNotBlank() }
+                ?.let { headers.put("Host", it) }
+            val ws = JSONObject()
+            param("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
+            if (headers.length() > 0) ws.put("headers", headers)
+            stream.put("wsSettings", ws)
+        }
+        "grpc" -> {
+            val grpc = JSONObject()
+            param("serviceName").ifBlank { param("path").trim('/') }
+                .takeIf { it.isNotBlank() }?.let { grpc.put("serviceName", it) }
+            param("mode").takeIf { it.isNotBlank() }?.let { grpc.put("multiMode", it.equals("multi", true)) }
+            stream.put("grpcSettings", grpc)
+        }
+        "tcp", "httpupgrade", "xhttp" -> {
+            param("headerType").takeIf { it.isNotBlank() }?.let {
+                stream.put("tcpSettings", JSONObject().put("header", JSONObject().put("type", it)))
+            }
+            if (network != "tcp") {
+                val key = if (network == "httpupgrade") "httpupgradeSettings" else "xhttpSettings"
+                val transport = JSONObject()
+                param("path").takeIf { it.isNotBlank() }?.let { transport.put("path", it) }
+                param("host").takeIf { it.isNotBlank() }?.let { transport.put("host", it) }
+                stream.put(key, transport)
+            }
+        }
+        else -> throw IllegalArgumentException("نوع انتقال VLESS پشتیبانی نمی‌شود: $network")
+    }
+
+    when (security) {
+        "none" -> Unit
+        "tls" -> {
+            val tls = JSONObject()
+            param("sni").ifBlank { param("host") }.takeIf { it.isNotBlank() }
+                ?.let { tls.put("serverName", it) }
+            param("fp").takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
+            param("alpn").takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
+            stream.put("tlsSettings", tls)
+        }
+        "reality" -> {
+            val reality = JSONObject()
+            param("sni").ifBlank { param("host") }.takeIf { it.isNotBlank() }
+                ?.let { reality.put("serverName", it) }
+            param("fp").ifBlank { "chrome" }.let { reality.put("fingerprint", it) }
+            param("pbk").takeIf { it.isNotBlank() }?.let { reality.put("publicKey", it) }
+            param("sid").takeIf { it.isNotBlank() }?.let { reality.put("shortId", it) }
+            param("spx").takeIf { it.isNotBlank() }?.let { reality.put("spiderX", it) }
+            stream.put("realitySettings", reality)
+        }
+        else -> throw IllegalArgumentException("نوع امنیت VLESS پشتیبانی نمی‌شود: $security")
+    }
+
+    val outbound = JSONObject().put("tag", tag).put("protocol", "vless")
+        .put("settings", settings).put("streamSettings", stream)
+    val normalized = JSONObject().put("outbounds", JSONArray().put(outbound))
+    return ServerEntry(tag, tag, "VLESS", address, portToConnect, normalized.toString())
+}
+
 private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> {
     val clean = subscriptionText.trim().removePrefix("\uFEFF")
     val hasRawLinks = clean.lineSequence().any { line ->
@@ -251,22 +359,30 @@ private fun parseFreeServerCatalog(subscriptionText: String): List<ServerEntry> 
         return supported.distinctBy { "${it.protocol}|${it.host}|${it.port}" }.take(FREE_SERVER_CANDIDATE_LIMIT)
     }
 
-    // Parse in small batches. A single stale public node must not poison the
-    // entire free catalog; if a batch fails, isolate and skip only bad lines.
+    // VLESS links are converted locally into native Xray outbound JSON.
+    // This avoids depending on LibXray's share-link converter for the free catalog.
     val parsed = mutableListOf<ServerEntry>()
-    candidates.chunked(20).forEach { batch ->
+    val vlessLines = candidates.filter { it.startsWith("vless://", true) }
+    vlessLines.forEach { line ->
+        runCatching { parseVlessShareLink(line) }.onSuccess { parsed += it }
+    }
+
+    // Keep the existing LibXray converter for the other supported share-link types.
+    val otherLines = candidates.filterNot { it.startsWith("vless://", true) }
+    otherLines.chunked(20).forEach { batch ->
         val batchResult = runCatching { parseServerCatalog(batch.joinToString("\n")) }
         val items = batchResult.getOrElse {
             batch.flatMap { line -> runCatching { parseServerCatalog(line) }.getOrDefault(emptyList()) }
         }
         parsed += items
     }
+
     val compatible = parsed
         .filter(::isFreeXrayProtocol)
         .filter { it.host.isNotBlank() && it.port in 1..65535 }
         .distinctBy { "${it.protocol}|${it.host}|${it.port}|${it.tag}" }
     if (compatible.isEmpty()) {
-        throw IllegalStateException("لینک‌های منبع رایگان به outbound معتبر Xray تبدیل نشدند.")
+        throw IllegalStateException("هیچ لینک رایگانی قابل تبدیل نیست؛ لینک‌های VLESS مستقیم پردازش شدند اما دادهٔ معتبر به دست نیامد.")
     }
     return compatible.take(FREE_SERVER_CANDIDATE_LIMIT)
 }
